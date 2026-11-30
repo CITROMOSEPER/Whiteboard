@@ -169,6 +169,16 @@
     <span class="sep"></span>
     <div id="ss-dashes" role="radiogroup"></div>
   </div>
+  <div class="ss-row ss-vec">
+    <button class="sel-btn" id="ss-vector">
+      <svg viewBox="0 0 24 24"><path d="M5 18C7 9 17 9 19 18"/><path d="M5 18 3 11M19 18l2-7" stroke-width="1.3"/><path d="M5 15.6 7.4 18 5 20.4 2.6 18zM19 15.6l2.4 2.4-2.4 2.4-2.4-2.4z"/></svg>
+      <span class="ss-vec-on" data-i18n="vectorize"></span><span class="ss-vec-off" data-i18n="unvectorize"></span>
+    </button>
+    <button class="sel-btn" id="ss-delpt">
+      <svg viewBox="0 0 24 24"><path d="M12 6l6 6-6 6-6-6z"/><path d="M4 4l16 16"/></svg>
+      <span data-i18n="deletePoint"></span>
+    </button>
+  </div>
   <div class="ss-row ss-group">
     <button class="sel-btn" id="ss-group">
       <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="3 3"/><rect x="7" y="7" width="6" height="6" rx="1.2"/><circle cx="15" cy="15" r="2.8"/></svg>
@@ -279,14 +289,29 @@
         <input type="range" id="smoothing" min="0" max="100" step="any" value="0">
         <p class="note" data-i18n="smoothingNote"></p>
       </div>
+    </div>
+    <!-- A switch with its own setting under it: the sub-row is indented, and greyed out while the switch is off. -->
+    <div class="group">
       <div class="row">
         <div><span id="lbl-snap" data-i18n="snap"></span><p class="note" data-i18n="snapNote"></p></div>
         <button class="switch" role="switch" data-switch="snap" aria-labelledby="lbl-snap"></button>
       </div>
-      <div class="row">
+      <div class="row sub" data-needs="snap">
         <div><label for="snap-delay" data-i18n="snapDelay"></label><p class="note" data-i18n="snapDelayNote"></p></div>
         <span class="num"><input type="number" id="snap-delay" min="0.2" max="10" step="0.1" value="1" inputmode="decimal"><i>s</i></span>
       </div>
+    </div>
+    <div class="group">
+      <div class="row">
+        <div><span id="lbl-holdsel" data-i18n="holdSelect"></span><p class="note" data-i18n="holdSelectNote"></p></div>
+        <button class="switch" role="switch" data-switch="holdSelect" aria-labelledby="lbl-holdsel"></button>
+      </div>
+      <div class="row sub" data-needs="holdSelect">
+        <div><label for="select-delay" data-i18n="selectDelay"></label><p class="note" data-i18n="selectDelayNote"></p></div>
+        <span class="num"><input type="number" id="select-delay" min="0.2" max="10" step="0.1" value="1" inputmode="decimal"><i>s</i></span>
+      </div>
+    </div>
+    <div class="group">
       <div class="row">
         <div><span id="lbl-finger" data-i18n="finger"></span><p class="note" data-i18n="fingerNote"></p></div>
         <button class="switch" role="switch" data-switch="fingerDraw" aria-labelledby="lbl-finger"></button>
@@ -353,7 +378,7 @@
     <!-- Credits and version. VERSION RULE (see CLAUDE.md): YYYY.MM.DD.NN, NN = that day's release count. -->
     <footer class="credits">
       <p>Nemes Dániel © 2026-now</p>
-      <p id="app-version">version: 2026.11.20.02.</p>
+      <p id="app-version">version: 2026.11.30.01.</p>
       <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a></p>
     </footer>
   </div>
@@ -535,6 +560,7 @@
 
 <script src="js/i18n.js"></script>
 <script src="js/geometry.js"></script>
+<script src="js/vector.js"></script>
 <script src="js/mathexpr.js"></script>
 <script src="js/mathtype.js"></script>
 <script src="js/plot.js"></script>

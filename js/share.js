@@ -179,7 +179,7 @@
         for (const r of s.rings) putPoints(o, r, simplify(r, Math.pow(2, -e) * 0.6, true), e);
       } else {
         const pen = s.tool === 'pen', press = WB.hasPress(s), dash = pen && !s.hl ? DASHES.indexOf(s.dash) : -1;
-        const flags = (s.smooth ? 1 : 0) | (s.closed ? 2 : 0) | (s.hl ? 4 : 0) | (press ? 8 : 0) | (s.shape ? 16 : 0) | (dash >= 0 ? 32 : 0);
+        const flags = (s.smooth ? 1 : 0) | (s.closed ? 2 : 0) | (s.hl ? 4 : 0) | (press ? 8 : 0) | (s.shape ? 16 : 0) | (dash >= 0 ? 32 : 0) | (pen && s.bez ? 64 : 0);
         o.u8(pen ? 0 : 1); o.u8(flags);
         if (pen) o.uv(color(s.color));
         o.f(s.width); o.u8(opacityByte(s.opacity));
@@ -190,6 +190,11 @@
         if (press) idx = keepPressure(idx, s.press);
         putPoints(o, s.points, idx, e);
         if (press) for (const i of idx) o.u8(Math.round(s.press[i] * 255));
+        if (pen && s.bez) {                    // a vector line's nodes (its points above are the path flattened)
+          const nn = (s.bez.length / 6) | 0;
+          o.uv(nn);
+          for (let i = 0; i < nn; i++) { for (let j = 0; j < 6; j++) o.f(s.bez[6 * i + j]); o.u8(s.brk && s.brk[i] ? 1 : 0); }
+        }
       }
     }
     const z = await squeeze(o.b.subarray(0, o.n));
@@ -249,6 +254,12 @@
         s.smooth = !!(flags & 1); s.closed = !!(flags & 2);
         if (flags & 4) s.highlight = true;
         if (flags & 8) { s.pressure = []; for (let j = 0; j < s.points.length; j++) s.pressure.push(Math.round((r.u8() / 255) * 100)); }
+        if (flags & 64) {
+          const nn = r.uv();
+          if (nn * 25 > r.b.length - r.n) throw new Error('the link is damaged');
+          s.bezier = [];
+          for (let j = 0; j < nn; j++) { const q = []; for (let m = 0; m < 6; m++) q.push(r.f()); q.push(r.u8()); s.bezier.push(q); }
+        }
         strokes.push(s);
       } else throw new Error('unknown object ' + kind);
     }

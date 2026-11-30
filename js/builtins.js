@@ -179,6 +179,202 @@
     return K.out;
   }
 
+
+  /* ---- Bode plots ----------------------------------------------------------------
+     Straight-line (asymptotic) plots against ν = lg(ωτ) in decades, as drawn in class: the gain
+     in dB, the phase in degrees. A first-order term's phase is taken as its tangent at the corner,
+     about 66°/D, from ν = −⅔ to ⅔. The empty ones have a log grid to draw on. */
+  const MINUS = '−';
+  const num = (v) => (v < 0 ? MINUS + Math.abs(v) : String(v));
+  function bodeAxes(K, kind, o) {
+    const D = o.dec, sy = o.sy, x0 = o.from * D, x1 = o.to * D + 0.3 * D, top = -o.top * sy - 14, bottom = -o.bottom * sy + 10;
+    K.seg(x0, 0, x1, 0, 2); K.arrowHead(x1, 0, 1, 0);
+    K.seg(x0, bottom, x0, top, 2); K.arrowHead(x0, top, 0, -1);
+    K.text(x1 + 6, 0, 'ν [D]', 15, 'left', 'middle', 'serif');
+    K.text(x0 + 8, top - 2, kind === 'gain' ? 'Aᵥ [dB]' : 'φ [°]', 15, 'left', 'bottom', 'serif');
+    for (const [v, label] of o.vt) {
+      K.seg(v * D, -4, v * D, 4, 1.5);
+      if (label !== null && v * D > x0 + 1) K.text(v * D, 8, label, 12, 'center', 'top');
+    }
+    for (const [v, label] of o.yt) {
+      if (!v) continue;
+      K.seg(x0 - 4, -v * sy, x0 + 4, -v * sy, 1.5);
+      K.text(x0 - 8, -v * sy, label || num(v), 12, 'right', 'middle');
+    }
+    return { x0, x1, top, bottom };
+  }
+  function boxed(K, x, y, t, size) {           // the transfer function, top right, in a box (as in the notes)
+    const L = WB.textLayout({ text: t, font: 'serif', size }), p = 5;
+    K.text(x - p, y + p, t, size, 'right', 'top', 'serif');
+    K.rect(x - L.w - 2 * p, y, L.w + 2 * p, L.h + 2 * p, 1.5);
+  }
+  const BODE = {
+    k: { title: 'K', gain: () => 10, phase: () => 0, gainTick: [10, '20 lg K'] },
+    s: { title: 'sτ', gain: (v) => 20 * v, phase: () => 90, slope: '+20 dB/D' },
+    i: { title: '1 / sτ', gain: (v) => -20 * v, phase: () => -90, slope: MINUS + '20 dB/D' },
+    z: { title: '1 + sτ', gain: (v) => Math.max(0, 20 * v), phase: (v) => Math.max(0, Math.min(90, 67.5 * (v + 2 / 3))), slope: '+20 dB/D', pslope: '66°/D', corner: true },
+    p: { title: '1 / (1 + sτ)', gain: (v) => Math.min(0, -20 * v), phase: (v) => -Math.max(0, Math.min(90, 67.5 * (v + 2 / 3))), slope: MINUS + '20 dB/D', pslope: MINUS + '66°/D', corner: true },
+  };
+  function bode(ink, key, kind) {
+    const K = kit(ink), B = BODE[key], D = 90, gain = kind === 'gain';
+    const sy = gain ? 2.5 : 0.65, f = gain ? B.gain : B.phase;
+    const vt = [[-1, num(-1)], [0, '0'], [1, '1']];
+    if (!gain && B.corner) vt.push([-2 / 3, MINUS + '⅔'], [2 / 3, '⅔']);
+    const yt = gain ? [[20, null], [-20, null]] : [[90, null], [-90, null]];
+    if (gain && B.gainTick) yt.push(B.gainTick);
+    const A = bodeAxes(K, kind, { dec: D, sy, from: -1.5, to: 1.5, top: gain ? 32 : 105, bottom: gain ? -32 : -105, vt, yt });
+    // The plot: straight pieces between its corners.
+    const vs = [-1.4];
+    if (B.corner) vs.push(gain ? 0 : -2 / 3, ...(gain ? [] : [2 / 3]));
+    vs.push(1.4);
+    K.line(vs.map((v) => [v * D, -f(v) * sy]), 3);
+    if (gain && B.slope) {
+      const v = key === 'z' || key === 'p' ? 1 : 0.8, y = -f(v) * sy, up = f(v) > 0;
+      K.text(v * D - 8, up ? y - 6 : y + 6, B.slope, 12, 'right', up ? 'bottom' : 'top');
+    }
+    if (!gain && B.pslope) { const up = key === 'z'; K.text(-12, up ? -40 : 40, B.pslope, 12, 'right', 'middle'); }
+    boxed(K, A.x1 + 10, A.top - 26, B.title, 16);
+    return K.out;
+  }
+  /* Empty: a semi-log grid (decades and the 2…9 lines between them) to draw on. */
+  function bodeEmpty(ink, kind) {
+    const K = kit(ink), gain = kind === 'gain', D = 80, sy = gain ? 1.6 : 0.36, from = -2, to = 2;
+    const lo = gain ? -40 : -180, hi = gain ? 40 : 180, step = gain ? 10 : 45;
+    for (let d = from; d < to; d++) for (let k = 1; k < 10; k++) {
+      const x = (d + Math.log10(k)) * D;
+      if (k === 1 && d === from) continue;
+      K.seg(x, -hi * sy, x, -lo * sy, 1, k === 1 ? 0.3 : 0.14);
+    }
+    K.seg(to * D, -hi * sy, to * D, -lo * sy, 1, 0.3);
+    for (let v = lo; v <= hi; v += step) if (v) K.seg(from * D, -v * sy, to * D, -v * sy, 1, (gain ? v % 20 : v % 90) ? 0.14 : 0.3);
+    const vt = [];
+    for (let d = from; d <= to; d++) vt.push([d, num(d)]);
+    const yt = [];
+    for (let v = lo; v <= hi; v += gain ? 20 : 90) yt.push([v, null]);
+    bodeAxes(K, kind, { dec: D, sy, from, to, top: hi, bottom: lo, vt, yt });
+    return K.out;
+  }
+
+  /* ---- Nyquist plots -----------------------------------------------------------------
+     The frequency response on the complex plane, ω from 0 to ∞ (solid, with arrows the way ω
+     grows) and its mirror image for negative ω (dashed). The critical point −1 is marked. */
+  const NYQ = {
+    empty: { u: 120, re: [-1.6, 1.6], im: [-1.3, 1.3] },
+    p1: { title: '1 / (1 + sτ)', G: (w) => cdiv([1, 0], [1, w]),
+      marks: [[0, 'ω = 0', 'left', 'bottom', 8, -6], [1, 'ω = 1/τ', 'left', 'top', 8, 6]], arrows: [0.45, 2.2], inf: [-8, -8, 'right', 'bottom'] },
+    p2: { title: 'K / (1 + sτ)²', G: (w) => cdiv([1, 0], cmul([1, w], [1, w])),
+      marks: [[0, 'K', 'left', 'bottom', 8, -6], [1, 'ω = 1/τ', 'left', 'bottom', 8, -6]], arrows: [0.45, 2.2], inf: [8, 8, 'left', 'top'] },
+    p3: { title: 'K / (1 + sτ)³', G: (w) => cdiv([2, 0], cmul(cmul([1, w], [1, w]), [1, w])),
+      marks: [[0, 'K', 'left', 'bottom', 6, -6], [Math.sqrt(3), MINUS + 'K/8', 'right', 'bottom', -12, -10]], arrows: [0.45, 1.25], inf: [8, -8, 'left', 'bottom'] },
+    i1: { title: 'K / s(1 + sτ)', G: (w) => cdiv([1, 0], cmul([0, w], [1, w])), w0: 0.55,
+      marks: [], asym: -1, arrows: [0.8, 2], inf: [8, -8, 'left', 'bottom'] },
+  };
+  const cmul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+  const cdiv = (a, b) => { const d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; };
+  function nyquist(ink, key) {
+    const K = kit(ink), N = { ...NYQ[key] };
+    // ω spaced evenly on a log scale, and a frame that holds the curve (and the point −1).
+    const ws = [];
+    if (N.G) {
+      const lo = Math.log10(N.w0 || 1e-3);
+      if (!N.w0) ws.push(0);
+      for (let i = 0; i <= 400; i++) ws.push(Math.pow(10, lo + (i / 400) * (3 - lo)));
+      let r0 = -1.3, r1 = 1.2, m = 0.9;
+      for (const w of ws) { const g = N.G(w); r0 = Math.min(r0, g[0] - 0.2); r1 = Math.max(r1, g[0] + 0.35); m = Math.max(m, Math.abs(g[1]) + 0.25); }
+      N.re = [r0, r1]; N.im = [-m, m];
+      N.u = Math.min(170, 380 / (r1 - r0), 360 / (2 * m));
+    }
+    const u = N.u, X = (re) => re * u, Y = (im) => -im * u;
+    const dashed = (pts, w, op) => K.out.push({ tool: 'pen', color: ink, width: w, opacity: op, points: pts.flat(), smooth: false, closed: false, dash: 'dashed' });
+    // Axes
+    const x0 = X(N.re[0]), x1 = X(N.re[1]), y0 = Y(N.im[0]), y1 = Y(N.im[1]);
+    K.seg(x0, 0, x1, 0, 2); K.arrowHead(x1, 0, 1, 0);
+    K.seg(0, y0, 0, y1, 2); K.arrowHead(0, y1, 0, -1);
+    K.text(x1 + 4, 6, 'Re', 15, 'left', 'top', 'serif');
+    K.text(8, y1 - 2, 'Im', 15, 'left', 'bottom', 'serif');
+    // The critical point −1 and the 1 on the real axis.
+    const c = X(-1);
+    K.seg(c - 5, -5, c + 5, 5, 2); K.seg(c - 5, 5, c + 5, -5, 2);
+    K.text(c, 8, MINUS + '1', 12, 'center', 'top');
+    if (N.re[1] > 1.1) { K.seg(X(1), -4, X(1), 4, 1.5); K.text(X(1), 8, '1', 12, 'center', 'top'); }
+    if (key === 'empty') {
+      K.seg(-4, Y(1), 4, Y(1), 1.5); K.text(-8, Y(1), 'j', 12, 'right', 'middle', 'serif');
+      K.seg(-4, Y(-1), 4, Y(-1), 1.5); K.text(-8, Y(-1), MINUS + 'j', 12, 'right', 'middle', 'serif');
+      const circ = [];
+      for (let i = 0; i <= 120; i++) { const a = (i / 120) * 2 * Math.PI; circ.push([X(Math.cos(a)), Y(Math.sin(a))]); }
+      dashed(circ, 1.25, 0.6);
+      return K.out;
+    }
+    // The curve, and its mirror image for negative ω.
+    const pts = [], mirror = [];
+    for (const w of ws) { const g = N.G(w); pts.push([X(g[0]), Y(g[1])]); mirror.push([X(g[0]), Y(-g[1])]); }
+    pts.push([0, 0]); mirror.push([0, 0]);
+    dashed(mirror, 1.5, 0.55);
+    K.line(pts, 3);
+    if (N.asym !== undefined) dashed([[X(N.asym), Y(N.im[0])], [X(N.asym), Y(N.im[1])]], 1.25, 0.6);
+    // Arrows the way ω grows, at two places along the curve.
+    for (const w of N.arrows) {
+      const a = N.G(w), b = N.G(w * 1.02);
+      K.arrowHead(X(a[0]), Y(a[1]), X(b[0]) - X(a[0]), Y(b[1]) - Y(a[1]), 10, 2.5);
+    }
+    for (const [w, label, ax, ay, dx, dy] of N.marks) {
+      const g = N.G(w);
+      K.ellipse(X(g[0]), Y(g[1]), 3, 3, 0, 3);
+      K.text(X(g[0]) + dx, Y(g[1]) + dy, label, 13, ax, ay, 'serif');
+    }
+    K.text(N.inf[0], N.inf[1], 'ω → ∞', 13, N.inf[2], N.inf[3], 'serif');
+    if (key === 'i1') { const g = N.G(N.w0); K.text(X(g[0]) + 10, Y(g[1]), 'ω → 0', 13, 'left', 'middle', 'serif'); }
+    boxed(K, x1 + 10, y1 - 26, N.title, 16);
+    return K.out;
+  }
+
+  /* ---- Smith charts ---------------------------------------------------------------------
+     The reflection coefficient's unit circle with circles of constant resistance and arcs of
+     constant reactance (an impedance chart), the same turned half a turn (admittance: constant
+     conductance and susceptance), or both, the admittance one fainter. Radius 200 px. */
+  const SMITH_R = 200, SMITH_V = [0.2, 0.5, 1, 2, 5];
+  function smithGrid(K, flip, op, labels) {
+    const R = SMITH_R, f = flip ? -1 : 1, P = (gx, gy) => [f * gx * R, -f * gy * R];
+    const lw = 1.25;
+    for (const r of SMITH_V) {                     // constant resistance (conductance): whole circles
+      const cx = r / (1 + r), rad = 1 / (1 + r), pts = [];
+      for (let i = 0; i <= 144; i++) { const a = (i / 144) * 2 * Math.PI; pts.push(P(cx + rad * Math.cos(a), rad * Math.sin(a))); }
+      K.line(pts, lw, op);
+      if (labels) { const p = P((r - 1) / (r + 1), 0); K.text(p[0] + f * 3, p[1] - 3, String(r), 11, flip ? 'right' : 'left', 'bottom'); }
+    }
+    for (const x0 of SMITH_V) for (const x of [x0, -x0]) {   // constant reactance (susceptance): arcs from the open end to the rim
+      const cy = 1 / x, rad = 1 / Math.abs(x), rim = [(x * x - 1) / (x * x + 1), (2 * x) / (x * x + 1)];
+      let a1 = Math.atan2(0 - cy, 1 - 1), a2 = Math.atan2(rim[1] - cy, rim[0] - 1);
+      let d = a2 - a1;
+      while (d > Math.PI) d -= 2 * Math.PI;
+      while (d < -Math.PI) d += 2 * Math.PI;
+      const pts = [];
+      for (let i = 0; i <= 96; i++) { const a = a1 + (d * i) / 96; pts.push(P(1 + rad * Math.cos(a), cy + rad * Math.sin(a))); }
+      K.line(pts, lw, op);
+      if (labels) {
+        const q = P(rim[0] * 1.075, rim[1] * 1.075), t = (x < 0 ? MINUS : '+') + 'j' + Math.abs(x);
+        K.text(q[0], q[1], t, 11, 'center', 'middle');
+      }
+    }
+    if (labels) {
+      const a = P(-1, 0), b = P(1, 0);
+      K.text(a[0] - f * 6, a[1], '0', 12, flip ? 'left' : 'right', 'middle');
+      K.text(b[0] + f * 6, b[1], '∞', 14, flip ? 'right' : 'left', 'middle');
+    }
+  }
+  function smith(ink, kind) {
+    const K = kit(ink), R = SMITH_R;
+    if (kind === 'zy') smithGrid(K, true, 0.35, false);
+    smithGrid(K, kind === 'y', 0.85, true);
+    const rim = [];
+    for (let i = 0; i <= 180; i++) { const a = (i / 180) * 2 * Math.PI; rim.push([R * Math.cos(a), R * Math.sin(a)]); }
+    K.line(rim, 2.5);
+    K.seg(-R, 0, R, 0, 1.5);
+    K.ellipse(0, 0, 3, 3, 0, 3);
+    K.text(-R, -R, kind === 'y' ? 'Y' : kind === 'zy' ? 'Z / Y' : 'Z', 18, 'left', 'top', 'serif');
+    return K.out;
+  }
+
   /* ---- Graphs ----------------------------------------------------------------------- */
   const graph = (fns) => [{ tool: 'plot', x: 0, y: 0, w: 480, h: 340, rot: 0, opacity: 1, width: 0, cx: 0, cy: 0, span: 16,
     fns: fns.map((src, i) => ({ src, color: WB.PLOT_COLORS[i % WB.PLOT_COLORS.length] })) }];
@@ -214,6 +410,17 @@
         { key: 'bKarnaugh', items: maps(false) },
         { key: 'bVeitch', items: maps(true) },
         { key: 'bTruth', items: [2, 3, 4].map((n) => item('truth' + n, tr('bTruthVars', { n }), () => truth(ink, n))) },
+        { key: 'bBode', items: [
+          item('bodeEmptyGain', tr('bBodeEmptyGain'), () => bodeEmpty(ink, 'gain')),
+          item('bodeEmptyPhase', tr('bBodeEmptyPhase'), () => bodeEmpty(ink, 'phase')),
+          ...['k', 's', 'i', 'z', 'p'].flatMap((k) => ['gain', 'phase'].map((kind) =>
+            item('bode-' + k + '-' + kind, tr(kind === 'gain' ? 'bBodeGain' : 'bBodePhase', { f: BODE[k].title }), () => bode(ink, k, kind)))),
+        ] },
+        { key: 'bNyquist', items: [
+          item('nyqEmpty', tr('bNyqEmpty'), () => nyquist(ink, 'empty')),
+          ...['p1', 'p2', 'p3', 'i1'].map((k) => item('nyq-' + k, NYQ[k].title, () => nyquist(ink, k))),
+        ] },
+        { key: 'bSmith', items: [['z', 'bSmithZ'], ['y', 'bSmithY'], ['zy', 'bSmithZY']].map(([k, l]) => item('smith-' + k, tr(l), () => smith(ink, k))) },
       ];
     },
     /* The ink colour that reads on a canvas colour: white on dark canvases, near-black on light ones. */

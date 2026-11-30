@@ -54,6 +54,12 @@
       if (s.tool === 'pen' && s.hl) o += '"highlight": true, ';
       o += `"width": ${+s.width.toFixed(3)}, "opacity": ${+s.opacity.toFixed(3)}, "smooth": ${!!s.smooth}, "closed": ${!!s.closed}, `;
       if (s.shape) o += `"shape": "${s.shape}", `;
+      // A vector line: its nodes as [x, y, in x, in y, out x, out y, corner (0 or 1)]; its points are the path flattened.
+      if (s.tool === 'pen' && s.bez && s.bez.length >= 6) {
+        const q = [];
+        for (let i = 0; i + 5 < s.bez.length; i += 6) q.push(`[${s.bez.slice(i, i + 6).map(f).join(',')},${s.brk && s.brk[i / 6] ? 1 : 0}]`);
+        o += `"bezier": [${q.join(',')}], `;
+      }
       // Pressure: one whole number 0-100 per point.
       const press = s.tool === 'pen' && s.press && s.press.length === p.length >> 1 ? `, "pressure": [${s.press.map((v) => Math.round(v * 100)).join(',')}]` : '';
       return `    ${o}"points": [${pts.join(',')}]${press} }`;
@@ -162,6 +168,14 @@
         st.press = s.pressure.map((v) => Math.min(1, Math.max(0, num(v, 50) / 100)));
       }
       if (typeof s.shape === 'string') st.shape = s.shape.replace(/[^a-z]/gi, '').slice(0, 24);
+      if (st.tool === 'pen' && Array.isArray(s.bezier) && s.bezier.length && s.bezier.length <= 20000 && WB.vec) {
+        const bez = [], brk = [];
+        for (const q of s.bezier) {
+          if (!Array.isArray(q) || q.length < 6 || !q.slice(0, 6).every((v) => typeof v === 'number' && isFinite(v))) { bez.length = 0; break; }
+          bez.push(...q.slice(0, 6)); brk.push(q[6] ? 1 : 0);
+        }
+        if (bez.length) WB.vec.set(st, bez, brk);
+      }
       strokes.push(st);
     }
     const v = d.view || {};
@@ -347,6 +361,7 @@
       moveTo(x, y) { d += `M${f(x)} ${f(y)}`; },
       lineTo(x, y) { d += `L${f(x)} ${f(y)}`; },
       quadraticCurveTo(a, b, x, y) { d += `Q${f(a)} ${f(b)} ${f(x)} ${f(y)}`; },
+      bezierCurveTo(a, b, c, e, x, y) { d += `C${f(a)} ${f(b)} ${f(c)} ${f(e)} ${f(x)} ${f(y)}`; },
       closePath() { d += 'Z'; },
     });
     return d;
@@ -458,6 +473,7 @@
         d += `${f(cx + (a - cx) * 2 / 3)} ${f(cy + (b - cy) * 2 / 3)} ${f(x + (a - x) * 2 / 3)} ${f(y + (b - y) * 2 / 3)} ${f(x)} ${f(y)} c `;
         cx = x; cy = y;
       },
+      bezierCurveTo(a, b, c, e, x, y) { d += `${f(a)} ${f(b)} ${f(c)} ${f(e)} ${f(x)} ${f(y)} c `; cx = x; cy = y; },
       closePath() { d += 'h '; },
     });
     return d;

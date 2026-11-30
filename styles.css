@@ -286,6 +286,14 @@ button { border: 0; background: none; padding: 0; cursor: pointer; }
 .sheet h3 { margin: 18px 4px 7px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--ink-2); }
 .group { background: var(--group); border-radius: 13px; padding: 4px; }
 .group > .seg { background: transparent; }
+.group + .group { margin-top: 8px; }
+/* A setting that belongs to the switch above it: indented under it, joined to it by a hook. */
+.row.sub { position: relative; padding-left: 34px; padding-top: 4px; }
+.row + .row.sub { box-shadow: none; }
+.row.sub::before { content: ''; position: absolute; left: 16px; top: 0; width: 10px; height: 20px; border: solid var(--ink-2); border-width: 0 0 1.5px 1.5px; border-bottom-left-radius: 6px; opacity: 0.45; }
+.row.sub label { font-size: 0.9375rem; }
+.row.sub.off { opacity: 0.4; transition: opacity 160ms ease; }
+.row.sub.off .num { pointer-events: none; }
 .color-row { display: flex; align-items: center; justify-content: space-between; padding-top: 2px; cursor: pointer; }
 .color-row[hidden] { display: none; }
 .row[hidden] { display: none; }
@@ -456,6 +464,12 @@ body.pipetting #canvas { cursor: crosshair; }
 #ss-dashes .ibtn svg { stroke-width: 2.4; }
 #ss-dashes .ibtn[aria-checked="true"] { background: var(--fill-strong); }
 #sel-style.no-group .ss-group { display: none; }
+#sel-style.no-vec .ss-vec, #sel-style.no-vec-btn #ss-vector, #sel-style.no-delpt #ss-delpt { display: none; }
+#sel-style .ss-vec { justify-content: center; gap: 6px; }
+#ss-vector, #ss-delpt { height: 32px; }
+#ss-vector span, #ss-delpt span { display: inline; }
+#sel-style .ss-vec-off, #sel-style.vec-off .ss-vec-on { display: none; }
+#sel-style.vec-off .ss-vec-off { display: inline; }
 #ss-group { height: 32px; }
 #ss-group span { display: inline; }
 #sel-style .ss-ungroup, #sel-style.ungroup .ss-grouped { display: none; }

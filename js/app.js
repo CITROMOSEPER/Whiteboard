@@ -19,6 +19,7 @@
   const darkMq = matchMedia('(prefers-color-scheme: dark)');
 
   const holdMs = () => clamp(+settings.snapDelay || 1, 0.2, 10) * 1000;   // hold still this long to snap a stroke into a shape
+  const selectMs = () => clamp(+settings.selectDelay || 1, 0.2, 10) * 1000;   // press and hold still this long to start a lasso
   const ZOOM_MIN = 0.02, ZOOM_MAX = 64;
   const PALETTE = ['#111111', '#ffffff', '#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#007aff', '#af52de'];
   const HL_PALETTE = ['#ffee00', '#b8ff1f', '#2bff88', '#1fe0ff', '#4d9dff', '#c56bff', '#ff4fd8', '#ff8c1a'];   // neon, like highlighter pens
@@ -29,7 +30,7 @@
     get(k, def) { try { return Object.assign(def, JSON.parse(localStorage.getItem(k)) || {}); } catch (e) { return def; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   };
-  const settings = store.get('wb.settings', { theme: 'system', smoothing: 0, snap: true, fingerDraw: true, scratch: true, pressure: false, filesCopy: false, grid: 'dots', canvas: 'theme', canvasCustom: '#f4f1e8', snapDelay: 1,
+  const settings = store.get('wb.settings', { theme: 'system', smoothing: 0, snap: true, fingerDraw: true, scratch: true, pressure: false, filesCopy: false, grid: 'dots', canvas: 'theme', canvasCustom: '#f4f1e8', snapDelay: 1, holdSelect: true, selectDelay: 1,
     lang: null });                              // interface language (null = follow the system)
   const tr = WB.t;
   WB.setLang(settings.lang || WB.systemLang());
@@ -418,6 +419,26 @@
   let live = null;      // stroke in progress
   let holdTimer = 0;
 
+  /* ---- Press and hold to select ------------------------------------------
+     With the pen or highlighter, pressing and keeping still (roughly in one place) for a moment
+     starts a lasso instead of a dot: draw round what to select. Meanwhile the select tool is
+     chosen, so what is selected can be moved, resized and styled; once nothing is selected any
+     more (a tap on an empty spot, or a lasso that caught nothing), the pen comes back. */
+  let lassoTimer = 0, quickSel = null;   // quickSel: the tool to go back to
+  function startQuickLasso() {
+    const L = live;
+    if (!L || mode !== 'draw' || !L.still || L.snapped || L.tool === 'eraser') return;
+    const prev = tools.tool, z = view.zoom;
+    endStroke(true);
+    setTool('select');
+    quickSel = prev;
+    mode = 'select';
+    selDrag = { id: L.id, x: L.cx0, y: L.cy0, add: false, lasso: [(L.cx0 - view.x) / z, (L.cy0 - view.y) / z],
+      move: false, moved: false, lx: L.cx0, ly: L.cy0, dx: 0, dy: 0 };
+    try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) {}
+    requestFrame();
+  }
+
   function beginStroke(e, tool) {
     mode = 'draw';
     const t = tools[tool], z = view.zoom, now = performance.now();
@@ -437,14 +458,18 @@
       tau: sm * 140, sx: x, sy: y, tx: x, ty: y,
       hold: { x: e.clientX, y: e.clientY, t: now, tol: e.pointerType === 'mouse' ? 3 : 7 },
       snapped: false, morph: null, final: null,
+      still: true, cx0: e.clientX, cy0: e.clientY,
     };
     hint.classList.add('gone');
     scheduleHold(holdMs());
+    clearTimeout(lassoTimer);
+    if (settings.holdSelect && (tool === 'pen' || tool === 'highlighter')) lassoTimer = setTimeout(startQuickLasso, selectMs());
     requestFrame();
   }
 
   function addPoint(cx, cy, pressure) {
     const L = live, h = L.hold;
+    if (L.still && hyp(cx - L.cx0, cy - L.cy0) > Math.max(8, h.tol * 2)) L.still = false;   // it moved: a stroke, not a press to select
     if (L.press && pressure > 0) L.tp += (pressure - L.tp) * 0.6;   // a little smoothing: raw pressure jitters
     const x = (cx - view.x) / view.zoom, y = (cy - view.y) / view.zoom;
     if (L.snapped) {
@@ -576,7 +601,7 @@
   }
 
   function endStroke(cancel) {
-    clearTimeout(holdTimer);
+    clearTimeout(holdTimer); clearTimeout(lassoTimer);
     const L = live;
     live = null; mode = null;
     requestFrame();
@@ -603,6 +628,7 @@
       }
     }
     if (L.press && L.press.length === s.points.length >> 1) s.press = L.press.map((v) => Math.round(v * 100) / 100);
+    if (s.shape && s.tool === 'pen') { const v = WB.vec.fromStroke(s); if (v) WB.vec.set(s, v.bez, v.brk); }   // a snapped shape is a vector line, editable point by point
     if (s.tool === 'pen' && !s.hl && !s.shape && settings.scratch && scratchOut(s, performance.now() - L.t0)) return;
     s._at = performance.now();
     doc.strokes.push(s);
@@ -613,12 +639,14 @@
   /* ---- Erasing ------------------------------------------------------------
      An eraser stroke becomes part of every object it passes over (see WB.paint), so it moves,
      turns and gets copied with them. A line erased away completely is removed instead, and an
-     eraser that touched nothing leaves nothing behind. One undo step. */
+     eraser that touched nothing leaves nothing behind. One undo step.
+     A vector line is cut instead (an eraser at least half strong): what the eraser passed over is
+     gone, and what is left stays vector lines, still editable point by point (see WB.vec.cut). */
   function applyEraser(L) {
     const E = { tool: 'eraser', width: L.width, opacity: L.opacity, smooth: !!L.smooth, points: L.points.slice() };
     const len = WB.pathLength(E.points), eb = WB.boundsOf(E);
     const pts = WB.resampleFlat(E.points, Math.max(2, Math.min(400, Math.ceil(len / Math.max(1e-6, E.width / 3)) + 1)));
-    const edits = [], gone = [];
+    const edits = [], gone = [], splits = [];
     doc.strokes.forEach((o, i) => {
       if (o.tool === 'eraser' || WB.live.heldByOther(o)) return;
       const b = WB.boundsOf(o);
@@ -626,16 +654,34 @@
       let touch = false;
       for (let k = 0; k < pts.length && !touch; k += 2) touch = WB.hit(o, pts[k], pts[k + 1], E.width / 2);
       if (!touch) return;
+      if (o.bez && o.tool === 'pen' && E.opacity >= 0.5) {
+        const pieces = WB.vec.cut(o, [plainEraser(E)]);
+        if (pieces === null) return;                    // it only grazed the line's edge
+        if (!pieces.length) gone.push({ i, s: o });
+        else splits.push({ i, s: o, pieces: pieces.map((pc) => vecPiece(o, pc)) });
+        return;
+      }
       const after = (o.erase || []).map((e) => e).concat(plainEraser(E));
       if (E.opacity >= 0.5 && erasedAway(o, after)) gone.push({ i, s: o });
       else edits.push({ type: 'edit', s: o, before: { erase: o.erase }, after: { erase: after } });
     });
-    if (!edits.length && !gone.length) return;
+    if (!edits.length && !gone.length && !splits.length) return;
     for (const a of edits) retext(a.s, a.after);
-    for (let k = gone.length - 1; k >= 0; k--) { doc.strokes.splice(gone[k].i, 1); selection.delete(gone[k].s); }
-    record({ type: 'batch', list: edits.concat(gone.length ? [{ type: 'remove', items: gone }] : []) });
+    const ops = gone.concat(splits).sort((a, b) => b.i - a.i);
+    for (const op of ops) {
+      if (op.pieces) { doc.strokes.splice(op.i, 1, ...op.pieces); if (selection.delete(op.s)) for (const c of op.pieces) selection.add(c); }
+      else { doc.strokes.splice(op.i, 1); selection.delete(op.s); }
+    }
+    record({ type: 'batch', list: edits.concat(gone.length ? [{ type: 'remove', items: gone }] : [], splits.map((x) => ({ type: 'split', s: x.s, pieces: x.pieces }))) });
     invalidate();
     if (selection.size) selectionChanged();
+  }
+  /* A piece of vector line s (a path from WB.vec.cut): a new line like it, with that path. */
+  function vecPiece(s, pc, keep) {
+    const c = cloneObject(s);
+    delete c.shape; delete c.press;
+    if (keep && keep.length) c.erase = keep.map(plainEraser); else delete c.erase;
+    return WB.vec.set(c, pc.bez, pc.brk, false);
   }
   /* Is all of this line covered by its erasing (its whole width, along its whole length)? */
   function erasedAway(o, erase) {
@@ -648,13 +694,24 @@
 
   /* ---- Scratching out ---------------------------------------------------
      A quick, tight back-and-forth scribble over something, like crossing out a mistake on
-     paper, deletes what it covers instead of being drawn. It has to be fast (under 1.6 s),
-     reverse direction sharply at least four times, and go back and forth over a small area
-     (its length several times its size). Only objects the scribble really covers go: it has
-     to pass over them repeatedly and cover most of their extent. If nothing qualifies, the
-     scribble is kept as an ordinary line. Undo brings everything back. */
+     paper, deletes what it covers instead of being drawn. It has to be quick (done within 1.6 s,
+     or moving briskly all the way if it is a long one over something big), reverse direction
+     sharply at least three times, and go back and forth over its area (its length well over its
+     size). Only objects the scribble really covers go: it has to pass over them (a closed shape
+     anywhere inside it too) more than once and cover a good part of their extent. If nothing qualifies, the scribble is kept as an ordinary
+     line. Undo brings everything back. */
+  const scratchCtx = document.createElement('canvas').getContext('2d');
+  /* A closed shape, or a line drawn round to where it started (a hand-drawn loop). */
+  function loopLike(o) {
+    if (o.closed) return true;
+    const p = o.points, n = p.length;
+    if (n < 8) return false;
+    const b = WB.fullBounds(o), size = Math.max(b.x1 - b.x0, b.y1 - b.y0);
+    return hyp(p[0] - p[n - 2], p[1] - p[n - 1]) < 0.2 * size;
+  }
+  const closedPath = (o) => { const q = new Path2D(); WB.trace({ ...o, closed: true, _path: undefined }, q); return q; };
   function scratchOut(s, ms) {
-    if (ms > 1600) return false;
+    if (ms > 6000) return false;
     const p = s.points, n = p.length >> 1;
     if (n < 12) return false;
     let len = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -664,9 +721,10 @@
       if (i) len += hyp(x - p[2 * i - 2], y - p[2 * i - 1]);
     }
     const size = Math.max(x1 - x0, y1 - y0);
-    if (size * view.zoom < 12 || len < size * 3.2) return false;
+    if (size * view.zoom < 12 || len < size * 2.4) return false;
+    if (ms > 1600 && (len * view.zoom) / ms < 0.7) return false;   // a long one has to keep moving briskly (px per ms)
     // Sharp reversals, counted along the path resampled at an even spacing (so jitter doesn't count).
-    const R = WB.resampleFlat(p, Math.min(160, Math.max(24, Math.round(len * view.zoom / 6))));
+    const R = WB.resampleFlat(p, Math.min(400, Math.max(24, Math.round(len * view.zoom / 4))));
     let turns = 0, lastTurn = -9;
     for (let i = 2; i < R.length / 2 - 2; i++) {
       const ax = R[2 * i] - R[2 * i - 4], ay = R[2 * i + 1] - R[2 * i - 3], bx = R[2 * i + 4] - R[2 * i], by = R[2 * i + 5] - R[2 * i + 1];
@@ -674,18 +732,22 @@
       if (!la || !lb) continue;
       if ((ax * bx + ay * by) / (la * lb) < -0.5 && i - lastTurn > 2) { turns++; lastTurn = i; }   // turned by more than 120°
     }
-    if (turns < 4) return false;
+    if (turns < 3) return false;
     // What it covers: the scribble passes over it often, and spans most of it.
     const tol = Math.max(s.width, 4 / view.zoom), victims = [];
     for (let i = 0; i < doc.strokes.length; i++) {
       const o = doc.strokes[i];
       if (o.tool === 'eraser' || WB.live.heldByOther(o)) continue;
+      // On its line, or (for a closed shape) anywhere inside it: a big shape is scratched out over its middle.
+      const inside = o.tool === 'pen' && !o.hl && loopLike(o), path = inside && (o.closed ? WB.pathOf(o) : closedPath(o));
       let hits = 0;
-      for (let k = 0; k < R.length; k += 2) if (WB.hit(o, R[k], R[k + 1], tol)) hits++;
-      if (hits < 3) continue;
+      for (let k = 0; k < R.length; k += 2) if (WB.hit(o, R[k], R[k + 1], tol) || (inside && scratchCtx.isPointInPath(path, R[k], R[k + 1]))) hits++;
+      if (hits < 2) continue;
       const b = WB.boundsOf(o), ow = b.x1 - b.x0, oh = b.y1 - b.y0;
       const cw = Math.max(0, Math.min(b.x1, x1 + tol) - Math.max(b.x0, x0 - tol)), ch = Math.max(0, Math.min(b.y1, y1 + tol) - Math.max(b.y0, y0 - tol));
-      const covered = (ow < 1e-6 || cw / ow >= 0.6) && (oh < 1e-6 || ch / oh >= 0.6);
+      // Most of it along one side and a fair part along the other (a scribble across a long line or a tall shape).
+      const fx = ow < 1e-6 ? 1 : cw / ow, fy = oh < 1e-6 ? 1 : ch / oh;
+      const covered = Math.max(fx, fy) >= 0.55 && Math.min(fx, fy) >= 0.4;
       if (covered) victims.push({ i, s: o });
     }
     if (!victims.length) return false;
@@ -859,7 +921,7 @@
   function translate(items, dx, dy) {
     for (const s of items) {
       if (s.tool === 'text' || s.tool === 'image' || s.tool === 'plot') { s.x += dx; s.y += dy; }
-      else for (const p of s.rings || [s.points]) for (let i = 0; i < p.length; i += 2) { p[i] += dx; p[i + 1] += dy; }
+      else for (const p of s.rings || (s.bez ? [s.points, s.bez] : [s.points])) for (let i = 0; i < p.length; i += 2) { p[i] += dx; p[i + 1] += dy; }
       if (s.erase) for (const e of s.erase) { const p = e.points; for (let i = 0; i < p.length; i += 2) { p[i] += dx; p[i + 1] += dy; } delete e._path; }   // its erasing goes with it
       delete s._path; delete s._opath; delete s._b; delete s._fb;
     }
@@ -873,6 +935,8 @@
     requestFrame();
   }
   function selectionChanged() {
+    if (quickSel && !selection.size && !selDrag) { const t = quickSel; quickSel = null; setTool(t); }   // (see "Press and hold to select")
+    if (vsel && !(selection.size === 1 && selection.has(vsel.s))) vsel = null;
     for (const s of [...selection]) if (outer(s)) for (const m of members(s)) selection.add(m);   // never part of a group
     for (const s of [...selection]) if (WB.live.heldByOther(s)) selection.delete(s);
     const n = units(selection).length;
@@ -897,6 +961,8 @@
     ctx.strokeStyle = ctx.fillStyle = accent; ctx.lineWidth = 1.5 / z;
     const pad = 5 / z, F = !(selDrag && selDrag.lasso) && selFrame();
     if (F) drawHandles(F, accent);
+    const vs = vecTarget();
+    if (vs) drawVector(vs, accent);
     placeStyleBar();
     const parts = units(selection);
     for (const u of parts) {
@@ -965,7 +1031,9 @@
     if (!F) return null;
     const z = view.zoom, r = touch ? 24 : 12;
     let best = null, bd = Infinity;
+    const sides = !vecTarget();               // a vector line being edited has its nodes there instead
     for (const h of handlePoints(F)) {
+      if (!sides && h.k.length === 1) continue;
       const d = hyp(h.x * z + view.x - cx, h.y * z + view.y - cy);
       if (d <= r && d < bd) { best = h.k; bd = d; }
     }
@@ -980,18 +1048,21 @@
     return ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][((Math.round(ang / (Math.PI / 4)) % 4) + 4) % 4];
   }
   function drawHandles(F, accent) {
-    const z = view.zoom, q = WB.corners(F);
+    const z = view.zoom, q = WB.corners(F), faint = !!vecTarget();   // a vector line being edited: its nodes come first
     ctx.beginPath(); ctx.moveTo(q[0], q[1]);
     for (let i = 2; i < 8; i += 2) ctx.lineTo(q[i], q[i + 1]);
     ctx.closePath();
-    ctx.globalAlpha = 0.06; ctx.fill();
-    ctx.globalAlpha = 1; ctx.stroke();
+    ctx.globalAlpha = faint ? 0.03 : 0.06; ctx.fill();
+    ctx.globalAlpha = faint ? 0.45 : 1; ctx.stroke();
     const top = WB.toWorld(F, 0, -F.h / 2), pts = handlePoints(F), knob = pts[pts.length - 1];
     ctx.beginPath(); ctx.moveTo(top.x, top.y); ctx.lineTo(knob.x, knob.y); ctx.stroke();
+    const sides = !vecTarget();               // (see handleAt)
     for (const h of pts) {
+      if (!sides && h.k.length === 1) continue;
       ctx.beginPath(); ctx.arc(h.x, h.y, (h.k === 'rot' ? 6.5 : 5) / z, 0, 2 * Math.PI);
       ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.stroke();
     }
+    ctx.globalAlpha = 1;
     ctx.fillStyle = accent;
   }
 
@@ -1001,6 +1072,7 @@
     for (const k of ['x', 'y', 'w', 'h', 'rot', 'size', 'width']) if (s[k] !== undefined) g[k] = s[k];
     if (s.tool === 'image' || s.tool === 'text' || s.tool === 'plot') g.rot = s.rot || 0;   // so putting it back also un-turns it
     if (s.points) g.points = s.points.slice();
+    if (s.bez) g.bez = s.bez.slice();
     if (s.rings) g.rings = s.rings.map((r) => r.slice());
     if (s.erase) g.erase = s.erase.map(plainEraser);
     return g;
@@ -1013,6 +1085,7 @@
     const vec = (x, y) => { const lx = (x * ca + y * sa) * sx, ly = (-x * sa + y * ca) * sy; return { x: lx * cb - ly * sb, y: lx * sb + ly * cb }; };
     const flat = (p) => { const out = new Array(p.length); for (let i = 0; i < p.length; i += 2) { const q = pt(p[i], p[i + 1]); out[i] = q.x; out[i + 1] = q.y; } return out; };
     if (g.points) { s.points = flat(g.points); s.width = g.width * area; }
+    if (g.bez) s.bez = flat(g.bez);                 // a vector line's nodes follow the same map as its points
     if (g.rings) s.rings = g.rings.map(flat);
     if (g.erase) s.erase = g.erase.map((e) => ({ ...e, width: e.width * area, points: flat(e.points) }));   // erasing is resized and turned with it
     if (s.tool === 'image' || s.tool === 'text' || s.tool === 'plot') {
@@ -1087,6 +1160,12 @@
   for (const type of ['keydown', 'keyup']) {
     window.addEventListener(type, (e) => {
       if (live && live.snapped && live.shift !== e.shiftKey) { live.shift = e.shiftKey; resnap(); }
+      if (vd) {
+        if (e.key === 'Escape') { e.stopImmediatePropagation(); return endVecDrag(true); }
+        if (vd.alt !== e.altKey || vd.shift !== e.shiftKey) { vd.alt = e.altKey; vd.shift = e.shiftKey; applyVecDrag(); }
+        if (e.key === 'Alt') e.preventDefault();
+        return;
+      }
       if (!xf) return;
       if (e.key === 'Escape') { e.stopImmediatePropagation(); return endXform(true); }
       xf.keys = { alt: e.altKey, shift: e.shiftKey }; applyXform();
@@ -1102,6 +1181,214 @@
     showStyleBar();
   }
 
+  /* ---- Editing vector lines -----------------------------------------------
+     When the one thing selected is a vector line (a snapped shape, or a line made one), its path
+     shows over it: a thin spine along the curve, a diamond on each node and, on lines from each
+     node, a round handle for each side (the ends of an open path have just the one). A node or
+     handle is white until it is picked or dragged, then filled.
+       Dragging a node moves it with its handles. Dragging a handle turns and stretches that side of
+     the curve; the other handle stays opposite it (keeping its own length) unless the node is a
+     corner. Another finger on the screen (or Shift, or Alt) while dragging a handle flips that: a smooth node
+     breaks into a corner, a corner joins back up. Lift that finger first and it flips back; let go
+     of the handle first and the node stays the new way.
+       Double-tapping the spine adds a node there without changing the curve. A picked node can be deleted
+     (the Delete key, or the button under the selection); handles cannot. Each change is one undo step.
+     With more than one object selected (a group too), nothing of this shows. */
+  let vsel = null;      // { s, i }: the node picked
+  let vd = null;        // a node or handle being dragged
+  function vecTarget() {
+    if (tools.tool !== 'select' || xf || (selDrag && (selDrag.moved || selDrag.lasso))) return null;
+    if (selection.size !== 1) return null;
+    const s = [...selection][0];
+    return s.bez && s.tool === 'pen' && doc.strokes.includes(s) && !WB.live.heldByOther(s) ? s : null;
+  }
+  /* Which handles node i shows: an open path's ends have only their inner one. */
+  const hasIn = (s, i) => s.closed || i > 0, hasOut = (s, i) => s.closed || i < WB.vec.count(s) - 1;
+  /* The node or handle under a screen point: { kind: 'node' | 'in' | 'out', i }, or null. */
+  function vecHitAt(cx, cy, touch) {
+    const s = vecTarget();
+    if (!s) return null;
+    const z = view.zoom, r = touch ? 22 : 10, b = s.bez, n = WB.vec.count(s);
+    let best = null, bd = Infinity;
+    const consider = (kind, i, x, y, bias) => {
+      const d = hyp(x * z + view.x - cx, y * z + view.y - cy) + bias;
+      if (d <= r + bias && d < bd) { bd = d; best = { kind, i }; }
+    };
+    for (let i = 0; i < n; i++) {
+      const ax = b[6 * i], ay = b[6 * i + 1];
+      consider('node', i, ax, ay, 0);
+      // A handle sitting on its node can't be told apart from it: the node wins there.
+      if (hasIn(s, i) && hyp(b[6 * i + 2] - ax, b[6 * i + 3] - ay) * z > 3) consider('in', i, b[6 * i + 2], b[6 * i + 3], 0.5);
+      if (hasOut(s, i) && hyp(b[6 * i + 4] - ax, b[6 * i + 5] - ay) * z > 3) consider('out', i, b[6 * i + 4], b[6 * i + 5], 0.5);
+    }
+    return best;
+  }
+  const vecState = (s) => ({ bez: s.bez ? s.bez.slice() : undefined, brk: s.brk ? s.brk.slice() : undefined, points: s.points.slice(), smooth: s.smooth, closed: s.closed, press: s.press });
+  function beginVecDrag(e, h) {
+    const s = vecTarget();
+    if (!WB.live.hold([s])) return toast(tr('tLiveBusy'));
+    const z = view.zoom;
+    mode = 'vedit';
+    if (!s.brk || s.brk.length !== WB.vec.count(s)) s.brk = new Array(WB.vec.count(s)).fill(0); else s.brk = s.brk.slice();
+    vd = { id: e.pointerId, s, h, touch: e.pointerType === 'touch', before: vecState(s), b0: s.bez.slice(), brk0: s.brk[h.i] ? 1 : 0,
+      sx: e.clientX, sy: e.clientY, wx: (e.clientX - view.x) / z, wy: (e.clientY - view.y) / z, last: { x: e.clientX, y: e.clientY },
+      extra: new Set(), alt: e.altKey, shift: e.shiftKey, moved: false };
+    vsel = { s, i: h.i };
+    finishFill();
+    hideStyleBar();
+    requestFrame();
+  }
+  function applyVecDrag() {
+    const d = vd, s = d.s, z = view.zoom, i = d.h.i, b = d.b0.slice();
+    if (!d.moved && hyp(d.last.x - d.sx, d.last.y - d.sy) > (d.touch ? 6 : 3)) d.moved = true;
+    const dx = d.moved ? (d.last.x - view.x) / z - d.wx : 0, dy = d.moved ? (d.last.y - view.y) / z - d.wy : 0;
+    let brk = d.brk0;
+    if (d.h.kind === 'node') for (let k = 0; k < 6; k += 2) { b[6 * i + k] += dx; b[6 * i + k + 1] += dy; }
+    else {
+      const me = d.h.kind === 'in' ? 2 : 4, other = me === 2 ? 4 : 2, ax = b[6 * i], ay = b[6 * i + 1];
+      b[6 * i + me] += dx; b[6 * i + me + 1] += dy;
+      brk = d.brk0 ^ (d.extra.size > 0 || d.shift || d.alt ? 1 : 0);
+      const otherShown = other === 2 ? hasIn(s, i) : hasOut(s, i);
+      if (!brk && otherShown) {                       // joined: the other handle stays opposite, at its own length
+        const L = hyp(d.b0[6 * i + other] - ax, d.b0[6 * i + other + 1] - ay);
+        const vx = b[6 * i + me] - ax, vy = b[6 * i + me + 1] - ay, l = hyp(vx, vy);
+        if (l > 1e-9) { b[6 * i + other] = ax - (vx / l) * L; b[6 * i + other + 1] = ay - (vy / l) * L; }
+      }
+    }
+    s.bez = b; s.brk[i] = brk;
+    WB.vec.refresh(s);
+    WB.live.editHeld();
+    invalidate();
+  }
+  function endVecDrag(cancel) {
+    const d = vd;
+    vd = null; mode = null;
+    if (cancel) retext(d.s, d.before);
+    else {
+      const after = vecState(d.s);
+      if (d.moved || after.brk[d.h.i] !== (d.before.brk ? d.before.brk[d.h.i] || 0 : 0)) record({ type: 'edit', s: d.s, before: d.before, after });
+    }
+    WB.live.release();
+    invalidate(); showStyleBar();
+  }
+  /* A double tap on the spine of the vector line being edited adds a node there (the first tap
+     only selects, as usual). True if it did. */
+  let spineTap = null;
+  function vecSpineTap(cx, cy, touch) {
+    const p = spineTap, now = performance.now();
+    spineTap = { t: now, x: cx, y: cy };
+    if (!p || now - p.t > 450 || hyp(cx - p.x, cy - p.y) > (touch ? 26 : 12)) return false;
+    spineTap = null;
+    const s = vecTarget();
+    if (!s) return false;
+    const z = view.zoom, x = (cx - view.x) / z, y = (cy - view.y) / z, q = WB.vec.nearest(s, x, y);
+    if (!q || q.d * z > Math.max(touch ? 16 : 8, (s.width * z) / 2 + 3)) return false;
+    // Right next to a node (on screen): that node is picked instead of a new one made.
+    const b = s.bez;
+    for (let i = 0; i < WB.vec.count(s); i++) if (hyp(b[6 * i] - q.x, b[6 * i + 1] - q.y) * z < 10) { vsel = { s, i }; showStyleBar(); requestFrame(); return true; }
+    if (!WB.live.hold([s])) { toast(tr('tLiveBusy')); return true; }
+    const before = vecState(s), r = WB.vec.insert(s, q.k, q.t);
+    WB.vec.set(s, r.bez, r.brk);
+    record({ type: 'edit', s, before, after: vecState(s) });
+    WB.live.release();
+    vsel = { s, i: r.index };
+    invalidate(); showStyleBar();
+    return true;
+  }
+  const canDeleteNode = () => !!(vsel && vecTarget() === vsel.s && WB.vec.count(vsel.s) > 2);
+  function deleteVecNode() {
+    if (!canDeleteNode()) return false;
+    const s = vsel.s;
+    if (!WB.live.hold([s])) { toast(tr('tLiveBusy')); return true; }
+    const before = vecState(s), r = WB.vec.remove(s, vsel.i);
+    if (r) { WB.vec.set(s, r.bez, r.brk); record({ type: 'edit', s, before, after: vecState(s) }); }
+    WB.live.release();
+    vsel = null;
+    invalidate(); showStyleBar();
+    return true;
+  }
+  /* The path, its nodes and handles, in screen-sized marks. */
+  function drawVector(s, accent) {
+    const z = view.zoom, b = s.bez, n = WB.vec.count(s);
+    const pk = vd && vd.s === s ? vd.h : null;
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = accent; ctx.lineWidth = 1.25 / z; ctx.setLineDash([]);
+    const spine = new Path2D(); WB.vec.trace(s, spine); ctx.stroke(spine);
+    ctx.lineWidth = 1 / z;
+    const dot = (x, y, on) => { ctx.beginPath(); ctx.arc(x, y, 4 / z, 0, 2 * Math.PI); ctx.fillStyle = on ? accent : '#ffffff'; ctx.fill(); ctx.stroke(); };
+    for (let i = 0; i < n; i++) {
+      const ax = b[6 * i], ay = b[6 * i + 1];
+      for (const [kind, k, shown] of [['in', 2, hasIn(s, i)], ['out', 4, hasOut(s, i)]]) {
+        if (!shown) continue;
+        const hx = b[6 * i + k], hy = b[6 * i + k + 1];
+        if (hyp(hx - ax, hy - ay) * z < 0.5) continue;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(hx, hy); ctx.stroke();
+        dot(hx, hy, !!(pk && pk.i === i && pk.kind === kind));
+      }
+    }
+    const r = 5.5 / z;
+    for (let i = 0; i < n; i++) {
+      const ax = b[6 * i], ay = b[6 * i + 1], on = !!((vsel && vsel.s === s && vsel.i === i) || (pk && pk.kind === 'node' && pk.i === i));
+      ctx.beginPath(); ctx.moveTo(ax, ay - r); ctx.lineTo(ax + r, ay); ctx.lineTo(ax, ay + r); ctx.lineTo(ax - r, ay); ctx.closePath();
+      ctx.fillStyle = on ? accent : '#ffffff'; ctx.lineWidth = 1.25 / z; ctx.fill(); ctx.stroke(); ctx.lineWidth = 1 / z;
+    }
+    ctx.restore();
+  }
+  /* The vector path for a line. A hand-drawn one becomes what it would have snapped to had the pen
+     been held still at its end (a circle, a rectangle, a line, a smoothed curve...), only without
+     turning or resizing it; a snapped shape keeps its exact shape. { bez, brk, closed, shape } */
+  function vecOf(s) {
+    if (!s.shape) {
+      const res = WB.recognize(s.points);
+      if (res) {
+        const v = WB.vec.fromStroke({ ...s, points: res.points, smooth: res.smooth, closed: res.closed, shape: res.type });
+        if (v) return { ...v, closed: res.closed, shape: res.type };
+      }
+    }
+    const v = WB.vec.fromStroke(s);
+    return v && { ...v, closed: !!s.closed, shape: s.shape };
+  }
+  /* Make the selected lines vector lines, or (when they all are already) plain lines again. One undo step. */
+  const isLine = (s) => s.tool === 'pen' && s.points && !s.rings;
+  function vectorizeSelection() {
+    const items = selItems().filter(isLine);
+    if (!items.length) return;
+    styleRun = null; vsel = null;
+    if (items.every((s) => s.bez)) {
+      // A plain line again, as if drawn by hand: vectorizing it again recognizes its shape afresh
+      // (its points are now the flattened path, which no longer say what shape it was).
+      restyle((s) => (isLine(s) && s.bez ? { bez: undefined, brk: undefined, shape: undefined } : null));
+      return showStyleBar();
+    }
+    if (!WB.live.hold(items)) return toast(tr('tLiveBusy'));
+    const list = [];
+    for (const s of items.sort((a, b) => doc.strokes.indexOf(b) - doc.strokes.indexOf(a))) {
+      if (s.bez) continue;
+      const v = vecOf(s);
+      if (!v) continue;
+      // Erasing on it (at least half strong) is cut away, so what is left is vector lines too; fainter erasing stays.
+      const hard = (s.erase || []).filter((e) => e.opacity >= 0.5), soft = (s.erase || []).filter((e) => e.opacity < 0.5);
+      const tmp = WB.vec.set({ ...s, erase: undefined }, v.bez, v.brk, v.closed);
+      const pieces = hard.length ? WB.vec.cut(tmp, hard) : null;
+      if (pieces === null) {
+        const before = { ...vecState(s), erase: s.erase, shape: s.shape };
+        const after = { bez: tmp.bez, brk: tmp.brk, points: tmp.points, smooth: false, closed: tmp.closed, press: undefined, shape: v.shape, erase: hard.length ? (soft.length ? soft.map(plainEraser) : undefined) : s.erase };
+        retext(s, after);
+        list.push({ type: 'edit', s, before, after });
+        continue;
+      }
+      const i = doc.strokes.indexOf(s), made = pieces.map((pc) => vecPiece(s, pc, soft));
+      if (!made.length) { doc.strokes.splice(i, 1); selection.delete(s); list.push({ type: 'remove', items: [{ i, s }] }); continue; }
+      doc.strokes.splice(i, 1, ...made);
+      selection.delete(s); for (const c of made) selection.add(c);
+      list.push({ type: 'split', s, pieces: made });
+    }
+    WB.live.release();
+    if (list.length) record({ type: 'batch', list });
+    invalidate(); selectionChanged();
+  }
+
   /* ---- Style of the selection ------------------------------------------
      A small bar under the selection changes the colour of
      everything selected that has one (lines, texts, fills), and the thickness and line type of
@@ -1113,9 +1400,15 @@
   function showStyleBar() {
     refreshPlotBar();
     const items = selItems(), lines = items.some((s) => s.tool === 'pen'), colors = items.some((s) => COLORED.has(s.tool)), g = groupAction();
-    const on = (lines || colors || !!g) && tools.tool === 'select' && !xf && !(selDrag && selDrag.moved);
+    const on = (lines || colors || !!g) && tools.tool === 'select' && !xf && !vd && !(selDrag && selDrag.moved);
     styleBar.classList.toggle('on', on);
     if (!on) return;
+    // Vectorize (or make plain again) the lines; delete the picked node of a vector line.
+    const vecLines = items.filter(isLine), delpt = canDeleteNode();
+    styleBar.classList.toggle('no-vec', !vecLines.length && !delpt);
+    styleBar.classList.toggle('no-vec-btn', !vecLines.length);
+    styleBar.classList.toggle('no-delpt', !delpt);
+    styleBar.classList.toggle('vec-off', vecLines.length > 0 && vecLines.every((s) => s.bez));
     styleBar.classList.toggle('no-line', !lines);
     styleBar.classList.toggle('no-color', !colors);
     styleBar.classList.toggle('no-group', !g);
@@ -1196,6 +1489,8 @@
       b.addEventListener('click', () => restyle((s) => (s.tool === 'pen' ? { dash: k === 'solid' ? undefined : k } : null)));
       dashes.appendChild(b);
     }
+    $('#ss-vector').addEventListener('click', vectorizeSelection);
+    $('#ss-delpt').addEventListener('click', deleteVecNode);
     $('#ss-group').addEventListener('click', () => { const g = groupAction(); if (g === 'group') groupSelection(); else if (g === 'ungroup') ungroupSelection(); });
     styleBar.addEventListener('pointerdown', (e) => e.stopPropagation());
   }
@@ -1507,7 +1802,7 @@
     const t = panTap;
     panTap = null;
     if (t && t.far < 8 && now - t.t < 400 && tools.tool !== 'laser') {
-      if (tools.tool === 'select') return selectAt(t.x, t.y, false);
+      if (tools.tool === 'select') return vecSpineTap(t.x, t.y, true) || selectAt(t.x, t.y, false);
       const z = view.zoom, wx = (t.x - view.x) / z, wy = (t.y - view.y) / z;
       if (selection.size && !doc.strokes.some((o) => WB.hit(o, wx, wy, 6 / z))) clearSelection();
       return;
@@ -1593,7 +1888,17 @@
     if (e.pointerType === 'touch' && mode === 'draw' && live && live.snapped && e.pointerId !== live.id) { live.extra.add(e.pointerId); return resnap(); }
     // Resizing or turning a picture: another finger changes how (see "Picture handles"), it never pinches.
     if (mode === 'xform') { if (e.pointerId !== xf.id) { xf.extra.add(e.pointerId); applyXform(); } return; }
+    // Dragging a handle of a vector line: another finger breaks or joins it (see "Editing vector lines").
+    if (mode === 'vedit') { if (e.pointerId !== vd.id) { vd.extra.add(e.pointerId); applyVecDrag(); } return; }
     const palm = e.pointerType === 'touch' && (penDown || now - lastPen < 400);
+    if (!mode && !palm && !(e.pointerType === 'mouse' && e.button !== 0) && !spaceHeld) {
+      const vh = vecHitAt(e.clientX, e.clientY, e.pointerType === 'touch');
+      if (vh) {
+        if (e.pointerType === 'pen') { penDown = true; lastPen = now; }
+        touches.clear(); tap = null;
+        return beginVecDrag(e, vh);
+      }
+    }
     if (!mode && !palm && !(e.pointerType === 'mouse' && e.button !== 0)) {
       const k = handleAt(e.clientX, e.clientY, e.pointerType === 'touch');
       if (k) {
@@ -1689,6 +1994,10 @@
       if (e.pointerId === xf.id) { xf.last = { x: e.clientX, y: e.clientY }; xf.keys = { alt: e.altKey, shift: e.shiftKey }; applyXform(); }
       return;
     }
+    if (mode === 'vedit') {
+      if (e.pointerId === vd.id) { vd.last = { x: e.clientX, y: e.clientY }; vd.alt = e.altKey; vd.shift = e.shiftKey; applyVecDrag(); }
+      return;
+    }
     if (e.pointerType === 'touch') {
       const t = touches.get(e.pointerId);
       if (!t) return;
@@ -1700,7 +2009,7 @@
       cursorPos = { x: e.clientX, y: e.clientY };
       updateCursor();
       canvas.classList.toggle('can-move', tools.tool === 'select' && selection.size > 0 && onSelection(e.clientX, e.clientY));
-      if (!mode) canvas.style.cursor = handleCursor(handleAt(e.clientX, e.clientY, false));
+      if (!mode) canvas.style.cursor = vecHitAt(e.clientX, e.clientY, false) ? 'move' : handleCursor(handleAt(e.clientX, e.clientY, false));
     }
     if (mode === 'draw' && live && e.pointerId === live.id) {
       if (live.snapped && live.shift !== e.shiftKey) { live.shift = e.shiftKey; resnap(); }
@@ -1739,6 +2048,11 @@
       else if (xf.extra.delete(e.pointerId)) applyXform();   // the other finger lifted: back to the normal way
       return;
     }
+    if (mode === 'vedit') {
+      if (e.pointerId === vd.id) endVecDrag(cancel);
+      else if (vd.extra.delete(e.pointerId)) applyVecDrag();   // the other finger lifted first: the handles flip back
+      return;
+    }
     const isTouch = e.pointerType === 'touch';
     if (isTouch && !touches.delete(e.pointerId)) return;
     if (isTouch && touches.size === 0) laserOff();
@@ -1752,7 +2066,7 @@
       selDrag = null;
       if (d.moved) { record({ type: 'move', items: [...selection], dx: d.dx, dy: d.dy }); WB.live.release(); showStyleBar(); }
       else if (d.lasso) selectLasso(d.lasso, d.add);
-      else { plotPointTap(d.x, d.y); selectAt(d.x, d.y, d.add); }
+      else if (d.add || !vecSpineTap(d.x, d.y, e.pointerType === 'touch')) { vsel = null; plotPointTap(d.x, d.y); selectAt(d.x, d.y, d.add); }
     } else if (mode === 'text' && textDown && e.pointerId === textDown.id) {
       const d = textDown;
       textDown = null; mode = null;
@@ -1839,6 +2153,7 @@
     else if (a.type === 'remove') for (const it of a.items) out.push(it.s);
     else if (a.type === 'move') for (const s of a.items) out.push(s);
     else if (a.type === 'edit') out.push(a.s);
+    else if (a.type === 'split') out.push(a.s, ...a.pieces);
     else if (a.type === 'batch') for (const x of a.list) touchedBy(x, out);
     return out;
   }
@@ -1866,6 +2181,12 @@
     if (a.type === 'add') { const i = doc.strokes.lastIndexOf(a.stroke); if (i >= 0) doc.strokes.splice(i, 1); }   // (on a live board, others may have added things since)
     else if (a.type === 'remove') for (const it of a.items) { if (!doc.strokes.includes(it.s)) doc.strokes.splice(Math.min(it.i, doc.strokes.length), 0, it.s); }
     else if (a.type === 'edit') retext(a.s, a.before);
+    else if (a.type === 'split') {                    // one object that had become several: back to the one
+      let i = -1;
+      for (const c of a.pieces) { const j = doc.strokes.indexOf(c); if (j >= 0) { if (i < 0 || j < i) i = j; } }
+      for (const c of a.pieces) { const j = doc.strokes.indexOf(c); if (j >= 0) doc.strokes.splice(j, 1); }
+      if (!doc.strokes.includes(a.s)) doc.strokes.splice(i < 0 ? doc.strokes.length : Math.min(i, doc.strokes.length), 0, a.s);
+    }
     else if (a.type === 'move') translate(a.items, -a.dx, -a.dy);
     else if (a.type === 'batch') for (let k = a.list.length - 1; k >= 0; k--) applyUndo(a.list[k]);   // several steps undone as one
     else { leaveIfReplaced(a.before); applySnapshot(a.before); }
@@ -1874,6 +2195,7 @@
     if (a.type === 'add') doc.strokes.push(a.stroke);
     else if (a.type === 'remove') for (let k = a.items.length - 1; k >= 0; k--) { const i = doc.strokes.indexOf(a.items[k].s); if (i >= 0) doc.strokes.splice(i, 1); }
     else if (a.type === 'edit') retext(a.s, a.after);
+    else if (a.type === 'split') { const i = doc.strokes.indexOf(a.s); if (i >= 0) doc.strokes.splice(i, 1, ...a.pieces); }
     else if (a.type === 'move') translate(a.items, a.dx, a.dy);
     else if (a.type === 'batch') for (const sub of a.list) applyRedo(sub);
     else { leaveIfReplaced(a.after); applySnapshot(a.after); }
@@ -2701,6 +3023,7 @@
   const palette = () => (tools.tool === 'highlighter' ? HL_PALETTE : PALETTE);
   const curColor = () => (tools.tool === 'highlighter' ? tools.highlighter.color : tools.pen.color);
   function setTool(t) {
+    quickSel = null;
     if (edit) commitText();
     if (t !== 'select') clearSelection();
     tools.tool = t; store.set('wb.tools', tools); refreshTools();
@@ -2896,6 +3219,12 @@
     cc.addEventListener('click', () => mixCanvas(true));
     $('.sheet', $('#settings')).addEventListener('scroll', () => { WB.picker.close(); closePopovers(); }, { passive: true });
 
+    const ld = $('#select-delay');
+    ld.value = settings.selectDelay;
+    ld.addEventListener('change', () => {
+      const v = clamp(Math.round((+ld.value || 1) * 10) / 10, 0.2, 10);
+      settings.selectDelay = v; ld.value = v; saveSettings();
+    });
     const sd = $('#snap-delay');
     sd.value = settings.snapDelay;
     sd.addEventListener('change', () => {
@@ -2919,13 +3248,20 @@
     // The thumb glides freely; the stored value still lands on steps of 5.
     sm.addEventListener('input', () => { settings.smoothing = Math.round(+sm.value / 5) * 5; smSync(); saveSettings(); });
 
+    // A setting that only matters while a switch is on (data-needs) is greyed out and locked while it is off.
+    const syncNeeds = () => $$('[data-needs]').forEach((r) => {
+      const on = !!settings[r.dataset.needs];
+      r.classList.toggle('off', !on);
+      r.querySelectorAll('input, button').forEach((i) => { i.disabled = !on; });
+    });
     $$('[data-switch]').forEach((b) => {
       const k = b.dataset.switch;
       b.setAttribute('aria-checked', String(!!settings[k]));
       b.addEventListener('click', () => {
-        settings[k] = !settings[k]; b.setAttribute('aria-checked', String(settings[k])); saveSettings();
+        settings[k] = !settings[k]; b.setAttribute('aria-checked', String(settings[k])); saveSettings(); syncNeeds();
       });
     });
+    syncNeeds();
 
     board.dataset.grid = settings.grid;
     applyTheme(); refreshTools(); applyLang();
@@ -3309,6 +3645,7 @@
       commitText();
     }
     const typing = e.target instanceof HTMLInputElement && e.target.type !== 'range';
+    if (e.key === 'Escape' && vsel && !typing) { vsel = null; showStyleBar(); requestFrame(); return; }
     if (e.key === 'Escape') { if (plotActive) exitPlot(); closePopovers(); closeSheets(); clearSelection(); if (typing) e.target.blur(); return; }
     if (typing) { if (e.key === 'Enter') e.target.blur(); return; }
     if (mod) {
@@ -3328,7 +3665,7 @@
       if (document.activeElement === document.body) { e.preventDefault(); if (!spaceHeld) { spaceHeld = true; refreshTools(); } }
       return;
     }
-    if ((e.key === 'Delete' || e.key === 'Backspace') && selection.size) { e.preventDefault(); deleteSelection(); }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && selection.size) { e.preventDefault(); if (!(vsel && deleteVecNode())) deleteSelection(); }
     else if (k === 'p' || k === 'b') setTool('pen');
     else if (k === 'e') setTool('eraser');
     else if (k === 't') { e.preventDefault(); setTool('text'); }

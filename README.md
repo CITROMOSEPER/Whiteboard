@@ -40,10 +40,10 @@ The dock at the bottom holds the tools and colours; the panel on the left sets t
 - **Pressure.** Turn on **Settings → Pressure sensitivity** and pressing harder with a stylus makes thicker lines. It is off by default: then every line keeps the thickness you set. It only works with a stylus that reports pressure (Apple Pencil, most Windows pens); a mouse or finger always draws evenly.
 - **Laser pointer.** The tool at the end of the tools shows a glowing red dot with a short trail that follows your pen, finger or mouse, for presenting. Nothing is drawn; dragging moves the board, like the hand tool. On a [live board](#share-links), everyone sees everyone's pointer, each in its own colour.
 - **Line type.** The button under the opacity slider picks solid, dotted, dashed, long dashes, or dash and dot.
-- **Snap to a shape.** Hold still for a moment at the end of a stroke and it becomes a clean line, circle, ellipse, triangle, square, rectangle or polygon. Keep holding to turn and resize it; put **another finger** down (or hold **Shift**) to snap its angle to 45° steps.
+- **Snap to a shape.** Hold still for a moment at the end of a stroke and it becomes a clean line, circle, ellipse, triangle, square, rectangle or polygon. Keep holding to turn and resize it; put **another finger** down (or hold **Shift**) to snap its angle to 45° steps. A snapped shape is a [vector line](#vector-lines) you can reshape point by point afterwards.
 - **Fill a shape.** Drag a colour out of the dock and drop it inside a closed shape. A dashed outline counts as closed too. Fills work the same at any zoom.
 - **Recolour.** Drop a colour from the dock onto a line, a text or a fill to change its colour (a dashed line stays dashed).
-- **Scratch out.** Quickly scribble back and forth over something, like crossing out a mistake on paper, and it is deleted; **Undo** appears at the bottom. Turn it off in **Settings → Scratch out to delete** if you shade with quick back-and-forth strokes.
+- **Scratch out.** Quickly scribble back and forth over something, like crossing out a mistake on paper, and it is deleted; **Undo** appears at the bottom. A few quick passes are enough, and a big closed shape can be scratched out over its middle, without touching its outline. Turn it off in **Settings → Scratch out to delete** if you shade with quick back-and-forth strokes.
 - **Any colour.** The last swatch opens a colour mixer (also HEX, RGB and HSL), with a pipette that picks colours from the board.
 - **Stylus.** The eraser end of a stylus erases. In **Settings → Draw with finger**, turn finger drawing off to draw only with the pen; one finger then moves the board.
 
@@ -57,6 +57,8 @@ The dock at the bottom holds the tools and colours; the panel on the left sets t
 
 Choose the select tool (the arrow), then tap something, or drag a loop around several things.
 
+**Without switching tools:** with the pen or highlighter, press and keep still for a moment (1 second; change it in **Settings → Select delay**, or turn it off with **Settings → Press and hold to select**). A lasso starts: draw round what to select. The select tool stays chosen while something is selected, and the pen comes back as soon as nothing is (tap an empty spot).
+
 - **Move:** drag inside the frame.
 - **Resize:** drag a **corner** to keep the shape, or a **side** to stretch it.
 - **Turn:** drag the round knob above the frame.
@@ -64,9 +66,21 @@ Choose the select tool (the arrow), then tap something, or drag a loop around se
 - **Change the style:** the bar under the selection sets the **colour**, **thickness** and **line type** of everything selected.
 - **Top bar:** **Duplicate** (copies appear slightly offset, already selected), **Save as sticker**, and **Delete**.
 - **Group:** with two or more things selected, **Group** in the style bar joins them, so they are selected, moved, resized, turned, styled, copied and deleted together. Groups can hold groups. With a group selected, the same button reads **Ungroup** and takes apart only the outermost group, leaving any groups inside it. Groups are kept in files, share links, stickers and backups.
+- **Vectorize:** with lines selected, **Vectorize** in the style bar turns hand-drawn lines into [vector lines](#vector-lines). Each becomes what it would have snapped to had you held still at the end of it (a clean circle, rectangle, line, smoothed curve, and so on), left where it is. When they all are vector lines already, the same button reads **Unvectorize** and makes them plain lines again; vectorizing such a line again recognizes its shape afresh, the same way.
 - **Let go:** tap or click an empty spot and everything is deselected, whatever tool is chosen (also when one finger moves the board).
 
 Everything can be undone: the arrows at the top right, or tap with **two fingers** to undo and **three fingers** to redo.
+
+### Vector lines
+
+Snapped shapes, and lines you vectorize, are made of cubic Bézier curves. Select one (and only it: with more than one thing selected, or a group, the points don't show) and its path appears over it: a thin blue spine, a **diamond** on each control point, and from each one two lines ending in round **handles**. A point or handle is white, and blue once picked or dragged.
+
+- **Move a point:** drag its diamond; its handles come along.
+- **Bend the curve:** drag a handle. The handle on the other side stays opposite it, keeping its own length.
+- **Break a point into a corner:** while dragging a handle, put **another finger** on the screen, or hold **Shift** (or **Alt**). Now the two handles point their own ways. Lift that finger (or let go of the key) before letting go of the handle and they snap back together; let go of the handle first and the corner stays. To join a corner up again, do the same: drag one of its handles and hold another finger down, or Shift.
+- **Add a point:** double-tap (or double-click) the spine. The curve keeps its shape exactly.
+- **Delete a point:** tap its diamond, then press **Delete point** in the style bar (or the Delete key). The curve closes the gap, keeping its shape as well as it can. Handles can't be deleted.
+- **Erasing** cuts a vector line: what the eraser passed over is gone, and what is left stays vector lines you can keep editing. A faint eraser (under half opacity) fades it instead.
 
 ## AI: tidy up, solve, plot
 
@@ -134,6 +148,9 @@ Stickers are drawings you reuse: a logo, a symbol, a labelled diagram.
 - **Venn diagrams:** two, three and four sets, two and three sets in a universe, a subset, and disjoint sets.
 - **Karnaugh maps** and **Veitch maps:** 2×2, 2×4, 4×2 and 4×4, each in a disjunctive version (cells numbered by minterm) and a conjunctive one (by maxterm, 2ⁿ−1−m). Karnaugh maps carry the Gray-code values along the sides; Veitch maps mark with a bracket where each variable is 1.
 - **Truth tables:** for 2, 3 and 4 variables, each row numbered both ways (disjunctively from 0, conjunctively from 2ⁿ−1), with every 0 and 1 filled in and an empty F column.
+- **Bode plots:** an empty gain (roll-off) plot and an empty phase shift plot on a semi-log grid, and the gain and phase of K, sτ, 1/sτ, 1 + sτ and 1/(1 + sτ), drawn as straight-line asymptotes against ν = lg ωτ in decades, with the axes labelled and the corner points, slopes (±20 dB/D, ±66°/D between ν = −⅔ and ⅔) and levels marked.
+- **Nyquist plots:** an empty complex plane with the unit circle, and 1/(1 + sτ), K/(1 + sτ)², K/(1 + sτ)³ and K/s(1 + sτ), with ω = 0 and ω → ∞ marked, arrows the way ω grows, the mirror image for negative ω dashed, and the critical point −1.
+- **Smith charts:** an impedance (Z) chart, an admittance (Y) chart and a combined one, with resistance and reactance circles at 0.2, 0.5, 1, 2 and 5, labelled.
 
 ## Moving around
 

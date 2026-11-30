@@ -10,6 +10,7 @@
      geometry feeds the screen, SVG and PDF. */
   WB.trace = function (s, k) {
     if (s.tool === 'text' || s.tool === 'image' || s.tool === 'plot') return;
+    if (s.bez && s.bez.length >= 6 && WB.vec) return WB.vec.trace(s, k);   // a vector line: its own curves (js/vector.js)
     if (s.rings) {                      // a fill: closed outlines, holes included (even-odd)
       for (const r of s.rings) {
         k.moveTo(r[0], r[1]);

@@ -1172,6 +1172,37 @@
     bVennTwo: 'Két halmaz', bVennThree: 'Három halmaz', bVennFour: 'Négy halmaz', bVennTwoU: 'Két halmaz alaphalmazban', bVennThreeU: 'Három halmaz alaphalmazban',
     bVennSubset: 'Részhalmaz', bVennDisjoint: 'Diszjunkt halmazok', bDisj: 'diszjunktív', bConj: 'konjunktív', bTruthVars: '{n} változó',
   });
+  /* Vector lines, and the Bode, Nyquist and Smith built-ins. Other languages fall back to English. */
+  Object.assign(D.en, {
+    vectorize: 'Vectorize', unvectorize: 'Unvectorize', deletePoint: 'Delete point',
+    bBode: 'Bode plots', bNyquist: 'Nyquist plots', bSmith: 'Smith charts',
+    bBodeGain: '{f}: gain', bBodePhase: '{f}: phase', bBodeEmptyGain: 'Empty gain (roll-off) plot', bBodeEmptyPhase: 'Empty phase shift plot',
+    bNyqEmpty: 'Empty Nyquist plane', bSmithZ: 'Impedance (Z) chart', bSmithY: 'Admittance (Y) chart', bSmithZY: 'Combined Z and Y chart',
+  });
+  Object.assign(D.hu, {
+    vectorize: 'Vektorizálás', unvectorize: 'Vektor megszüntetése', deletePoint: 'Pont törlése',
+    bBode: 'Bode-diagramok', bNyquist: 'Nyquist-diagramok', bSmith: 'Smith-diagramok',
+    bBodeGain: '{f}: erősítés', bBodePhase: '{f}: fázis', bBodeEmptyGain: 'Üres erősítés (letörés) diagram', bBodeEmptyPhase: 'Üres fázistolás diagram',
+    bNyqEmpty: 'Üres Nyquist-sík', bSmithZ: 'Impedancia (Z) diagram', bSmithY: 'Admittancia (Y) diagram', bSmithZY: 'Kombinált Z és Y diagram',
+  });
+  /* Press and hold to select. */
+  const HOLDSEL = {
+    en: ['Press and hold to select', 'With the pen or highlighter, press and keep still: a lasso starts, so you can select without switching tools.', 'Select delay', 'Seconds to keep still before the lasso starts.'],
+    hu: ['Kijelölés nyomva tartással', 'Tollal vagy kiemelővel nyomd le és tartsd egy helyben: lasszó indul, így eszközváltás nélkül jelölhetsz ki.', 'Kijelölés késleltetése', 'Ennyi másodpercig kell egy helyben tartani, mielőtt a lasszó elindul.'],
+    de: ['Gedrückt halten zum Auswählen', 'Mit Stift oder Textmarker drücken und still halten: Ein Lasso beginnt, so wählst du aus, ohne das Werkzeug zu wechseln.', 'Auswahlverzögerung', 'Sekunden, die still gehalten werden müssen, bis das Lasso beginnt.'],
+    fr: ['Appui long pour sélectionner', 'Avec le stylo ou le surligneur, appuyez sans bouger : un lasso démarre, pour sélectionner sans changer d’outil.', 'Délai de sélection', 'Secondes d’immobilité avant que le lasso démarre.'],
+    it: ['Tieni premuto per selezionare', 'Con la penna o l’evidenziatore, premi e resta fermo: parte un lazo, così selezioni senza cambiare strumento.', 'Ritardo di selezione', 'Secondi di immobilità prima che parta il lazo.'],
+    es: ['Mantén pulsado para seleccionar', 'Con el bolígrafo o el resaltador, pulsa y quédate quieto: empieza un lazo, para seleccionar sin cambiar de herramienta.', 'Retardo de selección', 'Segundos sin moverse antes de que empiece el lazo.'],
+    pt: ['Manter premido para selecionar', 'Com a caneta ou o marcador, prima e fique parado: começa um laço, para selecionar sem trocar de ferramenta.', 'Atraso da seleção', 'Segundos parado antes de o laço começar.'],
+    ru: ['Выделение удержанием', 'Пером или маркером нажмите и не двигайте: начнётся лассо, и можно выделять, не меняя инструмент.', 'Задержка выделения', 'Сколько секунд держать неподвижно до начала лассо.'],
+    uk: ['Виділення утриманням', 'Пером або маркером натисніть і не рухайте: почнеться ласо, і можна виділяти, не змінюючи інструмент.', 'Затримка виділення', 'Скільки секунд тримати нерухомо до початку ласо.'],
+    tr: ['Seçmek için basılı tut', 'Kalem ya da vurgulayıcıyla basıp sabit tutun: bir kement başlar, araç değiştirmeden seçebilirsiniz.', 'Seçim gecikmesi', 'Kement başlamadan önce sabit tutulacak saniye.'],
+    zh: ['长按选择', '用笔或荧光笔按住不动：会开始套索选择，无需切换工具。', '选择延迟', '套索开始前需要保持不动的秒数。'],
+    ja: ['長押しで選択', 'ペンや蛍光ペンで押したまま止めると投げ縄が始まり、ツールを切り替えずに選択できます。', '選択までの時間', '投げ縄が始まるまで止めておく秒数。'],
+    ar: ['اضغط مطولًا للتحديد', 'بالقلم أو قلم التمييز، اضغط وابقَ ثابتًا: يبدأ تحديد حر، فتحدد دون تبديل الأداة.', 'مهلة التحديد', 'عدد الثواني التي يجب البقاء فيها ثابتًا قبل بدء التحديد الحر.'],
+    hi: ['दबाकर रखें और चुनें', 'पेन या हाइलाइटर से दबाकर स्थिर रखें: लैसो शुरू हो जाता है, टूल बदले बिना चुनें।', 'चयन की देरी', 'लैसो शुरू होने से पहले कितने सेकंड स्थिर रखना है।'],
+  };
+  for (const l in HOLDSEL) { const [a, b, c, d] = HOLDSEL[l]; Object.assign(D[l], { holdSelect: a, holdSelectNote: b, selectDelay: c, selectDelayNote: d }); }
   Object.assign(D.en, { plotEditNote: 'One per line, e.g. f(x) = sin(x) or y = x^2 − 1. While exploring, drag to move around and scroll or pinch to zoom. Tap a dot on a curve to see its coordinates.' });
   Object.assign(D.hu, { plotEditNote: 'Soronként egy, pl. f(x) = sin(x) vagy y = x^2 − 1. Felfedezés közben húzással mozoghatsz, görgetéssel vagy csippentéssel nagyíthatsz. Egy görbe pontjára koppintva látod a koordinátáit.' });
 

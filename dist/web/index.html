@@ -298,6 +298,14 @@ button { border: 0; background: none; padding: 0; cursor: pointer; }
 .sheet h3 { margin: 18px 4px 7px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--ink-2); }
 .group { background: var(--group); border-radius: 13px; padding: 4px; }
 .group > .seg { background: transparent; }
+.group + .group { margin-top: 8px; }
+/* A setting that belongs to the switch above it: indented under it, joined to it by a hook. */
+.row.sub { position: relative; padding-left: 34px; padding-top: 4px; }
+.row + .row.sub { box-shadow: none; }
+.row.sub::before { content: ''; position: absolute; left: 16px; top: 0; width: 10px; height: 20px; border: solid var(--ink-2); border-width: 0 0 1.5px 1.5px; border-bottom-left-radius: 6px; opacity: 0.45; }
+.row.sub label { font-size: 0.9375rem; }
+.row.sub.off { opacity: 0.4; transition: opacity 160ms ease; }
+.row.sub.off .num { pointer-events: none; }
 .color-row { display: flex; align-items: center; justify-content: space-between; padding-top: 2px; cursor: pointer; }
 .color-row[hidden] { display: none; }
 .row[hidden] { display: none; }
@@ -468,6 +476,12 @@ body.pipetting #canvas { cursor: crosshair; }
 #ss-dashes .ibtn svg { stroke-width: 2.4; }
 #ss-dashes .ibtn[aria-checked="true"] { background: var(--fill-strong); }
 #sel-style.no-group .ss-group { display: none; }
+#sel-style.no-vec .ss-vec, #sel-style.no-vec-btn #ss-vector, #sel-style.no-delpt #ss-delpt { display: none; }
+#sel-style .ss-vec { justify-content: center; gap: 6px; }
+#ss-vector, #ss-delpt { height: 32px; }
+#ss-vector span, #ss-delpt span { display: inline; }
+#sel-style .ss-vec-off, #sel-style.vec-off .ss-vec-on { display: none; }
+#sel-style.vec-off .ss-vec-off { display: inline; }
 #ss-group { height: 32px; }
 #ss-group span { display: inline; }
 #sel-style .ss-ungroup, #sel-style.ungroup .ss-grouped { display: none; }
@@ -848,6 +862,16 @@ body.pipetting #canvas { cursor: crosshair; }
     <span class="sep"></span>
     <div id="ss-dashes" role="radiogroup"></div>
   </div>
+  <div class="ss-row ss-vec">
+    <button class="sel-btn" id="ss-vector">
+      <svg viewBox="0 0 24 24"><path d="M5 18C7 9 17 9 19 18"/><path d="M5 18 3 11M19 18l2-7" stroke-width="1.3"/><path d="M5 15.6 7.4 18 5 20.4 2.6 18zM19 15.6l2.4 2.4-2.4 2.4-2.4-2.4z"/></svg>
+      <span class="ss-vec-on" data-i18n="vectorize"></span><span class="ss-vec-off" data-i18n="unvectorize"></span>
+    </button>
+    <button class="sel-btn" id="ss-delpt">
+      <svg viewBox="0 0 24 24"><path d="M12 6l6 6-6 6-6-6z"/><path d="M4 4l16 16"/></svg>
+      <span data-i18n="deletePoint"></span>
+    </button>
+  </div>
   <div class="ss-row ss-group">
     <button class="sel-btn" id="ss-group">
       <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="3 3"/><rect x="7" y="7" width="6" height="6" rx="1.2"/><circle cx="15" cy="15" r="2.8"/></svg>
@@ -958,14 +982,29 @@ body.pipetting #canvas { cursor: crosshair; }
         <input type="range" id="smoothing" min="0" max="100" step="any" value="0">
         <p class="note" data-i18n="smoothingNote"></p>
       </div>
+    </div>
+    <!-- A switch with its own setting under it: the sub-row is indented, and greyed out while the switch is off. -->
+    <div class="group">
       <div class="row">
         <div><span id="lbl-snap" data-i18n="snap"></span><p class="note" data-i18n="snapNote"></p></div>
         <button class="switch" role="switch" data-switch="snap" aria-labelledby="lbl-snap"></button>
       </div>
-      <div class="row">
+      <div class="row sub" data-needs="snap">
         <div><label for="snap-delay" data-i18n="snapDelay"></label><p class="note" data-i18n="snapDelayNote"></p></div>
         <span class="num"><input type="number" id="snap-delay" min="0.2" max="10" step="0.1" value="1" inputmode="decimal"><i>s</i></span>
       </div>
+    </div>
+    <div class="group">
+      <div class="row">
+        <div><span id="lbl-holdsel" data-i18n="holdSelect"></span><p class="note" data-i18n="holdSelectNote"></p></div>
+        <button class="switch" role="switch" data-switch="holdSelect" aria-labelledby="lbl-holdsel"></button>
+      </div>
+      <div class="row sub" data-needs="holdSelect">
+        <div><label for="select-delay" data-i18n="selectDelay"></label><p class="note" data-i18n="selectDelayNote"></p></div>
+        <span class="num"><input type="number" id="select-delay" min="0.2" max="10" step="0.1" value="1" inputmode="decimal"><i>s</i></span>
+      </div>
+    </div>
+    <div class="group">
       <div class="row">
         <div><span id="lbl-finger" data-i18n="finger"></span><p class="note" data-i18n="fingerNote"></p></div>
         <button class="switch" role="switch" data-switch="fingerDraw" aria-labelledby="lbl-finger"></button>
@@ -1032,7 +1071,7 @@ body.pipetting #canvas { cursor: crosshair; }
     <!-- Credits and version. VERSION RULE (see CLAUDE.md): YYYY.MM.DD.NN, NN = that day's release count. -->
     <footer class="credits">
       <p>Nemes Dániel © 2026-now</p>
-      <p id="app-version">version: 2026.11.20.02.</p>
+      <p id="app-version">version: 2026.11.30.01.</p>
       <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a></p>
     </footer>
   </div>
@@ -2387,6 +2426,37 @@ body.pipetting #canvas { cursor: crosshair; }
     bVennTwo: 'Két halmaz', bVennThree: 'Három halmaz', bVennFour: 'Négy halmaz', bVennTwoU: 'Két halmaz alaphalmazban', bVennThreeU: 'Három halmaz alaphalmazban',
     bVennSubset: 'Részhalmaz', bVennDisjoint: 'Diszjunkt halmazok', bDisj: 'diszjunktív', bConj: 'konjunktív', bTruthVars: '{n} változó',
   });
+  /* Vector lines, and the Bode, Nyquist and Smith built-ins. Other languages fall back to English. */
+  Object.assign(D.en, {
+    vectorize: 'Vectorize', unvectorize: 'Unvectorize', deletePoint: 'Delete point',
+    bBode: 'Bode plots', bNyquist: 'Nyquist plots', bSmith: 'Smith charts',
+    bBodeGain: '{f}: gain', bBodePhase: '{f}: phase', bBodeEmptyGain: 'Empty gain (roll-off) plot', bBodeEmptyPhase: 'Empty phase shift plot',
+    bNyqEmpty: 'Empty Nyquist plane', bSmithZ: 'Impedance (Z) chart', bSmithY: 'Admittance (Y) chart', bSmithZY: 'Combined Z and Y chart',
+  });
+  Object.assign(D.hu, {
+    vectorize: 'Vektorizálás', unvectorize: 'Vektor megszüntetése', deletePoint: 'Pont törlése',
+    bBode: 'Bode-diagramok', bNyquist: 'Nyquist-diagramok', bSmith: 'Smith-diagramok',
+    bBodeGain: '{f}: erősítés', bBodePhase: '{f}: fázis', bBodeEmptyGain: 'Üres erősítés (letörés) diagram', bBodeEmptyPhase: 'Üres fázistolás diagram',
+    bNyqEmpty: 'Üres Nyquist-sík', bSmithZ: 'Impedancia (Z) diagram', bSmithY: 'Admittancia (Y) diagram', bSmithZY: 'Kombinált Z és Y diagram',
+  });
+  /* Press and hold to select. */
+  const HOLDSEL = {
+    en: ['Press and hold to select', 'With the pen or highlighter, press and keep still: a lasso starts, so you can select without switching tools.', 'Select delay', 'Seconds to keep still before the lasso starts.'],
+    hu: ['Kijelölés nyomva tartással', 'Tollal vagy kiemelővel nyomd le és tartsd egy helyben: lasszó indul, így eszközváltás nélkül jelölhetsz ki.', 'Kijelölés késleltetése', 'Ennyi másodpercig kell egy helyben tartani, mielőtt a lasszó elindul.'],
+    de: ['Gedrückt halten zum Auswählen', 'Mit Stift oder Textmarker drücken und still halten: Ein Lasso beginnt, so wählst du aus, ohne das Werkzeug zu wechseln.', 'Auswahlverzögerung', 'Sekunden, die still gehalten werden müssen, bis das Lasso beginnt.'],
+    fr: ['Appui long pour sélectionner', 'Avec le stylo ou le surligneur, appuyez sans bouger : un lasso démarre, pour sélectionner sans changer d’outil.', 'Délai de sélection', 'Secondes d’immobilité avant que le lasso démarre.'],
+    it: ['Tieni premuto per selezionare', 'Con la penna o l’evidenziatore, premi e resta fermo: parte un lazo, così selezioni senza cambiare strumento.', 'Ritardo di selezione', 'Secondi di immobilità prima che parta il lazo.'],
+    es: ['Mantén pulsado para seleccionar', 'Con el bolígrafo o el resaltador, pulsa y quédate quieto: empieza un lazo, para seleccionar sin cambiar de herramienta.', 'Retardo de selección', 'Segundos sin moverse antes de que empiece el lazo.'],
+    pt: ['Manter premido para selecionar', 'Com a caneta ou o marcador, prima e fique parado: começa um laço, para selecionar sem trocar de ferramenta.', 'Atraso da seleção', 'Segundos parado antes de o laço começar.'],
+    ru: ['Выделение удержанием', 'Пером или маркером нажмите и не двигайте: начнётся лассо, и можно выделять, не меняя инструмент.', 'Задержка выделения', 'Сколько секунд держать неподвижно до начала лассо.'],
+    uk: ['Виділення утриманням', 'Пером або маркером натисніть і не рухайте: почнеться ласо, і можна виділяти, не змінюючи інструмент.', 'Затримка виділення', 'Скільки секунд тримати нерухомо до початку ласо.'],
+    tr: ['Seçmek için basılı tut', 'Kalem ya da vurgulayıcıyla basıp sabit tutun: bir kement başlar, araç değiştirmeden seçebilirsiniz.', 'Seçim gecikmesi', 'Kement başlamadan önce sabit tutulacak saniye.'],
+    zh: ['长按选择', '用笔或荧光笔按住不动：会开始套索选择，无需切换工具。', '选择延迟', '套索开始前需要保持不动的秒数。'],
+    ja: ['長押しで選択', 'ペンや蛍光ペンで押したまま止めると投げ縄が始まり、ツールを切り替えずに選択できます。', '選択までの時間', '投げ縄が始まるまで止めておく秒数。'],
+    ar: ['اضغط مطولًا للتحديد', 'بالقلم أو قلم التمييز، اضغط وابقَ ثابتًا: يبدأ تحديد حر، فتحدد دون تبديل الأداة.', 'مهلة التحديد', 'عدد الثواني التي يجب البقاء فيها ثابتًا قبل بدء التحديد الحر.'],
+    hi: ['दबाकर रखें और चुनें', 'पेन या हाइलाइटर से दबाकर स्थिर रखें: लैसो शुरू हो जाता है, टूल बदले बिना चुनें।', 'चयन की देरी', 'लैसो शुरू होने से पहले कितने सेकंड स्थिर रखना है।'],
+  };
+  for (const l in HOLDSEL) { const [a, b, c, d] = HOLDSEL[l]; Object.assign(D[l], { holdSelect: a, holdSelectNote: b, selectDelay: c, selectDelayNote: d }); }
   Object.assign(D.en, { plotEditNote: 'One per line, e.g. f(x) = sin(x) or y = x^2 − 1. While exploring, drag to move around and scroll or pinch to zoom. Tap a dot on a curve to see its coordinates.' });
   Object.assign(D.hu, { plotEditNote: 'Soronként egy, pl. f(x) = sin(x) vagy y = x^2 − 1. Felfedezés közben húzással mozoghatsz, görgetéssel vagy csippentéssel nagyíthatsz. Egy görbe pontjára koppintva látod a koordinátáit.' });
 
@@ -2544,6 +2614,7 @@ body.pipetting #canvas { cursor: crosshair; }
      geometry feeds the screen, SVG and PDF. */
   WB.trace = function (s, k) {
     if (s.tool === 'text' || s.tool === 'image' || s.tool === 'plot') return;
+    if (s.bez && s.bez.length >= 6 && WB.vec) return WB.vec.trace(s, k);   // a vector line: its own curves (js/vector.js)
     if (s.rings) {                      // a fill: closed outlines, holes included (even-odd)
       for (const r of s.rings) {
         k.moveTo(r[0], r[1]);
@@ -3277,6 +3348,457 @@ body.pipetting #canvas { cursor: crosshair; }
     out.push(out[0]); // land back on the start so the loop closes
     return toFlat(out);
   };
+})();
+
+</script>
+<script>
+/* Vector lines: cubic Bézier paths that can be edited point by point.
+
+   A vector line is an ordinary pen line that also carries
+     bez: [ax, ay, ix, iy, ox, oy, ...]   per node: the anchor, its incoming handle, its outgoing handle
+     brk: [0 | 1, ...]                    per node: 1 when its two handles point their own ways (a corner)
+   plus closed (the last node joins the first). Its points are kept as the path flattened into a
+   polyline (smooth: false), so everything that only knows points (bounds, hit-testing, the lasso,
+   filling, older versions of the app, the board viewer) keeps working; drawing and exports trace
+   the curves themselves (WB.trace). Moving, resizing and turning map the nodes with the same map
+   as the points (an affine map of a Bézier is the Bézier of the mapped nodes), so both stay in step.
+
+   Snapped shapes become vector lines; any line can be made one (fitted) or made plain again. */
+(function () {
+  'use strict';
+  const WB = (window.WB = window.WB || {});
+  const hyp = Math.hypot;
+  const K = 0.5522847498;            // handle length of a quarter ellipse, as a fraction of its radius
+
+  const count = (s) => (s.bez ? (s.bez.length / 6) | 0 : 0);
+  const nodeOf = (b, i) => ({ ax: b[6 * i], ay: b[6 * i + 1], ix: b[6 * i + 2], iy: b[6 * i + 3], ox: b[6 * i + 4], oy: b[6 * i + 5] });
+  const segCount = (n, closed) => (closed ? n : n - 1);
+  /* The four control points of segment k, as [x0, y0, x1, y1, x2, y2, x3, y3]. */
+  function seg(b, n, k) {
+    const j = (k + 1) % n;
+    return [b[6 * k], b[6 * k + 1], b[6 * k + 4], b[6 * k + 5], b[6 * j + 2], b[6 * j + 3], b[6 * j], b[6 * j + 1]];
+  }
+  function at(P, t) {
+    const u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+    return [a * P[0] + b * P[2] + c * P[4] + d * P[6], a * P[1] + b * P[3] + c * P[5] + d * P[7]];
+  }
+  /* A segment is straight when both handles lie on its chord. */
+  function straight(P) {
+    const dx = P[6] - P[0], dy = P[7] - P[1], L = hyp(dx, dy);
+    if (L < 1e-9) return hyp(P[2] - P[0], P[3] - P[1]) < 1e-9 && hyp(P[4] - P[6], P[5] - P[7]) < 1e-9;
+    const off = (x, y) => Math.abs((x - P[0]) * dy - (y - P[1]) * dx) / L;
+    const along = (x, y) => ((x - P[0]) * dx + (y - P[1]) * dy) / (L * L);
+    const a = along(P[2], P[3]), b = along(P[4], P[5]);
+    return off(P[2], P[3]) < 1e-6 * L + 1e-9 && off(P[4], P[5]) < 1e-6 * L + 1e-9 && a >= -1e-9 && a <= 1 + 1e-9 && b >= -1e-9 && b <= 1 + 1e-9;
+  }
+  const ctrlLen = (P) => hyp(P[2] - P[0], P[3] - P[1]) + hyp(P[4] - P[2], P[5] - P[3]) + hyp(P[6] - P[4], P[7] - P[5]);
+  /* De Casteljau: the part of segment P between t0 and t1. */
+  function splitAt(P, t) {
+    const l = (a, b) => [P[a] + (P[b] - P[a]) * t, P[a + 1] + (P[b + 1] - P[a + 1]) * t];
+    const q0 = l(0, 2), q1 = l(2, 4), q2 = l(4, 6);
+    const r0 = [q0[0] + (q1[0] - q0[0]) * t, q0[1] + (q1[1] - q0[1]) * t], r1 = [q1[0] + (q2[0] - q1[0]) * t, q1[1] + (q2[1] - q1[1]) * t];
+    const s = [r0[0] + (r1[0] - r0[0]) * t, r0[1] + (r1[1] - r0[1]) * t];
+    return { left: [P[0], P[1], q0[0], q0[1], r0[0], r0[1], s[0], s[1]], right: [s[0], s[1], r1[0], r1[1], q2[0], q2[1], P[6], P[7]] };
+  }
+  function part(P, t0, t1) {
+    if (t0 <= 0 && t1 >= 1) return P.slice();
+    let Q = t1 < 1 ? splitAt(P, t1).left : P;
+    if (t0 > 0) Q = splitAt(Q, t0 / t1).right;
+    return Q;
+  }
+
+  /* ---- Flattening and tracing ------------------------------------------------ */
+  function flatten(b, closed) {
+    const n = (b.length / 6) | 0, out = [];
+    if (!n) return out;
+    out.push(b[0], b[1]);
+    for (let k = 0; k < segCount(n, closed); k++) {
+      const P = seg(b, n, k), last = closed && k === n - 1;
+      if (straight(P)) { if (!last) out.push(P[6], P[7]); continue; }
+      const m = Math.max(6, Math.min(48, Math.ceil(ctrlLen(P) / 6)));
+      for (let j = 1; j <= (last ? m - 1 : m); j++) { const q = at(P, j / m); out.push(q[0], q[1]); }
+    }
+    if (out.length === 2) out.push(b[0] + 0.01, b[1]);
+    return out;
+  }
+  function trace(s, k) {
+    const b = s.bez, n = count(s);
+    k.moveTo(b[0], b[1]);
+    if (n === 1) { k.lineTo(b[0] + 0.01, b[1]); return; }
+    for (let i = 0; i < segCount(n, s.closed); i++) {
+      const P = seg(b, n, i);
+      if (k.bezierCurveTo) k.bezierCurveTo(P[2], P[3], P[4], P[5], P[6], P[7]);
+      else for (let j = 1; j <= 16; j++) { const q = at(P, j / 16); k.lineTo(q[0], q[1]); }
+    }
+    if (s.closed) k.closePath();
+  }
+
+  /* Give s this path: nodes, corners, and the points that follow from them. */
+  function set(s, bez, brk, closed) {
+    s.bez = bez; s.brk = brk;
+    if (closed !== undefined) s.closed = !!closed;
+    s.points = flatten(bez, s.closed);
+    s.smooth = false;
+    delete s.press;
+    delete s._path; delete s._opath; delete s._b; delete s._fb;
+    return s;
+  }
+  /* Just the points again, after the nodes were changed in place. */
+  function refresh(s) { s.points = flatten(s.bez, s.closed); delete s._path; delete s._opath; delete s._b; delete s._fb; }
+
+  /* ---- Fitting (Schneider's algorithm) -----------------------------------------
+     Cubic segments through a list of [x, y] points, each within `err` of them. */
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
+  const mul = (a, k) => [a[0] * k, a[1] * k];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+  const unit = (a) => { const l = hyp(a[0], a[1]); return l > 1e-12 ? [a[0] / l, a[1] / l] : [0, 0]; };
+  const bz = (B, t) => { const u = 1 - t; return add(add(mul(B[0], u * u * u), mul(B[1], 3 * u * u * t)), add(mul(B[2], 3 * u * t * t), mul(B[3], t * t * t))); };
+  const bz1 = (B, t) => { const u = 1 - t; return add(add(mul(sub(B[1], B[0]), 3 * u * u), mul(sub(B[2], B[1]), 6 * u * t)), mul(sub(B[3], B[2]), 3 * t * t)); };
+  const bz2 = (B, t) => add(mul(add(sub(B[2], mul(B[1], 2)), B[0]), 6 * (1 - t)), mul(add(sub(B[3], mul(B[2], 2)), B[1]), 6 * t));
+
+  function chordParams(P, a, b) {
+    const u = [0];
+    for (let i = a + 1; i <= b; i++) u.push(u[u.length - 1] + hyp(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    const L = u[u.length - 1] || 1;
+    return u.map((v) => v / L);
+  }
+  function generate(P, a, b, u, t1, t2) {
+    const p0 = P[a], p3 = P[b];
+    let c00 = 0, c01 = 0, c11 = 0, x0 = 0, x1 = 0;
+    for (let i = 0; i < u.length; i++) {
+      const t = u[i], s = 1 - t, b0 = s * s * s, b1 = 3 * s * s * t, b2 = 3 * s * t * t, b3 = t * t * t;
+      const A1 = mul(t1, b1), A2 = mul(t2, b2);
+      c00 += dot(A1, A1); c01 += dot(A1, A2); c11 += dot(A2, A2);
+      const tmp = sub(P[a + i], add(mul(p0, b0 + b1), mul(p3, b2 + b3)));
+      x0 += dot(A1, tmp); x1 += dot(A2, tmp);
+    }
+    const det = c00 * c11 - c01 * c01, segLen = hyp(p3[0] - p0[0], p3[1] - p0[1]);
+    let al = 0, ar = 0;
+    if (Math.abs(det) > 1e-12) { al = (x0 * c11 - x1 * c01) / det; ar = (c00 * x1 - c01 * x0) / det; }
+    const eps = 1e-6 * segLen;
+    if (!(al > eps && ar > eps) || al > segLen * 3 || ar > segLen * 3) al = ar = segLen / 3;   // a poor fit: the plain chord-third handles
+    return [p0, add(p0, mul(t1, al)), add(p3, mul(t2, ar)), p3];
+  }
+  function maxError(P, a, b, B, u) {
+    let md = 0, mi = ((a + b) / 2) | 0;
+    for (let i = a + 1; i < b; i++) {
+      const q = bz(B, u[i - a]), d = (q[0] - P[i][0]) ** 2 + (q[1] - P[i][1]) ** 2;
+      if (d >= md) { md = d; mi = i; }
+    }
+    return [md, mi];
+  }
+  function reparam(P, a, b, u, B) {
+    return u.map((t, i) => {
+      const p = P[a + i], d = sub(bz(B, t), p), q1 = bz1(B, t), q2 = bz2(B, t);
+      const den = dot(q1, q1) + dot(d, q2);
+      const r = Math.abs(den) < 1e-12 ? t : t - dot(d, q1) / den;
+      return r < 0 ? 0 : r > 1 ? 1 : r;
+    });
+  }
+  function fitSpan(P, a, b, t1, t2, err, out) {
+    if (b - a === 1) {
+      const d = hyp(P[b][0] - P[a][0], P[b][1] - P[a][1]) / 3;
+      out.push([P[a], add(P[a], mul(t1, d)), add(P[b], mul(t2, d)), P[b]]);
+      return;
+    }
+    let u = chordParams(P, a, b), B = generate(P, a, b, u, t1, t2), [e, split] = maxError(P, a, b, B, u);
+    const e2 = err * err;
+    if (e < e2) { out.push(B); return; }
+    if (e < e2 * 16) {
+      for (let k = 0; k < 6; k++) {
+        u = reparam(P, a, b, u, B); B = generate(P, a, b, u, t1, t2); [e, split] = maxError(P, a, b, B, u);
+        if (e < e2) { out.push(B); return; }
+      }
+    }
+    split = Math.max(a + 1, Math.min(b - 1, split));
+    let tc = unit(sub(P[split - 1], P[split + 1]));
+    if (!tc[0] && !tc[1]) tc = unit([-(P[split][1] - P[a][1]), P[split][0] - P[a][0]]);
+    fitSpan(P, a, split, t1, tc, err, out);
+    fitSpan(P, split, b, mul(tc, -1), t2, err, out);
+  }
+  /* Tangent at the start of P[a..] heading forward, looking a little way along so jitter doesn't steer it. */
+  function tangentFrom(P, i, dir, reach) {
+    let j = i + dir, d = 0;
+    while (j > 0 && j < P.length - 1 && d < reach) { d = hyp(P[j][0] - P[i][0], P[j][1] - P[i][1]); if (d >= reach) break; j += dir; }
+    j = Math.max(0, Math.min(P.length - 1, j));
+    return unit(sub(P[j], P[i]));
+  }
+
+  /* Points evenly spaced along a flat polyline. */
+  function even(flat, step, closed) {
+    const P = [];
+    for (let i = 0; i < flat.length; i += 2) { const x = flat[i], y = flat[i + 1], l = P[P.length - 1]; if (!l || l[0] !== x || l[1] !== y) P.push([x, y]); }
+    if (closed && P.length > 2) P.push([P[0][0], P[0][1]]);
+    if (P.length < 2) return P;
+    const out = [P[0]];
+    let acc = 0;
+    for (let i = 1; i < P.length; i++) {
+      const a = P[i - 1], b = P[i], L = hyp(b[0] - a[0], b[1] - a[1]);
+      let t = step - acc;
+      while (t <= L) { out.push([a[0] + (b[0] - a[0]) * (t / L), a[1] + (b[1] - a[1]) * (t / L)]); t += step; }
+      acc = L - (t - step);
+    }
+    const last = P[P.length - 1], ol = out[out.length - 1];
+    if (hyp(last[0] - ol[0], last[1] - ol[1]) > step * 0.35) out.push(last); else out[out.length - 1] = last;
+    return out;
+  }
+  /* Where the line turns sharply: indices of corners in P (evenly spaced points). */
+  function corners(P, win, closed) {
+    const n = P.length, out = [], ang = new Array(n).fill(0);
+    for (let i = 0; i < n; i++) {
+      if (!closed && (i < win || i >= n - win)) continue;
+      const a = P[(i - win + n) % n], c = P[(i + win) % n], p = P[i];
+      const v1 = unit(sub(p, a)), v2 = unit(sub(c, p));
+      ang[i] = Math.acos(Math.max(-1, Math.min(1, dot(v1, v2))));
+    }
+    for (let i = 0; i < n; i++) {
+      if (ang[i] < 1.05) continue;                         // turning by over 60°
+      let peak = true;
+      for (let k = 1; k <= win && peak; k++) { if (ang[(i + k) % n] > ang[i] || ang[(i - k + n) % n] > ang[i]) peak = false; }
+      if (peak && (!out.length || i - out[out.length - 1] > win)) out.push(i);
+    }
+    return out;
+  }
+
+  /* Fit a vector path to a flat polyline. { bez, brk } */
+  function fit(flat, closed, width) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < flat.length; i += 2) { x0 = Math.min(x0, flat[i]); x1 = Math.max(x1, flat[i]); y0 = Math.min(y0, flat[i + 1]); y1 = Math.max(y1, flat[i + 1]); }
+    const diag = hyp(x1 - x0, y1 - y0) || 1;
+    const step = Math.max(diag / 160, 0.25);
+    let P = even(flat, step, closed);
+    if (P.length < 2) {
+      const x = flat[0] || 0, y = flat[1] || 0;
+      return { bez: [x, y, x, y, x, y], brk: [0] };
+    }
+    if (closed) P.pop();                                   // the ring, without the repeated first point
+    const err = Math.max(diag * 0.012, (width || 1) * 0.3);
+    const win = Math.max(2, Math.round(diag * 0.04 / step));
+    let C = corners(P, win, closed);
+    // A closed path starts at a corner if it has one, so the seam is a true corner too.
+    if (closed) {
+      const s0 = C.length ? C[0] : 0;
+      P = P.slice(s0).concat(P.slice(0, s0), [P[s0]]);
+      C = C.map((c) => (c - s0 + P.length - 1) % (P.length - 1));
+      if (!C.length || C[0] !== 0) C.unshift(0);
+      C.push(P.length - 1);
+    } else C = [0].concat(C, [P.length - 1]);
+    C = [...new Set(C)].sort((a, b) => a - b);
+    const reach = Math.max(step * 3, diag * 0.02), segs = [], cornerAt = new Set();
+    for (let k = 0; k < C.length - 1; k++) {
+      const a = C[k], b = C[k + 1];
+      if (b - a < 1) continue;
+      let t1, t2;
+      if (closed && C.length === 2) {                      // no corners at all: the seam is smooth
+        const n = P.length - 1, tc = unit(sub(P[1], P[n - 1]));
+        t1 = tc; t2 = mul(tc, -1);
+      } else { t1 = tangentFrom(P, a, 1, reach); t2 = tangentFrom(P, b, -1, reach); }
+      const before = segs.length;
+      fitSpan(P, a, b, t1, t2, err, segs);
+      if (k > 0 || (closed && C.length > 2)) cornerAt.add(before);
+    }
+    // Nodes: the start of each segment (plus the end of the last one when open).
+    const bez = [], brk = [];
+    for (let i = 0; i < segs.length; i++) {
+      const S = segs[i], prev = segs[i - 1] || (closed ? segs[segs.length - 1] : null);
+      const inH = prev ? prev[2] : S[0];
+      bez.push(S[0][0], S[0][1], inH[0], inH[1], S[1][0], S[1][1]);
+      brk.push(cornerAt.has(i) ? 1 : 0);
+    }
+    if (!closed) { const L = segs[segs.length - 1]; bez.push(L[3][0], L[3][1], L[2][0], L[2][1], L[3][0], L[3][1]); brk.push(0); }
+    return { bez, brk };
+  }
+
+  /* ---- From a line as drawn ---------------------------------------------------- */
+  /* Its centre line as a dense polyline (the curve it is drawn as, not just its points). */
+  function drawn(s) {
+    const pts = [];
+    let cx = 0, cy = 0;
+    WB.trace({ ...s, bez: undefined, erase: undefined }, {
+      moveTo(x, y) { pts.push(x, y); cx = x; cy = y; },
+      lineTo(x, y) { pts.push(x, y); cx = x; cy = y; },
+      quadraticCurveTo(a, b, x, y) { for (let i = 1; i <= 6; i++) { const t = i / 6, u = 1 - t; pts.push(u * u * cx + 2 * u * t * a + t * t * x, u * u * cy + 2 * u * t * b + t * t * y); } cx = x; cy = y; },
+      bezierCurveTo() {}, closePath() {},
+    });
+    return pts;
+  }
+  /* A polygon or polyline: a node at each corner, straight sides with their handles a third of the way along. */
+  function polygon(p, closed) {
+    const n = p.length >> 1, bez = [], brk = [];
+    for (let i = 0; i < n; i++) {
+      const x = p[2 * i], y = p[2 * i + 1];
+      const pi = closed ? (i - 1 + n) % n : i - 1, ni = closed ? (i + 1) % n : i + 1;
+      const ix = pi >= 0 ? x + (p[2 * pi] - x) / 3 : x, iy = pi >= 0 ? y + (p[2 * pi + 1] - y) / 3 : y;
+      const ox = ni < n ? x + (p[2 * ni] - x) / 3 : x, oy = ni < n ? y + (p[2 * ni + 1] - y) / 3 : y;
+      bez.push(x, y, ix, iy, ox, oy);
+      // A corner, unless the line runs straight through (then the handles stay in line).
+      const a = unit([x - ix, y - iy]), b = unit([ox - x, oy - y]);
+      brk.push(pi >= 0 && ni < n && dot(a, b) < 0.9999 ? 1 : 0);
+    }
+    return { bez, brk };
+  }
+  /* An ellipse drawn as n points evenly round it (as the shape snapper and the built-ins make them): four nodes on its axes. */
+  function ellipse(p) {
+    const n = p.length >> 1;
+    if (n < 8 || n % 4) return null;
+    const P = (i) => [p[2 * i], p[2 * i + 1]];
+    const C = mul(add(P(0), P(n / 2)), 0.5), A = sub(P(0), C), B = sub(P(n / 4), C);
+    // Only if the points really are on that ellipse.
+    for (let i = 0; i < n; i += Math.max(1, n >> 4)) {
+      const t = (i / n) * 2 * Math.PI, q = add(C, add(mul(A, Math.cos(t)), mul(B, Math.sin(t))));
+      if (hyp(q[0] - p[2 * i], q[1] - p[2 * i + 1]) > 0.02 * (hyp(A[0], A[1]) + hyp(B[0], B[1]))) return null;
+    }
+    const bez = [], brk = [];
+    for (let k = 0; k < 4; k++) {
+      const t = (k * Math.PI) / 2, pos = add(C, add(mul(A, Math.cos(t)), mul(B, Math.sin(t))));
+      const T = add(mul(A, -Math.sin(t) * K), mul(B, Math.cos(t) * K));
+      bez.push(pos[0], pos[1], pos[0] - T[0], pos[1] - T[1], pos[0] + T[0], pos[1] + T[1]);
+      brk.push(0);
+    }
+    return { bez, brk };
+  }
+  /* The vector path for a line: exact for snapped shapes, fitted for anything drawn by hand. */
+  function fromStroke(s) {
+    if (s.bez) return { bez: s.bez.slice(), brk: (s.brk || []).slice() };
+    const p = s.points;
+    if (!p || p.length < 2) return null;
+    if (s.shape && !s.smooth) return polygon(p, !!s.closed);
+    if ((s.shape === 'circle' || s.shape === 'ellipse') && s.closed) { const e = ellipse(p); if (e) return e; }
+    return fit(drawn(s), !!s.closed, s.width);
+  }
+
+  /* ---- Nodes ----------------------------------------------------------------------- */
+  /* The nearest point on the path to (x, y): { k (segment), t, x, y, d }. */
+  function nearest(s, x, y) {
+    const b = s.bez, n = count(s);
+    let best = null;
+    for (let k = 0; k < segCount(n, s.closed); k++) {
+      const P = seg(b, n, k), m = 40;
+      let bt = 0, bd = Infinity;
+      for (let j = 0; j <= m; j++) { const q = at(P, j / m), d = (q[0] - x) ** 2 + (q[1] - y) ** 2; if (d < bd) { bd = d; bt = j / m; } }
+      let lo = Math.max(0, bt - 1 / m), hi = Math.min(1, bt + 1 / m);
+      for (let it = 0; it < 24; it++) {
+        const a = lo + (hi - lo) / 3, c = hi - (hi - lo) / 3, qa = at(P, a), qc = at(P, c);
+        if ((qa[0] - x) ** 2 + (qa[1] - y) ** 2 < (qc[0] - x) ** 2 + (qc[1] - y) ** 2) hi = c; else lo = a;
+      }
+      const t = (lo + hi) / 2, q = at(P, t), d = hyp(q[0] - x, q[1] - y);
+      if (!best || d < best.d) best = { k, t, x: q[0], y: q[1], d };
+    }
+    return best;
+  }
+  /* A new node on segment k at t, leaving the path exactly as it was. Returns the new node's index. */
+  function insert(s, k, t) {
+    const b = s.bez.slice(), n = count(s), P = seg(b, n, k), { left, right } = splitAt(P, t), j = (k + 1) % n;
+    b[6 * k + 4] = left[2]; b[6 * k + 5] = left[3];
+    b[6 * j + 2] = right[4]; b[6 * j + 3] = right[5];
+    const node = [left[6], left[7], left[4], left[5], right[2], right[3]];
+    const at6 = 6 * (k + 1);
+    b.splice(at6, 0, ...node);
+    const brk = (s.brk || new Array(n).fill(0)).slice();
+    brk.splice(k + 1, 0, 0);
+    return { bez: b, brk, index: k + 1 };
+  }
+  /* Take node i away. The two segments that met there become one, fitted to keep the path's
+     shape as well as one cubic can (the neighbours keep their handles' directions). */
+  function remove(s, i) {
+    const b = s.bez, n = count(s), closed = !!s.closed;
+    if (n <= 2) return null;
+    const brk = (s.brk || new Array(n).fill(0)).slice();
+    if (!closed && (i === 0 || i === n - 1)) {
+      const out = b.slice();
+      out.splice(6 * i, 6); brk.splice(i, 1);
+      const e = i === 0 ? 0 : n - 2;                      // the new end has no outer handle
+      if (i === 0) { out[2] = out[0]; out[3] = out[1]; } else { out[6 * e + 4] = out[6 * e]; out[6 * e + 5] = out[6 * e + 1]; }
+      brk[e] = 0;
+      return { bez: out, brk };
+    }
+    const p = (i - 1 + n) % n, q = (i + 1) % n;
+    const S1 = seg(b, n, p), S2 = seg(b, n, i), pts = [];
+    for (let j = 0; j <= 24; j++) pts.push(at(S1, j / 24));
+    for (let j = 1; j <= 24; j++) pts.push(at(S2, j / 24));
+    let t1 = unit([S1[2] - S1[0], S1[3] - S1[1]]), t2 = unit([S2[4] - S2[6], S2[5] - S2[7]]);
+    if (!t1[0] && !t1[1]) t1 = unit(sub(pts[1], pts[0]));
+    if (!t2[0] && !t2[1]) t2 = unit(sub(pts[pts.length - 2], pts[pts.length - 1]));
+    let u = chordParams(pts, 0, pts.length - 1), B = generate(pts, 0, pts.length - 1, u, t1, t2);
+    for (let k = 0; k < 8; k++) { u = reparam(pts, 0, pts.length - 1, u, B); B = generate(pts, 0, pts.length - 1, u, t1, t2); }
+    const out = b.slice();
+    out[6 * p + 4] = B[1][0]; out[6 * p + 5] = B[1][1];
+    out[6 * q + 2] = B[2][0]; out[6 * q + 3] = B[2][1];
+    out.splice(6 * i, 6); brk.splice(i, 1);
+    return { bez: out, brk };
+  }
+
+  /* ---- Erasing ---------------------------------------------------------------------
+     An eraser cuts a vector line instead of hiding part of it: what it passed over is gone, and
+     what is left is one or more vector lines that can still be edited. Returns the pieces as
+     [{ bez, brk }] (open paths), [] when nothing is left, or null when the eraser missed it.
+     A point on the centre line counts as erased when it lies under the eraser widened by a
+     quarter of the line's width, so the round ends of what is left stop near the eraser's edge. */
+  function cut(s, erasers) {
+    const n = count(s), closed = !!s.closed, segs = segCount(n, closed), b = s.bez;
+    if (!segs) return null;
+    const test = { erase: erasers }, grow = -(s.width || 0) / 2;
+    const gone = (k, t) => { const q = at(seg(b, n, k), t); return WB.covered(test, q[0], q[1], grow); };
+    // Sample every segment; u = k + t runs along the whole path.
+    const M = 48, samples = [];
+    for (let k = 0; k < segs; k++) for (let j = 0; j < M; j++) samples.push({ u: k + j / M, g: gone(k, j / M) });
+    if (!closed) samples.push({ u: segs, g: gone(segs - 1, 1) });
+    if (!samples.some((x) => x.g)) return null;
+    if (samples.every((x) => x.g)) return [];
+    const total = segs;
+    const isGone = (u) => {
+      u = closed ? ((u % total) + total) % total : Math.max(0, Math.min(total, u));
+      let k = Math.floor(u); if (k >= segs) k = segs - 1;
+      return gone(k, u - k);
+    };
+    const edge = (u0, u1) => {                            // u0 kept, u1 erased (or the other way): the boundary between
+      const g0 = isGone(u0);
+      for (let it = 0; it < 14; it++) { const m = (u0 + u1) / 2; if (isGone(m) === g0) u0 = m; else u1 = m; }
+      return (u0 + u1) / 2;
+    };
+    // Runs that are kept, as [u0, u1].
+    const runs = [], L = samples.length;
+    let start = null;
+    for (let i = 0; i < L; i++) {
+      const c = samples[i], p = samples[i - 1];
+      if (!c.g && start === null) start = i === 0 ? c.u : edge(c.u, p.u);
+      if (c.g && start !== null) { runs.push([start, edge(p.u, c.u)]); start = null; }
+    }
+    if (start !== null) {
+      if (!closed) runs.push([start, total]);
+      else if (runs.length && runs[0][0] === 0) runs[0][0] = start - total;      // across the seam: one piece
+      else runs.push([start, edge(samples[L - 1].u, total)]);
+    }
+    const pieces = [];
+    for (const [u0, u1] of runs) {
+      if (u1 - u0 < 1e-6) continue;
+      const parts = [];
+      let u = u0;
+      while (u < u1 - 1e-9) {
+        const kk = Math.floor(u + 1e-9), k = ((kk % total) + total) % total, t0 = u - kk, t1 = Math.min(1, u1 - kk);
+        parts.push({ k, P: part(seg(b, n, k), t0, t1), whole: t1 >= 1 - 1e-9 });
+        u = kk + t1;
+        if (t1 >= 1 - 1e-9) u = kk + 1;
+      }
+      if (!parts.length) continue;
+      let len = 0;
+      for (const p of parts) len += ctrlLen(p.P);
+      if (len < (s.width || 1) * 0.6) continue;            // a speck: gone too
+      const bez = [], brk = [];
+      parts.forEach((p, j) => {
+        const inH = j ? parts[j - 1].P : null;
+        bez.push(p.P[0], p.P[1], inH ? inH[4] : p.P[0], inH ? inH[5] : p.P[1], p.P[2], p.P[3]);
+        brk.push(j && s.brk ? s.brk[p.k] || 0 : 0);
+      });
+      const l = parts[parts.length - 1].P;
+      bez.push(l[6], l[7], l[4], l[5], l[6], l[7]); brk.push(0);
+      pieces.push({ bez, brk });
+    }
+    return pieces;
+  }
+
+  WB.vec = { count, nodeOf, seg, at, set, refresh, flatten, trace, fit, fromStroke, nearest, insert, remove, cut, segCount: (s) => segCount(count(s), !!s.closed) };
 })();
 
 </script>
@@ -4605,6 +5127,202 @@ body.pipetting #canvas { cursor: crosshair; }
     return K.out;
   }
 
+
+  /* ---- Bode plots ----------------------------------------------------------------
+     Straight-line (asymptotic) plots against ν = lg(ωτ) in decades, as drawn in class: the gain
+     in dB, the phase in degrees. A first-order term's phase is taken as its tangent at the corner,
+     about 66°/D, from ν = −⅔ to ⅔. The empty ones have a log grid to draw on. */
+  const MINUS = '−';
+  const num = (v) => (v < 0 ? MINUS + Math.abs(v) : String(v));
+  function bodeAxes(K, kind, o) {
+    const D = o.dec, sy = o.sy, x0 = o.from * D, x1 = o.to * D + 0.3 * D, top = -o.top * sy - 14, bottom = -o.bottom * sy + 10;
+    K.seg(x0, 0, x1, 0, 2); K.arrowHead(x1, 0, 1, 0);
+    K.seg(x0, bottom, x0, top, 2); K.arrowHead(x0, top, 0, -1);
+    K.text(x1 + 6, 0, 'ν [D]', 15, 'left', 'middle', 'serif');
+    K.text(x0 + 8, top - 2, kind === 'gain' ? 'Aᵥ [dB]' : 'φ [°]', 15, 'left', 'bottom', 'serif');
+    for (const [v, label] of o.vt) {
+      K.seg(v * D, -4, v * D, 4, 1.5);
+      if (label !== null && v * D > x0 + 1) K.text(v * D, 8, label, 12, 'center', 'top');
+    }
+    for (const [v, label] of o.yt) {
+      if (!v) continue;
+      K.seg(x0 - 4, -v * sy, x0 + 4, -v * sy, 1.5);
+      K.text(x0 - 8, -v * sy, label || num(v), 12, 'right', 'middle');
+    }
+    return { x0, x1, top, bottom };
+  }
+  function boxed(K, x, y, t, size) {           // the transfer function, top right, in a box (as in the notes)
+    const L = WB.textLayout({ text: t, font: 'serif', size }), p = 5;
+    K.text(x - p, y + p, t, size, 'right', 'top', 'serif');
+    K.rect(x - L.w - 2 * p, y, L.w + 2 * p, L.h + 2 * p, 1.5);
+  }
+  const BODE = {
+    k: { title: 'K', gain: () => 10, phase: () => 0, gainTick: [10, '20 lg K'] },
+    s: { title: 'sτ', gain: (v) => 20 * v, phase: () => 90, slope: '+20 dB/D' },
+    i: { title: '1 / sτ', gain: (v) => -20 * v, phase: () => -90, slope: MINUS + '20 dB/D' },
+    z: { title: '1 + sτ', gain: (v) => Math.max(0, 20 * v), phase: (v) => Math.max(0, Math.min(90, 67.5 * (v + 2 / 3))), slope: '+20 dB/D', pslope: '66°/D', corner: true },
+    p: { title: '1 / (1 + sτ)', gain: (v) => Math.min(0, -20 * v), phase: (v) => -Math.max(0, Math.min(90, 67.5 * (v + 2 / 3))), slope: MINUS + '20 dB/D', pslope: MINUS + '66°/D', corner: true },
+  };
+  function bode(ink, key, kind) {
+    const K = kit(ink), B = BODE[key], D = 90, gain = kind === 'gain';
+    const sy = gain ? 2.5 : 0.65, f = gain ? B.gain : B.phase;
+    const vt = [[-1, num(-1)], [0, '0'], [1, '1']];
+    if (!gain && B.corner) vt.push([-2 / 3, MINUS + '⅔'], [2 / 3, '⅔']);
+    const yt = gain ? [[20, null], [-20, null]] : [[90, null], [-90, null]];
+    if (gain && B.gainTick) yt.push(B.gainTick);
+    const A = bodeAxes(K, kind, { dec: D, sy, from: -1.5, to: 1.5, top: gain ? 32 : 105, bottom: gain ? -32 : -105, vt, yt });
+    // The plot: straight pieces between its corners.
+    const vs = [-1.4];
+    if (B.corner) vs.push(gain ? 0 : -2 / 3, ...(gain ? [] : [2 / 3]));
+    vs.push(1.4);
+    K.line(vs.map((v) => [v * D, -f(v) * sy]), 3);
+    if (gain && B.slope) {
+      const v = key === 'z' || key === 'p' ? 1 : 0.8, y = -f(v) * sy, up = f(v) > 0;
+      K.text(v * D - 8, up ? y - 6 : y + 6, B.slope, 12, 'right', up ? 'bottom' : 'top');
+    }
+    if (!gain && B.pslope) { const up = key === 'z'; K.text(-12, up ? -40 : 40, B.pslope, 12, 'right', 'middle'); }
+    boxed(K, A.x1 + 10, A.top - 26, B.title, 16);
+    return K.out;
+  }
+  /* Empty: a semi-log grid (decades and the 2…9 lines between them) to draw on. */
+  function bodeEmpty(ink, kind) {
+    const K = kit(ink), gain = kind === 'gain', D = 80, sy = gain ? 1.6 : 0.36, from = -2, to = 2;
+    const lo = gain ? -40 : -180, hi = gain ? 40 : 180, step = gain ? 10 : 45;
+    for (let d = from; d < to; d++) for (let k = 1; k < 10; k++) {
+      const x = (d + Math.log10(k)) * D;
+      if (k === 1 && d === from) continue;
+      K.seg(x, -hi * sy, x, -lo * sy, 1, k === 1 ? 0.3 : 0.14);
+    }
+    K.seg(to * D, -hi * sy, to * D, -lo * sy, 1, 0.3);
+    for (let v = lo; v <= hi; v += step) if (v) K.seg(from * D, -v * sy, to * D, -v * sy, 1, (gain ? v % 20 : v % 90) ? 0.14 : 0.3);
+    const vt = [];
+    for (let d = from; d <= to; d++) vt.push([d, num(d)]);
+    const yt = [];
+    for (let v = lo; v <= hi; v += gain ? 20 : 90) yt.push([v, null]);
+    bodeAxes(K, kind, { dec: D, sy, from, to, top: hi, bottom: lo, vt, yt });
+    return K.out;
+  }
+
+  /* ---- Nyquist plots -----------------------------------------------------------------
+     The frequency response on the complex plane, ω from 0 to ∞ (solid, with arrows the way ω
+     grows) and its mirror image for negative ω (dashed). The critical point −1 is marked. */
+  const NYQ = {
+    empty: { u: 120, re: [-1.6, 1.6], im: [-1.3, 1.3] },
+    p1: { title: '1 / (1 + sτ)', G: (w) => cdiv([1, 0], [1, w]),
+      marks: [[0, 'ω = 0', 'left', 'bottom', 8, -6], [1, 'ω = 1/τ', 'left', 'top', 8, 6]], arrows: [0.45, 2.2], inf: [-8, -8, 'right', 'bottom'] },
+    p2: { title: 'K / (1 + sτ)²', G: (w) => cdiv([1, 0], cmul([1, w], [1, w])),
+      marks: [[0, 'K', 'left', 'bottom', 8, -6], [1, 'ω = 1/τ', 'left', 'bottom', 8, -6]], arrows: [0.45, 2.2], inf: [8, 8, 'left', 'top'] },
+    p3: { title: 'K / (1 + sτ)³', G: (w) => cdiv([2, 0], cmul(cmul([1, w], [1, w]), [1, w])),
+      marks: [[0, 'K', 'left', 'bottom', 6, -6], [Math.sqrt(3), MINUS + 'K/8', 'right', 'bottom', -12, -10]], arrows: [0.45, 1.25], inf: [8, -8, 'left', 'bottom'] },
+    i1: { title: 'K / s(1 + sτ)', G: (w) => cdiv([1, 0], cmul([0, w], [1, w])), w0: 0.55,
+      marks: [], asym: -1, arrows: [0.8, 2], inf: [8, -8, 'left', 'bottom'] },
+  };
+  const cmul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+  const cdiv = (a, b) => { const d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; };
+  function nyquist(ink, key) {
+    const K = kit(ink), N = { ...NYQ[key] };
+    // ω spaced evenly on a log scale, and a frame that holds the curve (and the point −1).
+    const ws = [];
+    if (N.G) {
+      const lo = Math.log10(N.w0 || 1e-3);
+      if (!N.w0) ws.push(0);
+      for (let i = 0; i <= 400; i++) ws.push(Math.pow(10, lo + (i / 400) * (3 - lo)));
+      let r0 = -1.3, r1 = 1.2, m = 0.9;
+      for (const w of ws) { const g = N.G(w); r0 = Math.min(r0, g[0] - 0.2); r1 = Math.max(r1, g[0] + 0.35); m = Math.max(m, Math.abs(g[1]) + 0.25); }
+      N.re = [r0, r1]; N.im = [-m, m];
+      N.u = Math.min(170, 380 / (r1 - r0), 360 / (2 * m));
+    }
+    const u = N.u, X = (re) => re * u, Y = (im) => -im * u;
+    const dashed = (pts, w, op) => K.out.push({ tool: 'pen', color: ink, width: w, opacity: op, points: pts.flat(), smooth: false, closed: false, dash: 'dashed' });
+    // Axes
+    const x0 = X(N.re[0]), x1 = X(N.re[1]), y0 = Y(N.im[0]), y1 = Y(N.im[1]);
+    K.seg(x0, 0, x1, 0, 2); K.arrowHead(x1, 0, 1, 0);
+    K.seg(0, y0, 0, y1, 2); K.arrowHead(0, y1, 0, -1);
+    K.text(x1 + 4, 6, 'Re', 15, 'left', 'top', 'serif');
+    K.text(8, y1 - 2, 'Im', 15, 'left', 'bottom', 'serif');
+    // The critical point −1 and the 1 on the real axis.
+    const c = X(-1);
+    K.seg(c - 5, -5, c + 5, 5, 2); K.seg(c - 5, 5, c + 5, -5, 2);
+    K.text(c, 8, MINUS + '1', 12, 'center', 'top');
+    if (N.re[1] > 1.1) { K.seg(X(1), -4, X(1), 4, 1.5); K.text(X(1), 8, '1', 12, 'center', 'top'); }
+    if (key === 'empty') {
+      K.seg(-4, Y(1), 4, Y(1), 1.5); K.text(-8, Y(1), 'j', 12, 'right', 'middle', 'serif');
+      K.seg(-4, Y(-1), 4, Y(-1), 1.5); K.text(-8, Y(-1), MINUS + 'j', 12, 'right', 'middle', 'serif');
+      const circ = [];
+      for (let i = 0; i <= 120; i++) { const a = (i / 120) * 2 * Math.PI; circ.push([X(Math.cos(a)), Y(Math.sin(a))]); }
+      dashed(circ, 1.25, 0.6);
+      return K.out;
+    }
+    // The curve, and its mirror image for negative ω.
+    const pts = [], mirror = [];
+    for (const w of ws) { const g = N.G(w); pts.push([X(g[0]), Y(g[1])]); mirror.push([X(g[0]), Y(-g[1])]); }
+    pts.push([0, 0]); mirror.push([0, 0]);
+    dashed(mirror, 1.5, 0.55);
+    K.line(pts, 3);
+    if (N.asym !== undefined) dashed([[X(N.asym), Y(N.im[0])], [X(N.asym), Y(N.im[1])]], 1.25, 0.6);
+    // Arrows the way ω grows, at two places along the curve.
+    for (const w of N.arrows) {
+      const a = N.G(w), b = N.G(w * 1.02);
+      K.arrowHead(X(a[0]), Y(a[1]), X(b[0]) - X(a[0]), Y(b[1]) - Y(a[1]), 10, 2.5);
+    }
+    for (const [w, label, ax, ay, dx, dy] of N.marks) {
+      const g = N.G(w);
+      K.ellipse(X(g[0]), Y(g[1]), 3, 3, 0, 3);
+      K.text(X(g[0]) + dx, Y(g[1]) + dy, label, 13, ax, ay, 'serif');
+    }
+    K.text(N.inf[0], N.inf[1], 'ω → ∞', 13, N.inf[2], N.inf[3], 'serif');
+    if (key === 'i1') { const g = N.G(N.w0); K.text(X(g[0]) + 10, Y(g[1]), 'ω → 0', 13, 'left', 'middle', 'serif'); }
+    boxed(K, x1 + 10, y1 - 26, N.title, 16);
+    return K.out;
+  }
+
+  /* ---- Smith charts ---------------------------------------------------------------------
+     The reflection coefficient's unit circle with circles of constant resistance and arcs of
+     constant reactance (an impedance chart), the same turned half a turn (admittance: constant
+     conductance and susceptance), or both, the admittance one fainter. Radius 200 px. */
+  const SMITH_R = 200, SMITH_V = [0.2, 0.5, 1, 2, 5];
+  function smithGrid(K, flip, op, labels) {
+    const R = SMITH_R, f = flip ? -1 : 1, P = (gx, gy) => [f * gx * R, -f * gy * R];
+    const lw = 1.25;
+    for (const r of SMITH_V) {                     // constant resistance (conductance): whole circles
+      const cx = r / (1 + r), rad = 1 / (1 + r), pts = [];
+      for (let i = 0; i <= 144; i++) { const a = (i / 144) * 2 * Math.PI; pts.push(P(cx + rad * Math.cos(a), rad * Math.sin(a))); }
+      K.line(pts, lw, op);
+      if (labels) { const p = P((r - 1) / (r + 1), 0); K.text(p[0] + f * 3, p[1] - 3, String(r), 11, flip ? 'right' : 'left', 'bottom'); }
+    }
+    for (const x0 of SMITH_V) for (const x of [x0, -x0]) {   // constant reactance (susceptance): arcs from the open end to the rim
+      const cy = 1 / x, rad = 1 / Math.abs(x), rim = [(x * x - 1) / (x * x + 1), (2 * x) / (x * x + 1)];
+      let a1 = Math.atan2(0 - cy, 1 - 1), a2 = Math.atan2(rim[1] - cy, rim[0] - 1);
+      let d = a2 - a1;
+      while (d > Math.PI) d -= 2 * Math.PI;
+      while (d < -Math.PI) d += 2 * Math.PI;
+      const pts = [];
+      for (let i = 0; i <= 96; i++) { const a = a1 + (d * i) / 96; pts.push(P(1 + rad * Math.cos(a), cy + rad * Math.sin(a))); }
+      K.line(pts, lw, op);
+      if (labels) {
+        const q = P(rim[0] * 1.075, rim[1] * 1.075), t = (x < 0 ? MINUS : '+') + 'j' + Math.abs(x);
+        K.text(q[0], q[1], t, 11, 'center', 'middle');
+      }
+    }
+    if (labels) {
+      const a = P(-1, 0), b = P(1, 0);
+      K.text(a[0] - f * 6, a[1], '0', 12, flip ? 'left' : 'right', 'middle');
+      K.text(b[0] + f * 6, b[1], '∞', 14, flip ? 'right' : 'left', 'middle');
+    }
+  }
+  function smith(ink, kind) {
+    const K = kit(ink), R = SMITH_R;
+    if (kind === 'zy') smithGrid(K, true, 0.35, false);
+    smithGrid(K, kind === 'y', 0.85, true);
+    const rim = [];
+    for (let i = 0; i <= 180; i++) { const a = (i / 180) * 2 * Math.PI; rim.push([R * Math.cos(a), R * Math.sin(a)]); }
+    K.line(rim, 2.5);
+    K.seg(-R, 0, R, 0, 1.5);
+    K.ellipse(0, 0, 3, 3, 0, 3);
+    K.text(-R, -R, kind === 'y' ? 'Y' : kind === 'zy' ? 'Z / Y' : 'Z', 18, 'left', 'top', 'serif');
+    return K.out;
+  }
+
   /* ---- Graphs ----------------------------------------------------------------------- */
   const graph = (fns) => [{ tool: 'plot', x: 0, y: 0, w: 480, h: 340, rot: 0, opacity: 1, width: 0, cx: 0, cy: 0, span: 16,
     fns: fns.map((src, i) => ({ src, color: WB.PLOT_COLORS[i % WB.PLOT_COLORS.length] })) }];
@@ -4640,6 +5358,17 @@ body.pipetting #canvas { cursor: crosshair; }
         { key: 'bKarnaugh', items: maps(false) },
         { key: 'bVeitch', items: maps(true) },
         { key: 'bTruth', items: [2, 3, 4].map((n) => item('truth' + n, tr('bTruthVars', { n }), () => truth(ink, n))) },
+        { key: 'bBode', items: [
+          item('bodeEmptyGain', tr('bBodeEmptyGain'), () => bodeEmpty(ink, 'gain')),
+          item('bodeEmptyPhase', tr('bBodeEmptyPhase'), () => bodeEmpty(ink, 'phase')),
+          ...['k', 's', 'i', 'z', 'p'].flatMap((k) => ['gain', 'phase'].map((kind) =>
+            item('bode-' + k + '-' + kind, tr(kind === 'gain' ? 'bBodeGain' : 'bBodePhase', { f: BODE[k].title }), () => bode(ink, k, kind)))),
+        ] },
+        { key: 'bNyquist', items: [
+          item('nyqEmpty', tr('bNyqEmpty'), () => nyquist(ink, 'empty')),
+          ...['p1', 'p2', 'p3', 'i1'].map((k) => item('nyq-' + k, NYQ[k].title, () => nyquist(ink, k))),
+        ] },
+        { key: 'bSmith', items: [['z', 'bSmithZ'], ['y', 'bSmithY'], ['zy', 'bSmithZY']].map(([k, l]) => item('smith-' + k, tr(l), () => smith(ink, k))) },
       ];
     },
     /* The ink colour that reads on a canvas colour: white on dark canvases, near-black on light ones. */
@@ -4710,6 +5439,12 @@ body.pipetting #canvas { cursor: crosshair; }
       if (s.tool === 'pen' && s.hl) o += '"highlight": true, ';
       o += `"width": ${+s.width.toFixed(3)}, "opacity": ${+s.opacity.toFixed(3)}, "smooth": ${!!s.smooth}, "closed": ${!!s.closed}, `;
       if (s.shape) o += `"shape": "${s.shape}", `;
+      // A vector line: its nodes as [x, y, in x, in y, out x, out y, corner (0 or 1)]; its points are the path flattened.
+      if (s.tool === 'pen' && s.bez && s.bez.length >= 6) {
+        const q = [];
+        for (let i = 0; i + 5 < s.bez.length; i += 6) q.push(`[${s.bez.slice(i, i + 6).map(f).join(',')},${s.brk && s.brk[i / 6] ? 1 : 0}]`);
+        o += `"bezier": [${q.join(',')}], `;
+      }
       // Pressure: one whole number 0-100 per point.
       const press = s.tool === 'pen' && s.press && s.press.length === p.length >> 1 ? `, "pressure": [${s.press.map((v) => Math.round(v * 100)).join(',')}]` : '';
       return `    ${o}"points": [${pts.join(',')}]${press} }`;
@@ -4818,6 +5553,14 @@ body.pipetting #canvas { cursor: crosshair; }
         st.press = s.pressure.map((v) => Math.min(1, Math.max(0, num(v, 50) / 100)));
       }
       if (typeof s.shape === 'string') st.shape = s.shape.replace(/[^a-z]/gi, '').slice(0, 24);
+      if (st.tool === 'pen' && Array.isArray(s.bezier) && s.bezier.length && s.bezier.length <= 20000 && WB.vec) {
+        const bez = [], brk = [];
+        for (const q of s.bezier) {
+          if (!Array.isArray(q) || q.length < 6 || !q.slice(0, 6).every((v) => typeof v === 'number' && isFinite(v))) { bez.length = 0; break; }
+          bez.push(...q.slice(0, 6)); brk.push(q[6] ? 1 : 0);
+        }
+        if (bez.length) WB.vec.set(st, bez, brk);
+      }
       strokes.push(st);
     }
     const v = d.view || {};
@@ -5003,6 +5746,7 @@ body.pipetting #canvas { cursor: crosshair; }
       moveTo(x, y) { d += `M${f(x)} ${f(y)}`; },
       lineTo(x, y) { d += `L${f(x)} ${f(y)}`; },
       quadraticCurveTo(a, b, x, y) { d += `Q${f(a)} ${f(b)} ${f(x)} ${f(y)}`; },
+      bezierCurveTo(a, b, c, e, x, y) { d += `C${f(a)} ${f(b)} ${f(c)} ${f(e)} ${f(x)} ${f(y)}`; },
       closePath() { d += 'Z'; },
     });
     return d;
@@ -5114,6 +5858,7 @@ body.pipetting #canvas { cursor: crosshair; }
         d += `${f(cx + (a - cx) * 2 / 3)} ${f(cy + (b - cy) * 2 / 3)} ${f(x + (a - x) * 2 / 3)} ${f(y + (b - y) * 2 / 3)} ${f(x)} ${f(y)} c `;
         cx = x; cy = y;
       },
+      bezierCurveTo(a, b, c, e, x, y) { d += `${f(a)} ${f(b)} ${f(c)} ${f(e)} ${f(x)} ${f(y)} c `; cx = x; cy = y; },
       closePath() { d += 'h '; },
     });
     return d;
@@ -7070,7 +7815,7 @@ body.pipetting #canvas { cursor: crosshair; }
         for (const r of s.rings) putPoints(o, r, simplify(r, Math.pow(2, -e) * 0.6, true), e);
       } else {
         const pen = s.tool === 'pen', press = WB.hasPress(s), dash = pen && !s.hl ? DASHES.indexOf(s.dash) : -1;
-        const flags = (s.smooth ? 1 : 0) | (s.closed ? 2 : 0) | (s.hl ? 4 : 0) | (press ? 8 : 0) | (s.shape ? 16 : 0) | (dash >= 0 ? 32 : 0);
+        const flags = (s.smooth ? 1 : 0) | (s.closed ? 2 : 0) | (s.hl ? 4 : 0) | (press ? 8 : 0) | (s.shape ? 16 : 0) | (dash >= 0 ? 32 : 0) | (pen && s.bez ? 64 : 0);
         o.u8(pen ? 0 : 1); o.u8(flags);
         if (pen) o.uv(color(s.color));
         o.f(s.width); o.u8(opacityByte(s.opacity));
@@ -7081,6 +7826,11 @@ body.pipetting #canvas { cursor: crosshair; }
         if (press) idx = keepPressure(idx, s.press);
         putPoints(o, s.points, idx, e);
         if (press) for (const i of idx) o.u8(Math.round(s.press[i] * 255));
+        if (pen && s.bez) {                    // a vector line's nodes (its points above are the path flattened)
+          const nn = (s.bez.length / 6) | 0;
+          o.uv(nn);
+          for (let i = 0; i < nn; i++) { for (let j = 0; j < 6; j++) o.f(s.bez[6 * i + j]); o.u8(s.brk && s.brk[i] ? 1 : 0); }
+        }
       }
     }
     const z = await squeeze(o.b.subarray(0, o.n));
@@ -7140,6 +7890,12 @@ body.pipetting #canvas { cursor: crosshair; }
         s.smooth = !!(flags & 1); s.closed = !!(flags & 2);
         if (flags & 4) s.highlight = true;
         if (flags & 8) { s.pressure = []; for (let j = 0; j < s.points.length; j++) s.pressure.push(Math.round((r.u8() / 255) * 100)); }
+        if (flags & 64) {
+          const nn = r.uv();
+          if (nn * 25 > r.b.length - r.n) throw new Error('the link is damaged');
+          s.bezier = [];
+          for (let j = 0; j < nn; j++) { const q = []; for (let m = 0; m < 6; m++) q.push(r.f()); q.push(r.u8()); s.bezier.push(q); }
+        }
         strokes.push(s);
       } else throw new Error('unknown object ' + kind);
     }
@@ -8236,6 +8992,7 @@ body.pipetting #canvas { cursor: crosshair; }
   const darkMq = matchMedia('(prefers-color-scheme: dark)');
 
   const holdMs = () => clamp(+settings.snapDelay || 1, 0.2, 10) * 1000;   // hold still this long to snap a stroke into a shape
+  const selectMs = () => clamp(+settings.selectDelay || 1, 0.2, 10) * 1000;   // press and hold still this long to start a lasso
   const ZOOM_MIN = 0.02, ZOOM_MAX = 64;
   const PALETTE = ['#111111', '#ffffff', '#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#007aff', '#af52de'];
   const HL_PALETTE = ['#ffee00', '#b8ff1f', '#2bff88', '#1fe0ff', '#4d9dff', '#c56bff', '#ff4fd8', '#ff8c1a'];   // neon, like highlighter pens
@@ -8246,7 +9003,7 @@ body.pipetting #canvas { cursor: crosshair; }
     get(k, def) { try { return Object.assign(def, JSON.parse(localStorage.getItem(k)) || {}); } catch (e) { return def; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   };
-  const settings = store.get('wb.settings', { theme: 'system', smoothing: 0, snap: true, fingerDraw: true, scratch: true, pressure: false, filesCopy: false, grid: 'dots', canvas: 'theme', canvasCustom: '#f4f1e8', snapDelay: 1,
+  const settings = store.get('wb.settings', { theme: 'system', smoothing: 0, snap: true, fingerDraw: true, scratch: true, pressure: false, filesCopy: false, grid: 'dots', canvas: 'theme', canvasCustom: '#f4f1e8', snapDelay: 1, holdSelect: true, selectDelay: 1,
     lang: null });                              // interface language (null = follow the system)
   const tr = WB.t;
   WB.setLang(settings.lang || WB.systemLang());
@@ -8635,6 +9392,26 @@ body.pipetting #canvas { cursor: crosshair; }
   let live = null;      // stroke in progress
   let holdTimer = 0;
 
+  /* ---- Press and hold to select ------------------------------------------
+     With the pen or highlighter, pressing and keeping still (roughly in one place) for a moment
+     starts a lasso instead of a dot: draw round what to select. Meanwhile the select tool is
+     chosen, so what is selected can be moved, resized and styled; once nothing is selected any
+     more (a tap on an empty spot, or a lasso that caught nothing), the pen comes back. */
+  let lassoTimer = 0, quickSel = null;   // quickSel: the tool to go back to
+  function startQuickLasso() {
+    const L = live;
+    if (!L || mode !== 'draw' || !L.still || L.snapped || L.tool === 'eraser') return;
+    const prev = tools.tool, z = view.zoom;
+    endStroke(true);
+    setTool('select');
+    quickSel = prev;
+    mode = 'select';
+    selDrag = { id: L.id, x: L.cx0, y: L.cy0, add: false, lasso: [(L.cx0 - view.x) / z, (L.cy0 - view.y) / z],
+      move: false, moved: false, lx: L.cx0, ly: L.cy0, dx: 0, dy: 0 };
+    try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) {}
+    requestFrame();
+  }
+
   function beginStroke(e, tool) {
     mode = 'draw';
     const t = tools[tool], z = view.zoom, now = performance.now();
@@ -8654,14 +9431,18 @@ body.pipetting #canvas { cursor: crosshair; }
       tau: sm * 140, sx: x, sy: y, tx: x, ty: y,
       hold: { x: e.clientX, y: e.clientY, t: now, tol: e.pointerType === 'mouse' ? 3 : 7 },
       snapped: false, morph: null, final: null,
+      still: true, cx0: e.clientX, cy0: e.clientY,
     };
     hint.classList.add('gone');
     scheduleHold(holdMs());
+    clearTimeout(lassoTimer);
+    if (settings.holdSelect && (tool === 'pen' || tool === 'highlighter')) lassoTimer = setTimeout(startQuickLasso, selectMs());
     requestFrame();
   }
 
   function addPoint(cx, cy, pressure) {
     const L = live, h = L.hold;
+    if (L.still && hyp(cx - L.cx0, cy - L.cy0) > Math.max(8, h.tol * 2)) L.still = false;   // it moved: a stroke, not a press to select
     if (L.press && pressure > 0) L.tp += (pressure - L.tp) * 0.6;   // a little smoothing: raw pressure jitters
     const x = (cx - view.x) / view.zoom, y = (cy - view.y) / view.zoom;
     if (L.snapped) {
@@ -8793,7 +9574,7 @@ body.pipetting #canvas { cursor: crosshair; }
   }
 
   function endStroke(cancel) {
-    clearTimeout(holdTimer);
+    clearTimeout(holdTimer); clearTimeout(lassoTimer);
     const L = live;
     live = null; mode = null;
     requestFrame();
@@ -8820,6 +9601,7 @@ body.pipetting #canvas { cursor: crosshair; }
       }
     }
     if (L.press && L.press.length === s.points.length >> 1) s.press = L.press.map((v) => Math.round(v * 100) / 100);
+    if (s.shape && s.tool === 'pen') { const v = WB.vec.fromStroke(s); if (v) WB.vec.set(s, v.bez, v.brk); }   // a snapped shape is a vector line, editable point by point
     if (s.tool === 'pen' && !s.hl && !s.shape && settings.scratch && scratchOut(s, performance.now() - L.t0)) return;
     s._at = performance.now();
     doc.strokes.push(s);
@@ -8830,12 +9612,14 @@ body.pipetting #canvas { cursor: crosshair; }
   /* ---- Erasing ------------------------------------------------------------
      An eraser stroke becomes part of every object it passes over (see WB.paint), so it moves,
      turns and gets copied with them. A line erased away completely is removed instead, and an
-     eraser that touched nothing leaves nothing behind. One undo step. */
+     eraser that touched nothing leaves nothing behind. One undo step.
+     A vector line is cut instead (an eraser at least half strong): what the eraser passed over is
+     gone, and what is left stays vector lines, still editable point by point (see WB.vec.cut). */
   function applyEraser(L) {
     const E = { tool: 'eraser', width: L.width, opacity: L.opacity, smooth: !!L.smooth, points: L.points.slice() };
     const len = WB.pathLength(E.points), eb = WB.boundsOf(E);
     const pts = WB.resampleFlat(E.points, Math.max(2, Math.min(400, Math.ceil(len / Math.max(1e-6, E.width / 3)) + 1)));
-    const edits = [], gone = [];
+    const edits = [], gone = [], splits = [];
     doc.strokes.forEach((o, i) => {
       if (o.tool === 'eraser' || WB.live.heldByOther(o)) return;
       const b = WB.boundsOf(o);
@@ -8843,16 +9627,34 @@ body.pipetting #canvas { cursor: crosshair; }
       let touch = false;
       for (let k = 0; k < pts.length && !touch; k += 2) touch = WB.hit(o, pts[k], pts[k + 1], E.width / 2);
       if (!touch) return;
+      if (o.bez && o.tool === 'pen' && E.opacity >= 0.5) {
+        const pieces = WB.vec.cut(o, [plainEraser(E)]);
+        if (pieces === null) return;                    // it only grazed the line's edge
+        if (!pieces.length) gone.push({ i, s: o });
+        else splits.push({ i, s: o, pieces: pieces.map((pc) => vecPiece(o, pc)) });
+        return;
+      }
       const after = (o.erase || []).map((e) => e).concat(plainEraser(E));
       if (E.opacity >= 0.5 && erasedAway(o, after)) gone.push({ i, s: o });
       else edits.push({ type: 'edit', s: o, before: { erase: o.erase }, after: { erase: after } });
     });
-    if (!edits.length && !gone.length) return;
+    if (!edits.length && !gone.length && !splits.length) return;
     for (const a of edits) retext(a.s, a.after);
-    for (let k = gone.length - 1; k >= 0; k--) { doc.strokes.splice(gone[k].i, 1); selection.delete(gone[k].s); }
-    record({ type: 'batch', list: edits.concat(gone.length ? [{ type: 'remove', items: gone }] : []) });
+    const ops = gone.concat(splits).sort((a, b) => b.i - a.i);
+    for (const op of ops) {
+      if (op.pieces) { doc.strokes.splice(op.i, 1, ...op.pieces); if (selection.delete(op.s)) for (const c of op.pieces) selection.add(c); }
+      else { doc.strokes.splice(op.i, 1); selection.delete(op.s); }
+    }
+    record({ type: 'batch', list: edits.concat(gone.length ? [{ type: 'remove', items: gone }] : [], splits.map((x) => ({ type: 'split', s: x.s, pieces: x.pieces }))) });
     invalidate();
     if (selection.size) selectionChanged();
+  }
+  /* A piece of vector line s (a path from WB.vec.cut): a new line like it, with that path. */
+  function vecPiece(s, pc, keep) {
+    const c = cloneObject(s);
+    delete c.shape; delete c.press;
+    if (keep && keep.length) c.erase = keep.map(plainEraser); else delete c.erase;
+    return WB.vec.set(c, pc.bez, pc.brk, false);
   }
   /* Is all of this line covered by its erasing (its whole width, along its whole length)? */
   function erasedAway(o, erase) {
@@ -8865,13 +9667,24 @@ body.pipetting #canvas { cursor: crosshair; }
 
   /* ---- Scratching out ---------------------------------------------------
      A quick, tight back-and-forth scribble over something, like crossing out a mistake on
-     paper, deletes what it covers instead of being drawn. It has to be fast (under 1.6 s),
-     reverse direction sharply at least four times, and go back and forth over a small area
-     (its length several times its size). Only objects the scribble really covers go: it has
-     to pass over them repeatedly and cover most of their extent. If nothing qualifies, the
-     scribble is kept as an ordinary line. Undo brings everything back. */
+     paper, deletes what it covers instead of being drawn. It has to be quick (done within 1.6 s,
+     or moving briskly all the way if it is a long one over something big), reverse direction
+     sharply at least three times, and go back and forth over its area (its length well over its
+     size). Only objects the scribble really covers go: it has to pass over them (a closed shape
+     anywhere inside it too) more than once and cover a good part of their extent. If nothing qualifies, the scribble is kept as an ordinary
+     line. Undo brings everything back. */
+  const scratchCtx = document.createElement('canvas').getContext('2d');
+  /* A closed shape, or a line drawn round to where it started (a hand-drawn loop). */
+  function loopLike(o) {
+    if (o.closed) return true;
+    const p = o.points, n = p.length;
+    if (n < 8) return false;
+    const b = WB.fullBounds(o), size = Math.max(b.x1 - b.x0, b.y1 - b.y0);
+    return hyp(p[0] - p[n - 2], p[1] - p[n - 1]) < 0.2 * size;
+  }
+  const closedPath = (o) => { const q = new Path2D(); WB.trace({ ...o, closed: true, _path: undefined }, q); return q; };
   function scratchOut(s, ms) {
-    if (ms > 1600) return false;
+    if (ms > 6000) return false;
     const p = s.points, n = p.length >> 1;
     if (n < 12) return false;
     let len = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -8881,9 +9694,10 @@ body.pipetting #canvas { cursor: crosshair; }
       if (i) len += hyp(x - p[2 * i - 2], y - p[2 * i - 1]);
     }
     const size = Math.max(x1 - x0, y1 - y0);
-    if (size * view.zoom < 12 || len < size * 3.2) return false;
+    if (size * view.zoom < 12 || len < size * 2.4) return false;
+    if (ms > 1600 && (len * view.zoom) / ms < 0.7) return false;   // a long one has to keep moving briskly (px per ms)
     // Sharp reversals, counted along the path resampled at an even spacing (so jitter doesn't count).
-    const R = WB.resampleFlat(p, Math.min(160, Math.max(24, Math.round(len * view.zoom / 6))));
+    const R = WB.resampleFlat(p, Math.min(400, Math.max(24, Math.round(len * view.zoom / 4))));
     let turns = 0, lastTurn = -9;
     for (let i = 2; i < R.length / 2 - 2; i++) {
       const ax = R[2 * i] - R[2 * i - 4], ay = R[2 * i + 1] - R[2 * i - 3], bx = R[2 * i + 4] - R[2 * i], by = R[2 * i + 5] - R[2 * i + 1];
@@ -8891,18 +9705,22 @@ body.pipetting #canvas { cursor: crosshair; }
       if (!la || !lb) continue;
       if ((ax * bx + ay * by) / (la * lb) < -0.5 && i - lastTurn > 2) { turns++; lastTurn = i; }   // turned by more than 120°
     }
-    if (turns < 4) return false;
+    if (turns < 3) return false;
     // What it covers: the scribble passes over it often, and spans most of it.
     const tol = Math.max(s.width, 4 / view.zoom), victims = [];
     for (let i = 0; i < doc.strokes.length; i++) {
       const o = doc.strokes[i];
       if (o.tool === 'eraser' || WB.live.heldByOther(o)) continue;
+      // On its line, or (for a closed shape) anywhere inside it: a big shape is scratched out over its middle.
+      const inside = o.tool === 'pen' && !o.hl && loopLike(o), path = inside && (o.closed ? WB.pathOf(o) : closedPath(o));
       let hits = 0;
-      for (let k = 0; k < R.length; k += 2) if (WB.hit(o, R[k], R[k + 1], tol)) hits++;
-      if (hits < 3) continue;
+      for (let k = 0; k < R.length; k += 2) if (WB.hit(o, R[k], R[k + 1], tol) || (inside && scratchCtx.isPointInPath(path, R[k], R[k + 1]))) hits++;
+      if (hits < 2) continue;
       const b = WB.boundsOf(o), ow = b.x1 - b.x0, oh = b.y1 - b.y0;
       const cw = Math.max(0, Math.min(b.x1, x1 + tol) - Math.max(b.x0, x0 - tol)), ch = Math.max(0, Math.min(b.y1, y1 + tol) - Math.max(b.y0, y0 - tol));
-      const covered = (ow < 1e-6 || cw / ow >= 0.6) && (oh < 1e-6 || ch / oh >= 0.6);
+      // Most of it along one side and a fair part along the other (a scribble across a long line or a tall shape).
+      const fx = ow < 1e-6 ? 1 : cw / ow, fy = oh < 1e-6 ? 1 : ch / oh;
+      const covered = Math.max(fx, fy) >= 0.55 && Math.min(fx, fy) >= 0.4;
       if (covered) victims.push({ i, s: o });
     }
     if (!victims.length) return false;
@@ -9076,7 +9894,7 @@ body.pipetting #canvas { cursor: crosshair; }
   function translate(items, dx, dy) {
     for (const s of items) {
       if (s.tool === 'text' || s.tool === 'image' || s.tool === 'plot') { s.x += dx; s.y += dy; }
-      else for (const p of s.rings || [s.points]) for (let i = 0; i < p.length; i += 2) { p[i] += dx; p[i + 1] += dy; }
+      else for (const p of s.rings || (s.bez ? [s.points, s.bez] : [s.points])) for (let i = 0; i < p.length; i += 2) { p[i] += dx; p[i + 1] += dy; }
       if (s.erase) for (const e of s.erase) { const p = e.points; for (let i = 0; i < p.length; i += 2) { p[i] += dx; p[i + 1] += dy; } delete e._path; }   // its erasing goes with it
       delete s._path; delete s._opath; delete s._b; delete s._fb;
     }
@@ -9090,6 +9908,8 @@ body.pipetting #canvas { cursor: crosshair; }
     requestFrame();
   }
   function selectionChanged() {
+    if (quickSel && !selection.size && !selDrag) { const t = quickSel; quickSel = null; setTool(t); }   // (see "Press and hold to select")
+    if (vsel && !(selection.size === 1 && selection.has(vsel.s))) vsel = null;
     for (const s of [...selection]) if (outer(s)) for (const m of members(s)) selection.add(m);   // never part of a group
     for (const s of [...selection]) if (WB.live.heldByOther(s)) selection.delete(s);
     const n = units(selection).length;
@@ -9114,6 +9934,8 @@ body.pipetting #canvas { cursor: crosshair; }
     ctx.strokeStyle = ctx.fillStyle = accent; ctx.lineWidth = 1.5 / z;
     const pad = 5 / z, F = !(selDrag && selDrag.lasso) && selFrame();
     if (F) drawHandles(F, accent);
+    const vs = vecTarget();
+    if (vs) drawVector(vs, accent);
     placeStyleBar();
     const parts = units(selection);
     for (const u of parts) {
@@ -9182,7 +10004,9 @@ body.pipetting #canvas { cursor: crosshair; }
     if (!F) return null;
     const z = view.zoom, r = touch ? 24 : 12;
     let best = null, bd = Infinity;
+    const sides = !vecTarget();               // a vector line being edited has its nodes there instead
     for (const h of handlePoints(F)) {
+      if (!sides && h.k.length === 1) continue;
       const d = hyp(h.x * z + view.x - cx, h.y * z + view.y - cy);
       if (d <= r && d < bd) { best = h.k; bd = d; }
     }
@@ -9197,18 +10021,21 @@ body.pipetting #canvas { cursor: crosshair; }
     return ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][((Math.round(ang / (Math.PI / 4)) % 4) + 4) % 4];
   }
   function drawHandles(F, accent) {
-    const z = view.zoom, q = WB.corners(F);
+    const z = view.zoom, q = WB.corners(F), faint = !!vecTarget();   // a vector line being edited: its nodes come first
     ctx.beginPath(); ctx.moveTo(q[0], q[1]);
     for (let i = 2; i < 8; i += 2) ctx.lineTo(q[i], q[i + 1]);
     ctx.closePath();
-    ctx.globalAlpha = 0.06; ctx.fill();
-    ctx.globalAlpha = 1; ctx.stroke();
+    ctx.globalAlpha = faint ? 0.03 : 0.06; ctx.fill();
+    ctx.globalAlpha = faint ? 0.45 : 1; ctx.stroke();
     const top = WB.toWorld(F, 0, -F.h / 2), pts = handlePoints(F), knob = pts[pts.length - 1];
     ctx.beginPath(); ctx.moveTo(top.x, top.y); ctx.lineTo(knob.x, knob.y); ctx.stroke();
+    const sides = !vecTarget();               // (see handleAt)
     for (const h of pts) {
+      if (!sides && h.k.length === 1) continue;
       ctx.beginPath(); ctx.arc(h.x, h.y, (h.k === 'rot' ? 6.5 : 5) / z, 0, 2 * Math.PI);
       ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.stroke();
     }
+    ctx.globalAlpha = 1;
     ctx.fillStyle = accent;
   }
 
@@ -9218,6 +10045,7 @@ body.pipetting #canvas { cursor: crosshair; }
     for (const k of ['x', 'y', 'w', 'h', 'rot', 'size', 'width']) if (s[k] !== undefined) g[k] = s[k];
     if (s.tool === 'image' || s.tool === 'text' || s.tool === 'plot') g.rot = s.rot || 0;   // so putting it back also un-turns it
     if (s.points) g.points = s.points.slice();
+    if (s.bez) g.bez = s.bez.slice();
     if (s.rings) g.rings = s.rings.map((r) => r.slice());
     if (s.erase) g.erase = s.erase.map(plainEraser);
     return g;
@@ -9230,6 +10058,7 @@ body.pipetting #canvas { cursor: crosshair; }
     const vec = (x, y) => { const lx = (x * ca + y * sa) * sx, ly = (-x * sa + y * ca) * sy; return { x: lx * cb - ly * sb, y: lx * sb + ly * cb }; };
     const flat = (p) => { const out = new Array(p.length); for (let i = 0; i < p.length; i += 2) { const q = pt(p[i], p[i + 1]); out[i] = q.x; out[i + 1] = q.y; } return out; };
     if (g.points) { s.points = flat(g.points); s.width = g.width * area; }
+    if (g.bez) s.bez = flat(g.bez);                 // a vector line's nodes follow the same map as its points
     if (g.rings) s.rings = g.rings.map(flat);
     if (g.erase) s.erase = g.erase.map((e) => ({ ...e, width: e.width * area, points: flat(e.points) }));   // erasing is resized and turned with it
     if (s.tool === 'image' || s.tool === 'text' || s.tool === 'plot') {
@@ -9304,6 +10133,12 @@ body.pipetting #canvas { cursor: crosshair; }
   for (const type of ['keydown', 'keyup']) {
     window.addEventListener(type, (e) => {
       if (live && live.snapped && live.shift !== e.shiftKey) { live.shift = e.shiftKey; resnap(); }
+      if (vd) {
+        if (e.key === 'Escape') { e.stopImmediatePropagation(); return endVecDrag(true); }
+        if (vd.alt !== e.altKey || vd.shift !== e.shiftKey) { vd.alt = e.altKey; vd.shift = e.shiftKey; applyVecDrag(); }
+        if (e.key === 'Alt') e.preventDefault();
+        return;
+      }
       if (!xf) return;
       if (e.key === 'Escape') { e.stopImmediatePropagation(); return endXform(true); }
       xf.keys = { alt: e.altKey, shift: e.shiftKey }; applyXform();
@@ -9319,6 +10154,214 @@ body.pipetting #canvas { cursor: crosshair; }
     showStyleBar();
   }
 
+  /* ---- Editing vector lines -----------------------------------------------
+     When the one thing selected is a vector line (a snapped shape, or a line made one), its path
+     shows over it: a thin spine along the curve, a diamond on each node and, on lines from each
+     node, a round handle for each side (the ends of an open path have just the one). A node or
+     handle is white until it is picked or dragged, then filled.
+       Dragging a node moves it with its handles. Dragging a handle turns and stretches that side of
+     the curve; the other handle stays opposite it (keeping its own length) unless the node is a
+     corner. Another finger on the screen (or Shift, or Alt) while dragging a handle flips that: a smooth node
+     breaks into a corner, a corner joins back up. Lift that finger first and it flips back; let go
+     of the handle first and the node stays the new way.
+       Double-tapping the spine adds a node there without changing the curve. A picked node can be deleted
+     (the Delete key, or the button under the selection); handles cannot. Each change is one undo step.
+     With more than one object selected (a group too), nothing of this shows. */
+  let vsel = null;      // { s, i }: the node picked
+  let vd = null;        // a node or handle being dragged
+  function vecTarget() {
+    if (tools.tool !== 'select' || xf || (selDrag && (selDrag.moved || selDrag.lasso))) return null;
+    if (selection.size !== 1) return null;
+    const s = [...selection][0];
+    return s.bez && s.tool === 'pen' && doc.strokes.includes(s) && !WB.live.heldByOther(s) ? s : null;
+  }
+  /* Which handles node i shows: an open path's ends have only their inner one. */
+  const hasIn = (s, i) => s.closed || i > 0, hasOut = (s, i) => s.closed || i < WB.vec.count(s) - 1;
+  /* The node or handle under a screen point: { kind: 'node' | 'in' | 'out', i }, or null. */
+  function vecHitAt(cx, cy, touch) {
+    const s = vecTarget();
+    if (!s) return null;
+    const z = view.zoom, r = touch ? 22 : 10, b = s.bez, n = WB.vec.count(s);
+    let best = null, bd = Infinity;
+    const consider = (kind, i, x, y, bias) => {
+      const d = hyp(x * z + view.x - cx, y * z + view.y - cy) + bias;
+      if (d <= r + bias && d < bd) { bd = d; best = { kind, i }; }
+    };
+    for (let i = 0; i < n; i++) {
+      const ax = b[6 * i], ay = b[6 * i + 1];
+      consider('node', i, ax, ay, 0);
+      // A handle sitting on its node can't be told apart from it: the node wins there.
+      if (hasIn(s, i) && hyp(b[6 * i + 2] - ax, b[6 * i + 3] - ay) * z > 3) consider('in', i, b[6 * i + 2], b[6 * i + 3], 0.5);
+      if (hasOut(s, i) && hyp(b[6 * i + 4] - ax, b[6 * i + 5] - ay) * z > 3) consider('out', i, b[6 * i + 4], b[6 * i + 5], 0.5);
+    }
+    return best;
+  }
+  const vecState = (s) => ({ bez: s.bez ? s.bez.slice() : undefined, brk: s.brk ? s.brk.slice() : undefined, points: s.points.slice(), smooth: s.smooth, closed: s.closed, press: s.press });
+  function beginVecDrag(e, h) {
+    const s = vecTarget();
+    if (!WB.live.hold([s])) return toast(tr('tLiveBusy'));
+    const z = view.zoom;
+    mode = 'vedit';
+    if (!s.brk || s.brk.length !== WB.vec.count(s)) s.brk = new Array(WB.vec.count(s)).fill(0); else s.brk = s.brk.slice();
+    vd = { id: e.pointerId, s, h, touch: e.pointerType === 'touch', before: vecState(s), b0: s.bez.slice(), brk0: s.brk[h.i] ? 1 : 0,
+      sx: e.clientX, sy: e.clientY, wx: (e.clientX - view.x) / z, wy: (e.clientY - view.y) / z, last: { x: e.clientX, y: e.clientY },
+      extra: new Set(), alt: e.altKey, shift: e.shiftKey, moved: false };
+    vsel = { s, i: h.i };
+    finishFill();
+    hideStyleBar();
+    requestFrame();
+  }
+  function applyVecDrag() {
+    const d = vd, s = d.s, z = view.zoom, i = d.h.i, b = d.b0.slice();
+    if (!d.moved && hyp(d.last.x - d.sx, d.last.y - d.sy) > (d.touch ? 6 : 3)) d.moved = true;
+    const dx = d.moved ? (d.last.x - view.x) / z - d.wx : 0, dy = d.moved ? (d.last.y - view.y) / z - d.wy : 0;
+    let brk = d.brk0;
+    if (d.h.kind === 'node') for (let k = 0; k < 6; k += 2) { b[6 * i + k] += dx; b[6 * i + k + 1] += dy; }
+    else {
+      const me = d.h.kind === 'in' ? 2 : 4, other = me === 2 ? 4 : 2, ax = b[6 * i], ay = b[6 * i + 1];
+      b[6 * i + me] += dx; b[6 * i + me + 1] += dy;
+      brk = d.brk0 ^ (d.extra.size > 0 || d.shift || d.alt ? 1 : 0);
+      const otherShown = other === 2 ? hasIn(s, i) : hasOut(s, i);
+      if (!brk && otherShown) {                       // joined: the other handle stays opposite, at its own length
+        const L = hyp(d.b0[6 * i + other] - ax, d.b0[6 * i + other + 1] - ay);
+        const vx = b[6 * i + me] - ax, vy = b[6 * i + me + 1] - ay, l = hyp(vx, vy);
+        if (l > 1e-9) { b[6 * i + other] = ax - (vx / l) * L; b[6 * i + other + 1] = ay - (vy / l) * L; }
+      }
+    }
+    s.bez = b; s.brk[i] = brk;
+    WB.vec.refresh(s);
+    WB.live.editHeld();
+    invalidate();
+  }
+  function endVecDrag(cancel) {
+    const d = vd;
+    vd = null; mode = null;
+    if (cancel) retext(d.s, d.before);
+    else {
+      const after = vecState(d.s);
+      if (d.moved || after.brk[d.h.i] !== (d.before.brk ? d.before.brk[d.h.i] || 0 : 0)) record({ type: 'edit', s: d.s, before: d.before, after });
+    }
+    WB.live.release();
+    invalidate(); showStyleBar();
+  }
+  /* A double tap on the spine of the vector line being edited adds a node there (the first tap
+     only selects, as usual). True if it did. */
+  let spineTap = null;
+  function vecSpineTap(cx, cy, touch) {
+    const p = spineTap, now = performance.now();
+    spineTap = { t: now, x: cx, y: cy };
+    if (!p || now - p.t > 450 || hyp(cx - p.x, cy - p.y) > (touch ? 26 : 12)) return false;
+    spineTap = null;
+    const s = vecTarget();
+    if (!s) return false;
+    const z = view.zoom, x = (cx - view.x) / z, y = (cy - view.y) / z, q = WB.vec.nearest(s, x, y);
+    if (!q || q.d * z > Math.max(touch ? 16 : 8, (s.width * z) / 2 + 3)) return false;
+    // Right next to a node (on screen): that node is picked instead of a new one made.
+    const b = s.bez;
+    for (let i = 0; i < WB.vec.count(s); i++) if (hyp(b[6 * i] - q.x, b[6 * i + 1] - q.y) * z < 10) { vsel = { s, i }; showStyleBar(); requestFrame(); return true; }
+    if (!WB.live.hold([s])) { toast(tr('tLiveBusy')); return true; }
+    const before = vecState(s), r = WB.vec.insert(s, q.k, q.t);
+    WB.vec.set(s, r.bez, r.brk);
+    record({ type: 'edit', s, before, after: vecState(s) });
+    WB.live.release();
+    vsel = { s, i: r.index };
+    invalidate(); showStyleBar();
+    return true;
+  }
+  const canDeleteNode = () => !!(vsel && vecTarget() === vsel.s && WB.vec.count(vsel.s) > 2);
+  function deleteVecNode() {
+    if (!canDeleteNode()) return false;
+    const s = vsel.s;
+    if (!WB.live.hold([s])) { toast(tr('tLiveBusy')); return true; }
+    const before = vecState(s), r = WB.vec.remove(s, vsel.i);
+    if (r) { WB.vec.set(s, r.bez, r.brk); record({ type: 'edit', s, before, after: vecState(s) }); }
+    WB.live.release();
+    vsel = null;
+    invalidate(); showStyleBar();
+    return true;
+  }
+  /* The path, its nodes and handles, in screen-sized marks. */
+  function drawVector(s, accent) {
+    const z = view.zoom, b = s.bez, n = WB.vec.count(s);
+    const pk = vd && vd.s === s ? vd.h : null;
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = accent; ctx.lineWidth = 1.25 / z; ctx.setLineDash([]);
+    const spine = new Path2D(); WB.vec.trace(s, spine); ctx.stroke(spine);
+    ctx.lineWidth = 1 / z;
+    const dot = (x, y, on) => { ctx.beginPath(); ctx.arc(x, y, 4 / z, 0, 2 * Math.PI); ctx.fillStyle = on ? accent : '#ffffff'; ctx.fill(); ctx.stroke(); };
+    for (let i = 0; i < n; i++) {
+      const ax = b[6 * i], ay = b[6 * i + 1];
+      for (const [kind, k, shown] of [['in', 2, hasIn(s, i)], ['out', 4, hasOut(s, i)]]) {
+        if (!shown) continue;
+        const hx = b[6 * i + k], hy = b[6 * i + k + 1];
+        if (hyp(hx - ax, hy - ay) * z < 0.5) continue;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(hx, hy); ctx.stroke();
+        dot(hx, hy, !!(pk && pk.i === i && pk.kind === kind));
+      }
+    }
+    const r = 5.5 / z;
+    for (let i = 0; i < n; i++) {
+      const ax = b[6 * i], ay = b[6 * i + 1], on = !!((vsel && vsel.s === s && vsel.i === i) || (pk && pk.kind === 'node' && pk.i === i));
+      ctx.beginPath(); ctx.moveTo(ax, ay - r); ctx.lineTo(ax + r, ay); ctx.lineTo(ax, ay + r); ctx.lineTo(ax - r, ay); ctx.closePath();
+      ctx.fillStyle = on ? accent : '#ffffff'; ctx.lineWidth = 1.25 / z; ctx.fill(); ctx.stroke(); ctx.lineWidth = 1 / z;
+    }
+    ctx.restore();
+  }
+  /* The vector path for a line. A hand-drawn one becomes what it would have snapped to had the pen
+     been held still at its end (a circle, a rectangle, a line, a smoothed curve...), only without
+     turning or resizing it; a snapped shape keeps its exact shape. { bez, brk, closed, shape } */
+  function vecOf(s) {
+    if (!s.shape) {
+      const res = WB.recognize(s.points);
+      if (res) {
+        const v = WB.vec.fromStroke({ ...s, points: res.points, smooth: res.smooth, closed: res.closed, shape: res.type });
+        if (v) return { ...v, closed: res.closed, shape: res.type };
+      }
+    }
+    const v = WB.vec.fromStroke(s);
+    return v && { ...v, closed: !!s.closed, shape: s.shape };
+  }
+  /* Make the selected lines vector lines, or (when they all are already) plain lines again. One undo step. */
+  const isLine = (s) => s.tool === 'pen' && s.points && !s.rings;
+  function vectorizeSelection() {
+    const items = selItems().filter(isLine);
+    if (!items.length) return;
+    styleRun = null; vsel = null;
+    if (items.every((s) => s.bez)) {
+      // A plain line again, as if drawn by hand: vectorizing it again recognizes its shape afresh
+      // (its points are now the flattened path, which no longer say what shape it was).
+      restyle((s) => (isLine(s) && s.bez ? { bez: undefined, brk: undefined, shape: undefined } : null));
+      return showStyleBar();
+    }
+    if (!WB.live.hold(items)) return toast(tr('tLiveBusy'));
+    const list = [];
+    for (const s of items.sort((a, b) => doc.strokes.indexOf(b) - doc.strokes.indexOf(a))) {
+      if (s.bez) continue;
+      const v = vecOf(s);
+      if (!v) continue;
+      // Erasing on it (at least half strong) is cut away, so what is left is vector lines too; fainter erasing stays.
+      const hard = (s.erase || []).filter((e) => e.opacity >= 0.5), soft = (s.erase || []).filter((e) => e.opacity < 0.5);
+      const tmp = WB.vec.set({ ...s, erase: undefined }, v.bez, v.brk, v.closed);
+      const pieces = hard.length ? WB.vec.cut(tmp, hard) : null;
+      if (pieces === null) {
+        const before = { ...vecState(s), erase: s.erase, shape: s.shape };
+        const after = { bez: tmp.bez, brk: tmp.brk, points: tmp.points, smooth: false, closed: tmp.closed, press: undefined, shape: v.shape, erase: hard.length ? (soft.length ? soft.map(plainEraser) : undefined) : s.erase };
+        retext(s, after);
+        list.push({ type: 'edit', s, before, after });
+        continue;
+      }
+      const i = doc.strokes.indexOf(s), made = pieces.map((pc) => vecPiece(s, pc, soft));
+      if (!made.length) { doc.strokes.splice(i, 1); selection.delete(s); list.push({ type: 'remove', items: [{ i, s }] }); continue; }
+      doc.strokes.splice(i, 1, ...made);
+      selection.delete(s); for (const c of made) selection.add(c);
+      list.push({ type: 'split', s, pieces: made });
+    }
+    WB.live.release();
+    if (list.length) record({ type: 'batch', list });
+    invalidate(); selectionChanged();
+  }
+
   /* ---- Style of the selection ------------------------------------------
      A small bar under the selection changes the colour of
      everything selected that has one (lines, texts, fills), and the thickness and line type of
@@ -9330,9 +10373,15 @@ body.pipetting #canvas { cursor: crosshair; }
   function showStyleBar() {
     refreshPlotBar();
     const items = selItems(), lines = items.some((s) => s.tool === 'pen'), colors = items.some((s) => COLORED.has(s.tool)), g = groupAction();
-    const on = (lines || colors || !!g) && tools.tool === 'select' && !xf && !(selDrag && selDrag.moved);
+    const on = (lines || colors || !!g) && tools.tool === 'select' && !xf && !vd && !(selDrag && selDrag.moved);
     styleBar.classList.toggle('on', on);
     if (!on) return;
+    // Vectorize (or make plain again) the lines; delete the picked node of a vector line.
+    const vecLines = items.filter(isLine), delpt = canDeleteNode();
+    styleBar.classList.toggle('no-vec', !vecLines.length && !delpt);
+    styleBar.classList.toggle('no-vec-btn', !vecLines.length);
+    styleBar.classList.toggle('no-delpt', !delpt);
+    styleBar.classList.toggle('vec-off', vecLines.length > 0 && vecLines.every((s) => s.bez));
     styleBar.classList.toggle('no-line', !lines);
     styleBar.classList.toggle('no-color', !colors);
     styleBar.classList.toggle('no-group', !g);
@@ -9413,6 +10462,8 @@ body.pipetting #canvas { cursor: crosshair; }
       b.addEventListener('click', () => restyle((s) => (s.tool === 'pen' ? { dash: k === 'solid' ? undefined : k } : null)));
       dashes.appendChild(b);
     }
+    $('#ss-vector').addEventListener('click', vectorizeSelection);
+    $('#ss-delpt').addEventListener('click', deleteVecNode);
     $('#ss-group').addEventListener('click', () => { const g = groupAction(); if (g === 'group') groupSelection(); else if (g === 'ungroup') ungroupSelection(); });
     styleBar.addEventListener('pointerdown', (e) => e.stopPropagation());
   }
@@ -9724,7 +10775,7 @@ body.pipetting #canvas { cursor: crosshair; }
     const t = panTap;
     panTap = null;
     if (t && t.far < 8 && now - t.t < 400 && tools.tool !== 'laser') {
-      if (tools.tool === 'select') return selectAt(t.x, t.y, false);
+      if (tools.tool === 'select') return vecSpineTap(t.x, t.y, true) || selectAt(t.x, t.y, false);
       const z = view.zoom, wx = (t.x - view.x) / z, wy = (t.y - view.y) / z;
       if (selection.size && !doc.strokes.some((o) => WB.hit(o, wx, wy, 6 / z))) clearSelection();
       return;
@@ -9810,7 +10861,17 @@ body.pipetting #canvas { cursor: crosshair; }
     if (e.pointerType === 'touch' && mode === 'draw' && live && live.snapped && e.pointerId !== live.id) { live.extra.add(e.pointerId); return resnap(); }
     // Resizing or turning a picture: another finger changes how (see "Picture handles"), it never pinches.
     if (mode === 'xform') { if (e.pointerId !== xf.id) { xf.extra.add(e.pointerId); applyXform(); } return; }
+    // Dragging a handle of a vector line: another finger breaks or joins it (see "Editing vector lines").
+    if (mode === 'vedit') { if (e.pointerId !== vd.id) { vd.extra.add(e.pointerId); applyVecDrag(); } return; }
     const palm = e.pointerType === 'touch' && (penDown || now - lastPen < 400);
+    if (!mode && !palm && !(e.pointerType === 'mouse' && e.button !== 0) && !spaceHeld) {
+      const vh = vecHitAt(e.clientX, e.clientY, e.pointerType === 'touch');
+      if (vh) {
+        if (e.pointerType === 'pen') { penDown = true; lastPen = now; }
+        touches.clear(); tap = null;
+        return beginVecDrag(e, vh);
+      }
+    }
     if (!mode && !palm && !(e.pointerType === 'mouse' && e.button !== 0)) {
       const k = handleAt(e.clientX, e.clientY, e.pointerType === 'touch');
       if (k) {
@@ -9906,6 +10967,10 @@ body.pipetting #canvas { cursor: crosshair; }
       if (e.pointerId === xf.id) { xf.last = { x: e.clientX, y: e.clientY }; xf.keys = { alt: e.altKey, shift: e.shiftKey }; applyXform(); }
       return;
     }
+    if (mode === 'vedit') {
+      if (e.pointerId === vd.id) { vd.last = { x: e.clientX, y: e.clientY }; vd.alt = e.altKey; vd.shift = e.shiftKey; applyVecDrag(); }
+      return;
+    }
     if (e.pointerType === 'touch') {
       const t = touches.get(e.pointerId);
       if (!t) return;
@@ -9917,7 +10982,7 @@ body.pipetting #canvas { cursor: crosshair; }
       cursorPos = { x: e.clientX, y: e.clientY };
       updateCursor();
       canvas.classList.toggle('can-move', tools.tool === 'select' && selection.size > 0 && onSelection(e.clientX, e.clientY));
-      if (!mode) canvas.style.cursor = handleCursor(handleAt(e.clientX, e.clientY, false));
+      if (!mode) canvas.style.cursor = vecHitAt(e.clientX, e.clientY, false) ? 'move' : handleCursor(handleAt(e.clientX, e.clientY, false));
     }
     if (mode === 'draw' && live && e.pointerId === live.id) {
       if (live.snapped && live.shift !== e.shiftKey) { live.shift = e.shiftKey; resnap(); }
@@ -9956,6 +11021,11 @@ body.pipetting #canvas { cursor: crosshair; }
       else if (xf.extra.delete(e.pointerId)) applyXform();   // the other finger lifted: back to the normal way
       return;
     }
+    if (mode === 'vedit') {
+      if (e.pointerId === vd.id) endVecDrag(cancel);
+      else if (vd.extra.delete(e.pointerId)) applyVecDrag();   // the other finger lifted first: the handles flip back
+      return;
+    }
     const isTouch = e.pointerType === 'touch';
     if (isTouch && !touches.delete(e.pointerId)) return;
     if (isTouch && touches.size === 0) laserOff();
@@ -9969,7 +11039,7 @@ body.pipetting #canvas { cursor: crosshair; }
       selDrag = null;
       if (d.moved) { record({ type: 'move', items: [...selection], dx: d.dx, dy: d.dy }); WB.live.release(); showStyleBar(); }
       else if (d.lasso) selectLasso(d.lasso, d.add);
-      else { plotPointTap(d.x, d.y); selectAt(d.x, d.y, d.add); }
+      else if (d.add || !vecSpineTap(d.x, d.y, e.pointerType === 'touch')) { vsel = null; plotPointTap(d.x, d.y); selectAt(d.x, d.y, d.add); }
     } else if (mode === 'text' && textDown && e.pointerId === textDown.id) {
       const d = textDown;
       textDown = null; mode = null;
@@ -10056,6 +11126,7 @@ body.pipetting #canvas { cursor: crosshair; }
     else if (a.type === 'remove') for (const it of a.items) out.push(it.s);
     else if (a.type === 'move') for (const s of a.items) out.push(s);
     else if (a.type === 'edit') out.push(a.s);
+    else if (a.type === 'split') out.push(a.s, ...a.pieces);
     else if (a.type === 'batch') for (const x of a.list) touchedBy(x, out);
     return out;
   }
@@ -10083,6 +11154,12 @@ body.pipetting #canvas { cursor: crosshair; }
     if (a.type === 'add') { const i = doc.strokes.lastIndexOf(a.stroke); if (i >= 0) doc.strokes.splice(i, 1); }   // (on a live board, others may have added things since)
     else if (a.type === 'remove') for (const it of a.items) { if (!doc.strokes.includes(it.s)) doc.strokes.splice(Math.min(it.i, doc.strokes.length), 0, it.s); }
     else if (a.type === 'edit') retext(a.s, a.before);
+    else if (a.type === 'split') {                    // one object that had become several: back to the one
+      let i = -1;
+      for (const c of a.pieces) { const j = doc.strokes.indexOf(c); if (j >= 0) { if (i < 0 || j < i) i = j; } }
+      for (const c of a.pieces) { const j = doc.strokes.indexOf(c); if (j >= 0) doc.strokes.splice(j, 1); }
+      if (!doc.strokes.includes(a.s)) doc.strokes.splice(i < 0 ? doc.strokes.length : Math.min(i, doc.strokes.length), 0, a.s);
+    }
     else if (a.type === 'move') translate(a.items, -a.dx, -a.dy);
     else if (a.type === 'batch') for (let k = a.list.length - 1; k >= 0; k--) applyUndo(a.list[k]);   // several steps undone as one
     else { leaveIfReplaced(a.before); applySnapshot(a.before); }
@@ -10091,6 +11168,7 @@ body.pipetting #canvas { cursor: crosshair; }
     if (a.type === 'add') doc.strokes.push(a.stroke);
     else if (a.type === 'remove') for (let k = a.items.length - 1; k >= 0; k--) { const i = doc.strokes.indexOf(a.items[k].s); if (i >= 0) doc.strokes.splice(i, 1); }
     else if (a.type === 'edit') retext(a.s, a.after);
+    else if (a.type === 'split') { const i = doc.strokes.indexOf(a.s); if (i >= 0) doc.strokes.splice(i, 1, ...a.pieces); }
     else if (a.type === 'move') translate(a.items, a.dx, a.dy);
     else if (a.type === 'batch') for (const sub of a.list) applyRedo(sub);
     else { leaveIfReplaced(a.after); applySnapshot(a.after); }
@@ -10918,6 +11996,7 @@ body.pipetting #canvas { cursor: crosshair; }
   const palette = () => (tools.tool === 'highlighter' ? HL_PALETTE : PALETTE);
   const curColor = () => (tools.tool === 'highlighter' ? tools.highlighter.color : tools.pen.color);
   function setTool(t) {
+    quickSel = null;
     if (edit) commitText();
     if (t !== 'select') clearSelection();
     tools.tool = t; store.set('wb.tools', tools); refreshTools();
@@ -11113,6 +12192,12 @@ body.pipetting #canvas { cursor: crosshair; }
     cc.addEventListener('click', () => mixCanvas(true));
     $('.sheet', $('#settings')).addEventListener('scroll', () => { WB.picker.close(); closePopovers(); }, { passive: true });
 
+    const ld = $('#select-delay');
+    ld.value = settings.selectDelay;
+    ld.addEventListener('change', () => {
+      const v = clamp(Math.round((+ld.value || 1) * 10) / 10, 0.2, 10);
+      settings.selectDelay = v; ld.value = v; saveSettings();
+    });
     const sd = $('#snap-delay');
     sd.value = settings.snapDelay;
     sd.addEventListener('change', () => {
@@ -11136,13 +12221,20 @@ body.pipetting #canvas { cursor: crosshair; }
     // The thumb glides freely; the stored value still lands on steps of 5.
     sm.addEventListener('input', () => { settings.smoothing = Math.round(+sm.value / 5) * 5; smSync(); saveSettings(); });
 
+    // A setting that only matters while a switch is on (data-needs) is greyed out and locked while it is off.
+    const syncNeeds = () => $$('[data-needs]').forEach((r) => {
+      const on = !!settings[r.dataset.needs];
+      r.classList.toggle('off', !on);
+      r.querySelectorAll('input, button').forEach((i) => { i.disabled = !on; });
+    });
     $$('[data-switch]').forEach((b) => {
       const k = b.dataset.switch;
       b.setAttribute('aria-checked', String(!!settings[k]));
       b.addEventListener('click', () => {
-        settings[k] = !settings[k]; b.setAttribute('aria-checked', String(settings[k])); saveSettings();
+        settings[k] = !settings[k]; b.setAttribute('aria-checked', String(settings[k])); saveSettings(); syncNeeds();
       });
     });
+    syncNeeds();
 
     board.dataset.grid = settings.grid;
     applyTheme(); refreshTools(); applyLang();
@@ -11526,6 +12618,7 @@ body.pipetting #canvas { cursor: crosshair; }
       commitText();
     }
     const typing = e.target instanceof HTMLInputElement && e.target.type !== 'range';
+    if (e.key === 'Escape' && vsel && !typing) { vsel = null; showStyleBar(); requestFrame(); return; }
     if (e.key === 'Escape') { if (plotActive) exitPlot(); closePopovers(); closeSheets(); clearSelection(); if (typing) e.target.blur(); return; }
     if (typing) { if (e.key === 'Enter') e.target.blur(); return; }
     if (mod) {
@@ -11545,7 +12638,7 @@ body.pipetting #canvas { cursor: crosshair; }
       if (document.activeElement === document.body) { e.preventDefault(); if (!spaceHeld) { spaceHeld = true; refreshTools(); } }
       return;
     }
-    if ((e.key === 'Delete' || e.key === 'Backspace') && selection.size) { e.preventDefault(); deleteSelection(); }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && selection.size) { e.preventDefault(); if (!(vsel && deleteVecNode())) deleteSelection(); }
     else if (k === 'p' || k === 'b') setTool('pen');
     else if (k === 'e') setTool('eraser');
     else if (k === 't') { e.preventDefault(); setTool('text'); }
