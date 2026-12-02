@@ -21,9 +21,11 @@
   --ring: rgba(0, 0, 0, 0.16);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  /* Corners are squircles (corner-shape: squircle, a superellipse: curvature-continuous, G2, with
-     the straight sides). A squircle corner looks smaller than a circular one of the same radius,
-     so every radius is scaled by --sq where the browser draws them. Circles (50%) stay circles. */
+  /* Rounded rectangles have squircle corners (corner-shape: squircle, a superellipse: curvature-
+     continuous, G2, with the straight sides). A squircle corner looks smaller than a circular one
+     of the same radius, so those radii are scaled by --sq where the browser draws them. Pills
+     (ends as round as they are high: switches, pill buttons, chips, the toast) and circles keep
+     plain round corners. */
   --sq: 1;
   --pad: max(12px, env(safe-area-inset-left));
   --top: max(12px, env(safe-area-inset-top));
@@ -133,7 +135,7 @@ button { border: 0; background: none; padding: 0; cursor: pointer; }
 }
 #doc-title:hover { background: var(--fill); }
 /* The live board badge: a green dot and how many are here (or "Live" while alone). */
-.live-pill { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; margin-right: 2px; border-radius: calc(15px * var(--sq)); corner-shape: squircle; background: var(--fill); font-weight: 600; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.live-pill { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; margin-right: 2px; border-radius: 15px; corner-shape: round; background: var(--fill); font-weight: 600; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 .live-pill[hidden] { display: none; }
 .live-pill i, .live-dot { width: 8px; height: 8px; border-radius: 50%; corner-shape: round; background: #34c759; box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.22); flex: none; }
 .live-pill.alone i, #live-box.alone .live-dot { background: #ff9f0a; box-shadow: 0 0 0 3px rgba(255, 159, 10, 0.22); }
@@ -330,7 +332,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; heigh
 :root[data-theme="dark"] .seg button[aria-checked="true"] { background: #636366; }
 .seg button:disabled { opacity: 0.3; pointer-events: none; }
 
-.switch { flex: none; width: 50px; height: 30px; border-radius: calc(15px * var(--sq)); corner-shape: squircle; background: var(--fill-strong); position: relative; transition: background-color 220ms ease; }
+.switch { flex: none; width: 50px; height: 30px; border-radius: 15px; corner-shape: round; background: var(--fill-strong); position: relative; transition: background-color 220ms ease; }
 .switch::after {
   content: ""; position: absolute; left: 2px; top: 2px; width: 26px; height: 26px; border-radius: 50%; corner-shape: round; background: #fff;
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22); transition: transform 260ms var(--ease-out), width 160ms ease;
@@ -340,7 +342,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; heigh
 .switch[aria-checked="true"]::after { transform: translateX(20px); }
 .switch[aria-checked="true"]:active::after { transform: translateX(16px); }
 
-.pill-btn { height: 32px; padding: 0 14px; border-radius: calc(16px * var(--sq)); corner-shape: squircle; background: var(--fill); color: var(--accent); font-weight: 600; transition: transform 120ms ease-out, background-color 150ms ease; }
+.pill-btn { height: 32px; padding: 0 14px; border-radius: 16px; corner-shape: round; background: var(--fill); color: var(--accent); font-weight: 600; transition: transform 120ms ease-out, background-color 150ms ease; }
 .pill-btn.quiet { font-weight: 500; }
 .pill-btn:active { transform: scale(0.95); background: var(--fill-strong); }
 .primary { width: 100%; height: 46px; margin-top: 20px; border-radius: calc(13px * var(--sq)); corner-shape: squircle; background: var(--accent); color: #fff; font-weight: 600; font-size: 1rem; transition: transform 120ms ease-out, filter 150ms ease; }
@@ -350,7 +352,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; heigh
 /* ---------- Toast ---------- */
 #toast {
   position: fixed; left: 50%; bottom: var(--toast-b, calc(var(--bottom) + 72px)); z-index: 40;   /* --toast-b: above whatever is docked at the bottom */
-  display: flex; align-items: center; gap: 12px; height: 38px; padding: 0 16px; border-radius: calc(19px * var(--sq)); corner-shape: squircle;
+  display: flex; align-items: center; gap: 12px; height: 38px; padding: 0 16px; border-radius: 19px; corner-shape: round;
   font-weight: 500; white-space: nowrap; pointer-events: none;
   transform: translate(-50%, 10px) scale(0.94); opacity: 0;
   transition: transform 220ms var(--ease-out), opacity 180ms ease;
@@ -374,7 +376,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; heigh
   box-shadow: inset 0 0 0 0.5px var(--ring);
 }
 .pk-hue {
-  position: relative; height: 16px; margin: 14px 8px 12px; border-radius: calc(8px * var(--sq)); corner-shape: squircle; touch-action: none; cursor: ew-resize;
+  position: relative; height: 16px; margin: 14px 8px 12px; border-radius: 8px; corner-shape: round; touch-action: none; cursor: ew-resize;
   background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
   box-shadow: inset 0 0 0 0.5px var(--ring);
 }
@@ -530,7 +532,7 @@ body.pipetting #canvas { cursor: crosshair; }
 .g-icon svg { width: 58%; }
 .g-icon.broken::after { content: "?"; font-size: 2rem; color: var(--ink-2); }
 .g-more {
-  position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border-radius: calc(15px * var(--sq)); corner-shape: squircle; font-size: 1.125rem; line-height: 1; font-weight: 700;
+  position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border-radius: 15px; corner-shape: round; font-size: 1.125rem; line-height: 1; font-weight: 700;
   background: var(--material-thick); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18); opacity: 0; transition: opacity 150ms ease, transform 120ms ease-out;
 }
 .g-tile:hover .g-more, .g-more:focus-visible { opacity: 1; }
@@ -814,13 +816,13 @@ button.bp-acts:hover { color: var(--ink); }
 .bp-empty { margin: auto 0 4px; padding: 4px 2px; }
 .bp-empty p { margin: 0 0 12px; line-height: 1.5; font-size: 0.9375rem; }
 .bp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.bp-chip { padding: 7px 12px; border-radius: calc(15px * var(--sq)); corner-shape: squircle; background: var(--fill); color: var(--accent); font-weight: 600; font-size: 0.8125rem; text-align: start; transition: background-color 150ms ease, transform 120ms ease-out; }
+.bp-chip { padding: 7px 12px; border-radius: 15px; corner-shape: round; background: var(--fill); color: var(--accent); font-weight: 600; font-size: 0.8125rem; text-align: start; transition: background-color 150ms ease, transform 120ms ease-out; }
 .bp-chip:hover { background: var(--fill-strong); }
 .bp-chip:active { transform: scale(0.97); }
 /* Typing */
 #bp-form { display: flex; align-items: flex-end; gap: 6px; padding: 8px; flex: none; border-top: 0.5px solid var(--hairline); }
 #bp-input {
-  flex: 1; min-width: 0; min-height: 38px; max-height: 132px; resize: none; padding: 9px 12px; border: 0; border-radius: calc(19px * var(--sq)); corner-shape: squircle;
+  flex: 1; min-width: 0; min-height: 38px; max-height: 132px; resize: none; padding: 9px 12px; border: 0; border-radius: 19px; corner-shape: round;
   background: var(--solid); color: var(--ink); font: inherit; font-size: 0.875rem; line-height: 1.4; user-select: text; -webkit-user-select: text;
 }
 #bp-input:focus { outline: 2px solid var(--accent); outline-offset: 0; }
@@ -876,21 +878,21 @@ button.bp-acts:hover { color: var(--ink); }
 .bp-rad, .bp-over { border-top: 1px solid currentColor; padding: 0 1px; }
 .bp-ref.bp-ref-mark { padding: 0 4px; text-decoration: none; font-weight: 700; }
 /* "+ New" (a new chat), in the chat's header. */
-.bp-newbtn { display: flex; align-items: center; gap: 4px; height: 30px; padding: 0 11px 0 8px; margin-right: 4px; border-radius: calc(15px * var(--sq)); corner-shape: squircle; background: var(--fill); color: var(--accent); font-weight: 600; font-size: 0.8125rem; white-space: nowrap; transition: background-color 150ms ease, transform 120ms ease-out; }
+.bp-newbtn { display: flex; align-items: center; gap: 4px; height: 30px; padding: 0 11px 0 8px; margin-right: 4px; border-radius: 15px; corner-shape: round; background: var(--fill); color: var(--accent); font-weight: 600; font-size: 0.8125rem; white-space: nowrap; transition: background-color 150ms ease, transform 120ms ease-out; }
 .bp-newbtn:hover { background: var(--fill-strong); }
 .bp-newbtn:active { transform: scale(0.96); }
 .bp-newbtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
 /* Nova dropped on something: what to do about it. */
 .bp-focus { align-self: stretch; padding: 10px 12px; border-radius: calc(14px * var(--sq)); corner-shape: squircle; background: color-mix(in srgb, var(--bc) 12%, var(--group)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bc) 45%, transparent); }
 .bp-focus-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 0.875rem; }
-.bp-focus-x { width: 26px; height: 26px; border-radius: calc(13px * var(--sq)); corner-shape: squircle; color: var(--ink-2); font-size: 1.1rem; line-height: 1; }
+.bp-focus-x { width: 26px; height: 26px; border-radius: 13px; corner-shape: round; color: var(--ink-2); font-size: 1.1rem; line-height: 1; }
 .bp-focus-x:hover { background: var(--fill); color: var(--ink); }
 /* Files waiting to go with the next question, and those that went with one. */
 #bp-files { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 8px 0; flex: none; }
 #bp-files[hidden] { display: none; }
 .bp-file { position: relative; width: 52px; height: 52px; border-radius: calc(9px * var(--sq)); corner-shape: squircle; overflow: hidden; background: var(--solid); box-shadow: 0 0 0 0.5px var(--hairline); }
 .bp-file img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.bp-file button { position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: calc(9px * var(--sq)); corner-shape: squircle; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 13px; line-height: 18px; text-align: center; }
+.bp-file button { position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 9px; corner-shape: round; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 13px; line-height: 18px; text-align: center; }
 .bp-files { display: flex; flex-wrap: wrap; gap: 4px; margin: -2px -4px 6px; }
 .bp-files img { width: 56px; height: 56px; object-fit: cover; border-radius: calc(8px * var(--sq)); corner-shape: squircle; display: block; }
 .bp-msg.user .bp-ref { color: #fff; background: rgba(255, 255, 255, 0.18); }
