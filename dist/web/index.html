@@ -712,10 +712,10 @@ body.pipetting #canvas { cursor: crosshair; }
 #pb-panel .note { max-width: 340px; }
 
 /* ---------- Study buddy (js/buddy.js) ---------- */
-/* The mascot: a small round character in its person's pointer colour, lighter (--bc). */
+/* The mascot (--bc): the interface's blue; on a live board, its person's pointer colour, lighter. */
 #buddy {
   position: fixed; left: 0; top: 0; z-index: 15; width: 52px; height: 52px; padding: 2px; border-radius: 50%; corner-shape: round;
-  touch-action: none; cursor: grab; will-change: transform; --bc: #ff7f7f;
+  touch-action: none; cursor: grab; will-change: transform; --bc: var(--accent);
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.18));
 }
 #buddy[hidden] { display: none; }
@@ -781,7 +781,7 @@ body.pipetting #canvas { cursor: crosshair; }
   position: fixed; left: 0; top: 0; z-index: 16; display: flex; flex-direction: column; overflow: hidden;
   border-radius: calc(20px * var(--sq)); corner-shape: squircle; background: var(--material-thick); box-shadow: var(--shadow-deep), inset 0 1px 0 var(--edge);
   -webkit-backdrop-filter: blur(40px) saturate(180%); backdrop-filter: blur(40px) saturate(180%);
-  opacity: 0; visibility: hidden; scale: 0.92; --bc: #ff7f7f;
+  opacity: 0; visibility: hidden; scale: 0.92; --bc: var(--accent);
   transition: opacity 160ms ease, scale 200ms var(--ease-out), visibility 0s linear 200ms;
 }
 #buddy-panel.open { opacity: 1; visibility: visible; scale: 1; transition: opacity 160ms ease, scale 280ms var(--ease-out), visibility 0s; }
@@ -1130,8 +1130,8 @@ button.bp-acts:hover { color: var(--ink); }
   <button class="mi" id="people-share"><span data-i18n="mShare"></span></button>
 </div>
 <div class="glass menu" id="menu" role="menu">
-  <button class="mi" role="menuitem" data-act="new"><span data-i18n="mNew"></span><kbd>Ctrl N</kbd></button>
-  <button class="mi" role="menuitem" data-act="sheet"><span data-i18n="mNewSheet"></span><kbd>⇧ N</kbd></button>
+  <button class="mi" role="menuitem" data-act="new"><span data-i18n="mNew"></span><kbd>⇧ N</kbd></button>
+  <button class="mi" role="menuitem" data-act="sheet"><span data-i18n="mNewSheet"></span><kbd>Alt N</kbd></button>
   <hr>
   <button class="mi" role="menuitem" data-act="gallery"><span data-i18n="mGallery"></span><kbd>Ctrl G</kbd></button>
   <button class="mi" role="menuitem" data-act="save-file" id="mi-save-file" hidden><span></span><kbd>Ctrl S</kbd></button>
@@ -1313,7 +1313,7 @@ button.bp-acts:hover { color: var(--ink); }
     <!-- Credits and version. VERSION RULE (see CLAUDE.md): YYYY.MM.DD.NN, NN = that day's release count. -->
     <footer class="credits">
       <p>Nemes Dániel © 2026-now</p>
-      <p id="app-version">version: 2026.12.02.02.</p>
+      <p id="app-version">version: 2026.12.02.03.</p>
       <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a></p>
     </footer>
   </div>
@@ -9612,7 +9612,7 @@ button.bp-acts:hover { color: var(--ink); }
    A small mascot (bottom right until it is dragged elsewhere; it stays where it is put) that opens
    a chat. Nova sees the board the way the user does (a picture of the screen, plus a list of what is
    on the board), answers in the chat, and can act on the board like a person: point at things with
-   its own laser pointer (a lighter shade of the user's), write in a handwriting font, draw arrows,
+   its own laser pointer (red like the user's; on a live board, a lighter shade of the user's colour), write in a handwriting font, draw arrows,
    circles and boxes, highlight, and draw graphs. It never changes anyone's work; it can only rub
    out what it wrote itself.
 
@@ -9689,10 +9689,10 @@ button.bp-acts:hover { color: var(--ink); }
   const boardKey = () => host.boardInfo().created;
   const forBoard = (c) => c.board && c.board.created === boardKey();
 
-  /* ---- Nova's colour: its person's laser colour, lighter ------------------- */
+  /* ---- Nova's colour: the interface's blue; on a live board, its person's laser colour, lighter -- */
   function colorChanged() {
     if (!host) return;
-    const c = WB.buddyTint(host.laserColor());
+    const c = WB.live && WB.live.on() ? WB.buddyTint(host.laserColor()) : 'var(--accent)';
     mascot.style.setProperty('--bc', c);
     panel.style.setProperty('--bc', c);
   }
@@ -11719,7 +11719,8 @@ button.bp-acts:hover { color: var(--ink); }
   /* My study buddy's pointer (js/buddy.js): drawn like the others', and sent to them on a live board. */
   function buddyPointer(p, name) {
     if (!p) { remotePointer('~buddy', null); WB.live.buddyPointer(null); return; }
-    remotePointer('~buddy', { x: p.x, y: p.y, color: WB.buddyTint(myLaserColor()), name, buddy: true, pen: !!p.pen });
+    // Its pointer: red like mine on a board of my own; on a live board, a lighter shade of my colour (told apart from mine).
+    remotePointer('~buddy', { x: p.x, y: p.y, color: WB.live.on() ? WB.buddyTint(myLaserColor()) : myLaserColor(), name, buddy: true, pen: !!p.pen });
     WB.live.buddyPointer(p);
   }
   const myLaserColor = () => (WB.live.on() ? WB.live.myColor() : '#ff2a2a');
@@ -15242,15 +15243,17 @@ button.bp-acts:hover { color: var(--ink); }
         return selectionChanged();
       }
       if (k === 'd' && selection.size && !sheetOpen()) { e.preventDefault(); return duplicateSelection(); }
-      // (Browsers keep a few for themselves in an ordinary tab, Ctrl N among them; an installed app gets them all.)
-      const act = e.shiftKey && 'nmilpb'.includes(k) ? null : { z: e.shiftKey ? redo : undo, y: redo, s: e.shiftKey ? saveBoardTo : saveDefault, o: openBoard, g: ACTIONS.gallery, e: ACTIONS.export,
-        n: ACTIONS.new, m: ACTIONS.stickers, i: ACTIONS.import, l: ACTIONS.share, p: ACTIONS.settings, b: () => WB.buddy.toggle(),
+      // (Browsers keep a few for themselves in an ordinary tab, Ctrl N among them, so a new board is Shift N.)
+      const act = e.shiftKey && 'milpb'.includes(k) ? null : { z: e.shiftKey ? redo : undo, y: redo, s: e.shiftKey ? saveBoardTo : saveDefault, o: openBoard, g: ACTIONS.gallery, e: ACTIONS.export,
+        m: ACTIONS.stickers, i: ACTIONS.import, l: ACTIONS.share, p: ACTIONS.settings, b: () => WB.buddy.toggle(),
         0: ACTIONS['zoom-100'], 1: ACTIONS['zoom-fit'], '=': ACTIONS['zoom-in'], '+': ACTIONS['zoom-in'], '-': ACTIONS['zoom-out'] }[k];
       if (act) { e.preventDefault(); if (!sheetOpen() || k === 's') { closePopovers(); act(); } }
       return;
     }
+    // Alt N: a new sheet (by the key's place: on a Mac, Option N types a character instead of "n").
+    if (e.altKey && !e.shiftKey && e.code === 'KeyN' && !sheetOpen()) { e.preventDefault(); closePopovers(); return ACTIONS.sheet(); }
     if (e.altKey || sheetOpen()) return;
-    if (e.shiftKey && (k === 'n' || k === 'l')) { e.preventDefault(); closePopovers(); return k === 'n' ? ACTIONS.sheet() : ACTIONS['open-link'](); }
+    if (e.shiftKey && (k === 'n' || k === 'l')) { e.preventDefault(); closePopovers(); return k === 'n' ? ACTIONS.new() : ACTIONS['open-link'](); }
     if (e.code === 'Space') {
       if (document.activeElement === document.body) { e.preventDefault(); if (!spaceHeld) { spaceHeld = true; refreshTools(); } }
       return;

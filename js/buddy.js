@@ -3,7 +3,7 @@
    A small mascot (bottom right until it is dragged elsewhere; it stays where it is put) that opens
    a chat. Nova sees the board the way the user does (a picture of the screen, plus a list of what is
    on the board), answers in the chat, and can act on the board like a person: point at things with
-   its own laser pointer (a lighter shade of the user's), write in a handwriting font, draw arrows,
+   its own laser pointer (red like the user's; on a live board, a lighter shade of the user's colour), write in a handwriting font, draw arrows,
    circles and boxes, highlight, and draw graphs. It never changes anyone's work; it can only rub
    out what it wrote itself.
 
@@ -80,10 +80,10 @@
   const boardKey = () => host.boardInfo().created;
   const forBoard = (c) => c.board && c.board.created === boardKey();
 
-  /* ---- Nova's colour: its person's laser colour, lighter ------------------- */
+  /* ---- Nova's colour: the interface's blue; on a live board, its person's laser colour, lighter -- */
   function colorChanged() {
     if (!host) return;
-    const c = WB.buddyTint(host.laserColor());
+    const c = WB.live && WB.live.on() ? WB.buddyTint(host.laserColor()) : 'var(--accent)';
     mascot.style.setProperty('--bc', c);
     panel.style.setProperty('--bc', c);
   }

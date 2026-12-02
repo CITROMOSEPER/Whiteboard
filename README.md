@@ -135,7 +135,7 @@ Dragging Nova does more than move it:
 
 Nova sees the board the way you do and can act on it like someone sitting next to you (maths in its answers is shown typeset):
 
-- **It points.** In its answers, parts of the board are underlined: tap one and Nova's laser pointer circles that part, moving the view there first if it is off screen. If you have moved it since, the pointer finds it where it is now. Tapping an answer in which Nova wrote or drew something circles what it made. Nova's pointer is a lighter shade of yours, with a ring around it.
+- **It points.** In its answers, parts of the board are underlined: tap one and Nova's laser pointer circles that part, moving the view there first if it is off screen. If you have moved it since, the pointer finds it where it is now. Tapping an answer in which Nova wrote or drew something circles what it made. Nova is blue, and its pointer is red like yours, with a ring around it; on a live board both take a lighter shade of your colour, so everyone can tell whose buddy it is.
 - **It writes and draws** next to your work, never over it: hints and steps in a handwriting font (with typeset maths), arrows, circles, boxes, underlines, highlighting, graphs, and drawings of its own (diagrams such as a Venn diagram, shapes, simple sketches), which arrive as one group you can move. Everything it adds in one answer is **one undo step**. It can rub out what it wrote itself, but never anything else.
 - **Chats are kept per board.** The button at the top left of the chat lists them: this board's first, then other boards'. Opening a chat from another board offers to open that board, from the gallery or, for a board saved as a file, from the file chooser. **+ New** starts a new chat.
 - **On a live board** everyone can have their own buddy. Whatever it writes counts as yours (and reaches everyone as yours), everyone sees its pointer with its name, and the list of who's here shows it under you. It sees the whole board, others' work included, and sends a picture of it to your AI provider when you ask it something.
@@ -336,7 +336,7 @@ On some Windows setups, Chrome's file dialogs cancel themselves on screens with 
 | Select all | `Ctrl A` |
 | Duplicate selection | `Ctrl D` |
 | Delete selection | `Delete` or `Backspace` |
-| New board / New sheet… | `Ctrl N` / `Shift N` |
+| New board / New sheet… | `Shift N` / `Alt N` (`Option N` on a Mac) |
 | Gallery | `Ctrl G` |
 | Save (file or gallery) | `Ctrl S` |
 | Save as… | `Ctrl Shift S` |
@@ -348,7 +348,7 @@ On some Windows setups, Chrome's file dialogs cancel themselves on screens with 
 | Zoom in / out | `Ctrl +` / `Ctrl -` |
 | Actual size / Fit to content | `Ctrl 0` / `Ctrl 1` |
 
-On a Mac, use `Cmd` in place of `Ctrl`. In a browser tab, the browser keeps `Ctrl N` (a new window) for itself; it works in the installed app. The menu shows the shortcuts once the app has seen a keyboard (a mouse or touchpad, or a key pressed).
+On a Mac, use `Cmd` in place of `Ctrl`. The menu shows the shortcuts once the app has seen a keyboard (a mouse or touchpad, or a key pressed).
 
 ---
 

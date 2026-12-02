@@ -330,7 +330,8 @@
   /* My study buddy's pointer (js/buddy.js): drawn like the others', and sent to them on a live board. */
   function buddyPointer(p, name) {
     if (!p) { remotePointer('~buddy', null); WB.live.buddyPointer(null); return; }
-    remotePointer('~buddy', { x: p.x, y: p.y, color: WB.buddyTint(myLaserColor()), name, buddy: true, pen: !!p.pen });
+    // Its pointer: red like mine on a board of my own; on a live board, a lighter shade of my colour (told apart from mine).
+    remotePointer('~buddy', { x: p.x, y: p.y, color: WB.live.on() ? WB.buddyTint(myLaserColor()) : myLaserColor(), name, buddy: true, pen: !!p.pen });
     WB.live.buddyPointer(p);
   }
   const myLaserColor = () => (WB.live.on() ? WB.live.myColor() : '#ff2a2a');
@@ -3853,15 +3854,17 @@
         return selectionChanged();
       }
       if (k === 'd' && selection.size && !sheetOpen()) { e.preventDefault(); return duplicateSelection(); }
-      // (Browsers keep a few for themselves in an ordinary tab, Ctrl N among them; an installed app gets them all.)
-      const act = e.shiftKey && 'nmilpb'.includes(k) ? null : { z: e.shiftKey ? redo : undo, y: redo, s: e.shiftKey ? saveBoardTo : saveDefault, o: openBoard, g: ACTIONS.gallery, e: ACTIONS.export,
-        n: ACTIONS.new, m: ACTIONS.stickers, i: ACTIONS.import, l: ACTIONS.share, p: ACTIONS.settings, b: () => WB.buddy.toggle(),
+      // (Browsers keep a few for themselves in an ordinary tab, Ctrl N among them, so a new board is Shift N.)
+      const act = e.shiftKey && 'milpb'.includes(k) ? null : { z: e.shiftKey ? redo : undo, y: redo, s: e.shiftKey ? saveBoardTo : saveDefault, o: openBoard, g: ACTIONS.gallery, e: ACTIONS.export,
+        m: ACTIONS.stickers, i: ACTIONS.import, l: ACTIONS.share, p: ACTIONS.settings, b: () => WB.buddy.toggle(),
         0: ACTIONS['zoom-100'], 1: ACTIONS['zoom-fit'], '=': ACTIONS['zoom-in'], '+': ACTIONS['zoom-in'], '-': ACTIONS['zoom-out'] }[k];
       if (act) { e.preventDefault(); if (!sheetOpen() || k === 's') { closePopovers(); act(); } }
       return;
     }
+    // Alt N: a new sheet (by the key's place: on a Mac, Option N types a character instead of "n").
+    if (e.altKey && !e.shiftKey && e.code === 'KeyN' && !sheetOpen()) { e.preventDefault(); closePopovers(); return ACTIONS.sheet(); }
     if (e.altKey || sheetOpen()) return;
-    if (e.shiftKey && (k === 'n' || k === 'l')) { e.preventDefault(); closePopovers(); return k === 'n' ? ACTIONS.sheet() : ACTIONS['open-link'](); }
+    if (e.shiftKey && (k === 'n' || k === 'l')) { e.preventDefault(); closePopovers(); return k === 'n' ? ACTIONS.new() : ACTIONS['open-link'](); }
     if (e.code === 'Space') {
       if (document.activeElement === document.body) { e.preventDefault(); if (!spaceHeld) { spaceHeld = true; refreshTools(); } }
       return;
