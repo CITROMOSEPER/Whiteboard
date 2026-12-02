@@ -43,7 +43,7 @@
     c.translate(s.x + w / 2, s.y + h / 2);
     if (s.rot) c.rotate(s.rot);
     c.beginPath();
-    if (c.roundRect) c.roundRect(-w / 2, -h / 2, w, h, r); else c.rect(-w / 2, -h / 2, w, h);
+    WB.squircle(c, -w / 2, -h / 2, w, h, r);
     c.fillStyle = '#ffffff'; c.fill();
     c.save();
     c.clip();
@@ -139,7 +139,7 @@
       if (lx + pw > w / 2 - 2) lx = X(q.x) - fsl * 0.6 - pw;
       if (ly < -h / 2 + 2) ly = Y(q.y) + fsl * 0.6;
       c.beginPath();
-      if (c.roundRect) c.roundRect(lx, ly, pw, ph, ph * 0.3); else c.rect(lx, ly, pw, ph);
+      WB.squircle(c, lx, ly, pw, ph, ph * 0.3);
       c.fillStyle = 'rgba(255,255,255,0.95)'; c.fill();
       c.lineWidth = px; c.strokeStyle = q.color; c.stroke();
       c.fillStyle = '#24272c'; c.fillText(label, lx + fsl * 0.45, ly + ph / 2);
@@ -158,7 +158,7 @@
       const ch = rows.reduce((a, q) => a + q.L.h, 0) + gap;
       const bx = -w / 2 + gap, by = -h / 2 + gap;
       c.beginPath();
-      if (c.roundRect) c.roundRect(bx, by, cw, ch, ls * 0.4); else c.rect(bx, by, cw, ch);
+      WB.squircle(c, bx, by, cw, ch, ls * 0.4);
       c.fillStyle = 'rgba(255,255,255,0.92)'; c.fill();
       c.strokeStyle = '#d3d8e0'; c.lineWidth = px; c.stroke();
       let yy = by + gap / 2;
@@ -171,7 +171,7 @@
     }
     c.restore();
     c.beginPath();
-    if (c.roundRect) c.roundRect(-w / 2, -h / 2, w, h, r); else c.rect(-w / 2, -h / 2, w, h);
+    WB.squircle(c, -w / 2, -h / 2, w, h, r);
     c.strokeStyle = '#b8bec8'; c.lineWidth = px; c.stroke();
     c.restore();
   };

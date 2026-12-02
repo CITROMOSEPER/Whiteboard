@@ -30,7 +30,8 @@
     get(k, def) { try { return Object.assign(def, JSON.parse(localStorage.getItem(k)) || {}); } catch (e) { return def; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   };
-  const settings = store.get('wb.settings', { theme: 'system', smoothing: 0, snap: true, fingerDraw: true, scratch: true, pressure: false, filesCopy: false, grid: 'dots', canvas: 'theme', canvasCustom: '#f4f1e8', snapDelay: 1, holdSelect: true, selectDelay: 1,
+  const settings = store.get('wb.settings', { theme: 'system', smoothing: 0, snap: true, fingerDraw: true, scratch: true, pressure: false, filesCopy: false, grid: 'dots', canvas: 'theme', canvasCustom: '#f4f1e8', snapDelay: 1, holdSelect: true, selectDelay: 1, doubleSelect: true,
+    dockEdge: 'bottom', sideEdge: 'left',      // where the dock and the pen's sliders are docked (see "Docked panels")
     lang: null });                              // interface language (null = follow the system)
   const tr = WB.t;
   WB.setLang(settings.lang || WB.systemLang());
@@ -208,7 +209,8 @@
   }
   delBtns.top.addEventListener('click', () => deletePage('top'));
   delBtns.bottom.addEventListener('click', () => deletePage('bottom'));
-  function addPage(where) {
+  /* quiet: for the study buddy, which adds a page to write on when the sheet is full (and moves the view itself). */
+  function addPage(where, quiet) {
     commitPending();
     const pages = doc.pages.slice().sort((a, b) => a.y - b.y);
     const ref = where === 'top' ? pages[0] : pages[pages.length - 1], gap = 40;
@@ -217,6 +219,7 @@
     doc.pages = where === 'top' ? [p, ...pages] : [...pages, p];
     record({ type: 'replace', before, after: snapshot() });
     invalidate();
+    if (quiet) return p;
     animateView(p.x + p.w / 2, p.y + p.h / 2, view.zoom);       // glide to the new page
     toast(tr('tPageAdded'), tr('undo'), undo);
   }
@@ -245,7 +248,7 @@
       if (!b) continue;
       ctx.strokeStyle = h.color;
       ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(b.x - pad, b.y - pad, b.w + 2 * pad, b.h + 2 * pad, 6 / z); else ctx.rect(b.x - pad, b.y - pad, b.w + 2 * pad, b.h + 2 * pad);
+      WB.squircle(ctx, b.x - pad, b.y - pad, b.w + 2 * pad, b.h + 2 * pad, 6 / z);
       ctx.stroke();
     }
     ctx.setLineDash([]);
@@ -290,7 +293,13 @@
       pointers.set(id, q);
     }
     if ((p.plot || null) !== (q.plot || null)) q.trail = [];   // moved onto a graph or off it
-    q.color = p.color; q.plot = p.plot || null;
+    q.color = p.color; q.plot = p.plot || null; q.buddy = !!p.buddy;
+    q.el.classList.toggle('buddy', q.buddy);
+    // A study buddy writing or drawing shows a pen instead of its laser dot (and leaves no streak).
+    if (q.buddy && !q.el.firstChild) q.el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>';
+    if (!!p.pen !== !!q.pen) q.trail = [];
+    q.pen = !!p.pen;
+    q.el.classList.toggle('pen', q.pen);
     if (q.plot) { q.x = p.mx; q.y = p.my; } else { q.x = p.x; q.y = p.y; }
     q.el.style.setProperty('--lc', p.color);
     if (p.name) q.el.dataset.name = p.name; else delete q.el.dataset.name;
@@ -314,15 +323,22 @@
       q.el.classList.toggle('on', !!at);
       if (!at) continue;
       q.el.style.transform = `translate3d(${at.x}px, ${at.y}px, 0)`;
-      if (q.trail.length) drawTrail(q.trail, q.color, now, (p) => pointerScreen(q, p));
+      if (q.pen) q.trail.length = 0;
+      else if (q.trail.length) drawTrail(q.trail, q.color, now, (p) => pointerScreen(q, p), q.buddy ? 650 : 175);
     }
   }
+  /* My study buddy's pointer (js/buddy.js): drawn like the others', and sent to them on a live board. */
+  function buddyPointer(p, name) {
+    if (!p) { remotePointer('~buddy', null); WB.live.buddyPointer(null); return; }
+    remotePointer('~buddy', { x: p.x, y: p.y, color: WB.buddyTint(myLaserColor()), name, buddy: true, pen: !!p.pen });
+    WB.live.buddyPointer(p);
+  }
+  const myLaserColor = () => (WB.live.on() ? WB.live.myColor() : '#ff2a2a');
   function clearPointers() { for (const id of [...pointers.keys()]) remotePointer(id, null); }
   /* The streak is one tapered ribbon, filled once: narrow and old at the tail, widest at the dot.
      (Drawn as separate overlapping pieces it showed brighter dots wherever the pieces met.) */
-  function drawLaser(now) { drawTrail(laser.trail, WB.live.on() ? WB.live.myColor() : '#ff2a2a', now, null); }
-  function drawTrail(tr0, color, now, toScreen) {
-    const T = 175;
+  function drawLaser(now) { drawTrail(laser.trail, myLaserColor(), now, null); }
+  function drawTrail(tr0, color, now, toScreen, T = 175) {
     while (tr0.length && now - tr0[0].t > T) tr0.shift();
     const P = [];
     for (const p0 of tr0) { const p = toScreen ? toScreen(p0) : p0, l = P[P.length - 1]; if (p && (!l || Math.hypot(p.x - l.x, p.y - l.y) > 0.75)) P.push(p); }
@@ -461,6 +477,7 @@
       still: true, cx0: e.clientX, cy0: e.clientY,
     };
     hint.classList.add('gone');
+    WB.buddy.inking(true);
     scheduleHold(holdMs());
     clearTimeout(lassoTimer);
     if (settings.holdSelect && (tool === 'pen' || tool === 'highlighter')) lassoTimer = setTimeout(startQuickLasso, selectMs());
@@ -469,7 +486,7 @@
 
   function addPoint(cx, cy, pressure) {
     const L = live, h = L.hold;
-    if (L.still && hyp(cx - L.cx0, cy - L.cy0) > Math.max(8, h.tol * 2)) L.still = false;   // it moved: a stroke, not a press to select
+    if (L.still && hyp(cx - L.cx0, cy - L.cy0) > Math.max(10, h.tol * 3)) L.still = false;   // it moved away: a stroke, not a press to select (a little wander while waiting is fine; its ink goes when the lasso starts)
     if (L.press && pressure > 0) L.tp += (pressure - L.tp) * 0.6;   // a little smoothing: raw pressure jitters
     const x = (cx - view.x) / view.zoom, y = (cy - view.y) / view.zoom;
     if (L.snapped) {
@@ -536,6 +553,7 @@
     let len = 0;
     for (let i = 2; i < p.length; i += 2) len += hyp(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
     if (len * view.zoom < 24) return false;
+    if (L.still && settings.holdSelect && L.tool !== 'eraser') return false;   // a wobble on the spot while pressing to select: the lasso comes, not a shape
     if (L.tau > 0 && L.press) L.press.push(L.tp);
     const res = WB.recognize(p);
     if (!res) { if (L.tau > 0) { p.length -= 2; if (L.press) L.press.length--; } return false; }
@@ -602,6 +620,7 @@
 
   function endStroke(cancel) {
     clearTimeout(holdTimer); clearTimeout(lassoTimer);
+    WB.buddy.inking(false);
     const L = live;
     live = null; mode = null;
     requestFrame();
@@ -889,16 +908,20 @@
   let selDrag = null;
   let plotActive = null, plotDrag = null;   // the graph open for exploring, and the pointers dragging inside it (see "Graphs")   // { id, x, y, add, lasso: [world points] | null }
 
-  function selectAt(cx, cy, add) {
+  /* The object under a screen point: the topmost wins; fills poured beneath the ink count as
+     below everything else. skip: one object to look through. */
+  function objectAt(cx, cy, skip) {
     const z = view.zoom, x = (cx - view.x) / z, y = (cy - view.y) / z;
-    // Topmost object wins; fills poured beneath the ink count as below everything else.
     let hit = null, under = null;
     for (let i = doc.strokes.length - 1; i >= 0 && !hit; i--) {
       const s = doc.strokes[i];
-      if (WB.live.heldByOther(s) || !WB.hit(s, x, y, 6 / z)) continue;   // (someone else is working on it)
+      if (s === skip || WB.live.heldByOther(s) || !WB.hit(s, x, y, 6 / z)) continue;   // (someone else is working on it)
       if (s.tool === 'fill' && s.under) under = under || s; else hit = s;
     }
-    hit = hit || under;
+    return hit || under;
+  }
+  function selectAt(cx, cy, add) {
+    const hit = objectAt(cx, cy);
     const all = hit ? members(hit) : [];                  // a group is picked (and let go) as a whole
     if (add) { if (hit && selection.has(hit)) for (const m of all) selection.delete(m); else for (const m of all) selection.add(m); }
     else { selection.clear(); for (const m of all) selection.add(m); }
@@ -971,8 +994,7 @@
       if (!c) continue;
       const b = { x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h };
       ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(b.x0 - pad, b.y0 - pad, b.x1 - b.x0 + 2 * pad, b.y1 - b.y0 + 2 * pad, 6 / z);
-      else ctx.rect(b.x0 - pad, b.y0 - pad, b.x1 - b.x0 + 2 * pad, b.y1 - b.y0 + 2 * pad);
+      WB.squircle(ctx, b.x0 - pad, b.y0 - pad, b.x1 - b.x0 + 2 * pad, b.y1 - b.y0 + 2 * pad, 6 / z);
       ctx.globalAlpha = 0.08; ctx.fill();
       ctx.globalAlpha = 1; ctx.stroke();
     }
@@ -1737,6 +1759,7 @@
     buildSheets();
     $('#btn-export').textContent = tr('export');
     if (edit) layoutEdit();
+    WB.buddy.relocalize();
   }
   function initLang() {
     const menu = $('#lang-menu'), btn = $('#lang-btn');
@@ -1947,20 +1970,40 @@
   });
 
   /* A double-click or double-tap on a text opens it for editing, whatever tool is active.
+     With the pen or highlighter, a double-tap on anything else selects it (like pressing and
+     holding, see "Press and hold to select"): the select tool comes up, and the pen comes back
+     once nothing is selected. The second press can go straight on to drag what it picked.
      Returns true when this press is the second of such a pair (editing starts on release). */
   let lastDown = null;
   function doubleOnText(e, now) {
     const p = lastDown;
     lastDown = { t: now, x: e.clientX, y: e.clientY, type: e.pointerType };
     if (!p || now - p.t > 420 || p.type !== e.pointerType || hyp(e.clientX - p.x, e.clientY - p.y) > 26) return false;
+    // The first click of the pair may have left a dot (pen) or a dab (eraser): that is not part of the board.
+    const a = undoStack[undoStack.length - 1], s0 = a && a.type === 'add' && a.stroke;
+    let dot = null;
+    if (s0 && s0.points && s0 === doc.strokes[doc.strokes.length - 1] && now - (s0._at || 0) < 500) {
+      const b = WB.boundsOf(s0);
+      if ((Math.max(b.x1 - b.x0, b.y1 - b.y0) - s0.width) * view.zoom < 16) dot = s0;
+    }
     const txt = textUnder(e.clientX, e.clientY), graph = !txt && plotUnder(e.clientX, e.clientY);   // a graph opens for exploring instead
-    if (!txt && !graph) return false;
+    const flipped = e.pointerType === 'pen' && (e.button === 5 || (e.buttons & 32));
+    const pick = !txt && !graph && settings.doubleSelect && !flipped && (e.pointerType !== 'touch' || settings.fingerDraw) && (tools.tool === 'pen' || tools.tool === 'highlighter') && objectAt(e.clientX, e.clientY, dot);
+    if (!txt && !graph && !pick) return false;
     lastDown = null;
-    // The first click of the pair may have left a dot (pen) or a dab (eraser): take it back.
-    const a = undoStack[undoStack.length - 1], s = a && a.type === 'add' && a.stroke;
-    if (s && s.points && s === doc.strokes[doc.strokes.length - 1] && now - (s._at || 0) < 500) {
-      const b = WB.boundsOf(s);
-      if ((Math.max(b.x1 - b.x0, b.y1 - b.y0) - s.width) * view.zoom < 12) { undoStack.pop(); doc.strokes.pop(); invalidate(); changed(); }
+    if (dot) { undoStack.pop(); doc.strokes.pop(); invalidate(); changed(); }
+    if (pick) {
+      const prev = tools.tool;
+      setTool('select');
+      quickSel = prev;
+      selection.clear();
+      for (const m of members(pick)) selection.add(m);
+      mode = 'select';
+      selDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, add: false, lasso: null, move: true, moved: false, pick: true, lx: e.clientX, ly: e.clientY, dx: 0, dy: 0 };
+      selectionChanged();
+      try { if (navigator.vibrate) navigator.vibrate(10); } catch (err) {}
+      requestFrame();
+      return true;
     }
     if (graph) { enterPlot(graph); return true; }
     mode = 'text'; textDown = { id: e.pointerId, x: e.clientX, y: e.clientY };
@@ -2065,6 +2108,7 @@
       if (cancel) return cancelSelDrag();
       selDrag = null;
       if (d.moved) { record({ type: 'move', items: [...selection], dx: d.dx, dy: d.dy }); WB.live.release(); showStyleBar(); }
+      else if (d.pick) showStyleBar();                                   // the double-tap that picked it (see doubleOnText)
       else if (d.lasso) selectLasso(d.lasso, d.add);
       else if (d.add || !vecSpineTap(d.x, d.y, e.pointerType === 'touch')) { vsel = null; plotPointTap(d.x, d.y); selectAt(d.x, d.y, d.add); }
     } else if (mode === 'text' && textDown && e.pointerId === textDown.id) {
@@ -2136,6 +2180,7 @@
     doc.title = s.title; doc.created = s.created; doc.strokes = s.strokes; doc.pages = s.pages || []; fileHandle = s.handle;
     WB.gallery.ref = s.gref || null;            // which gallery file this board is, if any
     $('#doc-title').value = shownTitle();
+    WB.buddy.boardChanged();                    // its chats belong to boards
   }
   /* A board that was never named is stored as "Untitled" and shown in the interface language. */
   const untitled = () => !doc.title || doc.title === 'Untitled';
@@ -2702,6 +2747,7 @@
     export: () => { syncExport(); openSheet('#export'); },
     import: importFile,
     settings: () => openSheet('#settings'),
+    buddy: () => WB.buddy.summon(),
     'zoom-in': () => zoomStep(1.5),
     'zoom-out': () => zoomStep(1 / 1.5),
     'zoom-100': () => animateView((W / 2 - view.x) / view.zoom, (H / 2 - view.y) / view.zoom, 1),
@@ -2832,7 +2878,7 @@
       clearSelection(); invalidate();
       toast(tr('tLiveBusy'));
     },
-    colorChanged(c) { savedColor = c; autosave(); if (laser.el.classList.contains('on')) laser.el.style.setProperty('--lc', WB.live.myColor()); },
+    colorChanged(c) { savedColor = c; autosave(); if (laser.el.classList.contains('on')) laser.el.style.setProperty('--lc', WB.live.myColor()); if (WB.buddy) WB.buddy.colorChanged(); },
     nickname: () => store.get('wb.nick', { name: '' }).name,
     peopleChanged() { refreshLive(); if ($('#people-menu').classList.contains('open')) renderPeople(); },
     /* Joined, and the board is on its way: say so at the bottom until it is here (k: how much of it, 0-1). */
@@ -2873,6 +2919,7 @@
   }
   /* The top bar's "Live" badge and the share window's status line. */
   function refreshLive() {
+    if (WB.buddy) WB.buddy.colorChanged();                    // its colour follows my pointer's
     const on = WB.live.on(), st = WB.live.status(), pill = $('#live-pill');
     pill.hidden = !on;
     $('#live-box').hidden = !on;
@@ -2920,6 +2967,15 @@
         name.addEventListener('click', () => editNickname(li, name));
       }
       list.appendChild(li);
+      // Their study buddy, under them: it sees the board and can write on it as them.
+      if (p.buddy) {
+        const bl = document.createElement('li'); bl.className = 'pp-buddy';
+        const bd = document.createElement('i'); bd.style.background = WB.buddyTint(p.color);
+        const bn = document.createElement('span'); bn.className = 'pp-name'; bn.textContent = p.buddy;
+        const bs = document.createElement('small'); bs.textContent = tr('peopleBuddy');
+        bl.append(bd, bn, bs);
+        list.appendChild(bl);
+      }
     }
   }
   function editNickname(li, name) {
@@ -3070,9 +3126,7 @@
   /* Line type: a button under the opacity slider opens the list of types. */
   const DASH_ICON = { solid: 'none', dotted: '0 4.5', dashed: '5 5', long: '10 5', dashdot: '8 4.5 0 4.5' };
   $('#btn-dash').addEventListener('click', () => {
-    const r = $('#btn-dash').getBoundingClientRect(), m = $('#dash-menu');
-    m.style.left = r.right + 10 + 'px';
-    m.style.top = Math.max(8, Math.min(innerHeight - m.offsetHeight - 8, r.top + r.height / 2 - m.offsetHeight / 2)) + 'px';
+    besidePanel($('#dash-menu'), $('#btn-dash').getBoundingClientRect(), side.dataset.edge, 10);
   });
   $('#dash-menu').addEventListener('click', (e) => {
     const b = e.target.closest('[data-dash]');
@@ -3097,10 +3151,12 @@
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       el.setPointerCapture(e.pointerId);
-      grab = { y: e.clientY, t: get() };
-      el.classList.add('active'); showPreview(kind); preview.classList.add('on');
+      grab = { x: e.clientX, y: e.clientY, t: get() };
+      el.classList.add('active'); showPreview(kind); placePreview(); preview.classList.add('on');
     });
-    el.addEventListener('pointermove', (e) => { if (grab) apply(grab.t + (grab.y - e.clientY) / el.clientHeight); });
+    el.addEventListener('pointermove', (e) => {     // up for more, or right when the sliders lie flat (docked at the top or bottom)
+      if (grab) apply(grab.t + (side.classList.contains('horiz') ? (e.clientX - grab.x) / el.clientWidth : (grab.y - e.clientY) / el.clientHeight));
+    });
     const end = () => { if (!grab) return; grab = null; el.classList.remove('active'); preview.classList.remove('on'); store.set('wb.tools', tools); };
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
@@ -3108,7 +3164,7 @@
       const d = { ArrowUp: 0.03, ArrowRight: 0.03, ArrowDown: -0.03, ArrowLeft: -0.03 }[e.key];
       if (!d) return;
       e.preventDefault(); apply(get() + d); store.set('wb.tools', tools);
-      preview.classList.add('on'); clearTimeout(flash); flash = setTimeout(() => preview.classList.remove('on'), 900);
+      placePreview(); preview.classList.add('on'); clearTimeout(flash); flash = setTimeout(() => preview.classList.remove('on'), 900);
     });
   }
   function setSizeT(t) {
@@ -3117,7 +3173,7 @@
   }
   function nudgeSize(dir) {
     setSizeT(clamp(sizeT() + dir * 0.04, 0, 1)); store.set('wb.tools', tools); refreshTools(); showPreview('size');
-    preview.classList.add('on'); clearTimeout(nudgeSize.t); nudgeSize.t = setTimeout(() => preview.classList.remove('on'), 900);
+    placePreview(); preview.classList.add('on'); clearTimeout(nudgeSize.t); nudgeSize.t = setTimeout(() => preview.classList.remove('on'), 900);
   }
 
   /* ---- UI: settings controls ----------------------------------------- */
@@ -3129,6 +3185,137 @@
     return sync;
   }
   const saveSettings = () => store.set('wb.settings', settings);
+
+  /* ---- Docked panels ------------------------------------------------------
+     The dock (tools and colours) and the pen's sliders can be dragged by their body (anywhere that
+     isn't a control). Let go, a panel docks at the nearest edge of the screen, centred along it:
+     upright at the left or right, lying flat at the top or bottom. At the top, a panel that fits
+     between the title bar and the undo bar sits in that row; otherwise it goes below them. Both at
+     the same edge stack: the dock at the edge, the sliders beside it. */
+  const dockEl = $('#dock'), EDGES = ['left', 'right', 'top', 'bottom'], GAP = 8;
+  const panels = [{ el: dockEl, key: 'dockEdge' }, { el: side, key: 'sideEdge' }];   // in stacking order, from the edge in
+  const upright = (edge) => edge === 'left' || edge === 'right';
+  let panelDrag = null;
+  /* The screen's usable box (inside the safe areas), and the room between the top bars. */
+  const insetProbe = document.createElement('div');
+  insetProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;left:var(--pad);top:var(--top);right:max(12px, env(safe-area-inset-right));bottom:var(--bottom)';
+  document.body.appendChild(insetProbe);
+  function usable() {
+    const r = insetProbe.getBoundingClientRect(), f = $('#bar-file').getBoundingClientRect(), v = $('#bar-view').getBoundingClientRect();
+    return { l: r.left, r: r.right, t: r.top, b: r.bottom, below: Math.max(f.bottom, v.bottom) + GAP,
+      row: { l: f.right + GAP * 2, r: v.left - GAP * 2, mid: (Math.min(f.top, v.top) + Math.max(f.bottom, v.bottom)) / 2 } };
+  }
+  function orient(p, edge) {
+    const up = upright(edge);
+    p.el.classList.toggle('vert', up); p.el.classList.toggle('horiz', !up);
+    p.el.dataset.edge = edge;
+  }
+  function layoutPanels() {
+    const U = usable(), off = { left: U.l, right: U.r, top: U.below, bottom: U.b };
+    let rowFree = true, inRow = false;
+    for (const p of panels) {
+      const edge = EDGES.includes(settings[p.key]) ? settings[p.key] : p.key === 'dockEdge' ? 'bottom' : 'left';
+      const el = p.el;
+      if (panelDrag && panelDrag.p === p) {                // still being dragged: it keeps its place in the stack
+        if (edge === 'top' || edge === 'bottom') { const h = el.offsetHeight; if (edge === 'top') off.top += h + GAP; else off.bottom -= h + GAP; }
+        continue;
+      }
+      orient(p, edge);
+      el.style.maxWidth = upright(edge) ? '' : Math.max(120, U.r - U.l) + 'px';
+      el.style.maxHeight = upright(edge) ? Math.max(120, U.b - U.below) + 'px' : '';
+      const w = el.offsetWidth, h = el.offsetHeight;
+      let x, y;
+      if (upright(edge)) {
+        y = clamp((U.t + U.b) / 2 - h / 2, U.below, Math.max(U.below, U.b - h));
+        x = edge === 'left' ? off.left : off.right - w;
+        if (edge === 'left') off.left += w + GAP; else off.right -= w + GAP;
+      } else if (edge === 'top' && rowFree && w <= U.row.r - U.row.l) {
+        // In the row of the top bars, level with them: centred on the screen if it fits there, else between the bars.
+        rowFree = false; inRow = true;
+        x = clamp((U.l + U.r) / 2 - w / 2, U.row.l, U.row.r - w);
+        y = Math.max(4, U.row.mid - h / 2);
+        off.top = Math.max(off.top, y + h + GAP);
+      } else {
+        x = clamp((U.l + U.r) / 2 - w / 2, U.l, Math.max(U.l, U.r - w));
+        y = edge === 'top' ? off.top : off.bottom - h;
+        if (edge === 'top') { off.top += h + GAP; rowFree = false; } else off.bottom -= h + GAP;
+      }
+      el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
+      if (el === side) {                                  // hidden, it slips a little toward its edge
+        el.style.setProperty('--hx', edge === 'left' ? '-12px' : edge === 'right' ? '12px' : '0px');
+        el.style.setProperty('--hy', edge === 'top' ? '-12px' : edge === 'bottom' ? '12px' : '0px');
+      }
+    }
+    // Messages rise above whatever is docked at the bottom; the selection bar drops below a panel in the top row.
+    root.style.setProperty('--toast-b', Math.round(innerHeight - off.bottom + 14) + 'px');
+    if (inRow) root.style.setProperty('--selbar-top', Math.round(off.top) + 'px'); else root.style.removeProperty('--selbar-top');
+  }
+  /* Put a popover beside a docked panel, on the side away from its edge. */
+  function besidePanel(m, r, edge, gap) {
+    const mw = m.offsetWidth, mh = m.offsetHeight;
+    let x, y, o;
+    if (edge === 'right') { x = r.left - gap - mw; y = r.top + r.height / 2 - mh / 2; o = `calc(100% + ${gap}px) 50%`; }
+    else if (edge === 'top') { x = r.left + r.width / 2 - mw / 2; y = r.bottom + gap; o = `50% -${gap}px`; }
+    else if (edge === 'bottom') { x = r.left + r.width / 2 - mw / 2; y = r.top - gap - mh; o = `50% calc(100% + ${gap}px)`; }
+    else { x = r.right + gap; y = r.top + r.height / 2 - mh / 2; o = `-${gap}px 50%`; }
+    m.style.left = clamp(x, 8, Math.max(8, innerWidth - mw - 8)) + 'px';
+    m.style.top = clamp(y, 8, Math.max(8, innerHeight - mh - 8)) + 'px';
+    m.style.transformOrigin = o;
+  }
+  function placePreview() { besidePanel(preview, side.getBoundingClientRect(), side.dataset.edge, 12); }
+  function nearestEdge(x, y) {
+    const d = { left: x, right: innerWidth - x, top: y, bottom: innerHeight - y };
+    return EDGES.reduce((a, b) => (d[b] < d[a] ? b : a));
+  }
+  function snapPanels(changedEl) {
+    for (const p of panels) p.el.classList.add('docked-snap');
+    layoutPanels();
+    clearTimeout(snapPanels.t);
+    snapPanels.t = setTimeout(() => panels.forEach((p) => p.el.classList.remove('docked-snap')), 380);
+    if (changedEl) changedEl.classList.remove('docked-drag');
+  }
+  const CONTROLS = 'button, input, .vslider, .swatch, [role="slider"], [role="radio"]';
+  for (const p of panels) {
+    const el = p.el;
+    el.addEventListener('pointerdown', (e) => {
+      if ((e.button !== 0 && e.pointerType === 'mouse') || e.target.closest(CONTROLS) || panelDrag) return;
+      e.preventDefault();
+      closePopovers();
+      el.setPointerCapture(e.pointerId);
+      const r = el.getBoundingClientRect();
+      panelDrag = { p, id: e.pointerId, ox: e.clientX - r.left, oy: e.clientY - r.top, x0: e.clientX, y0: e.clientY, moved: false };
+    });
+    el.addEventListener('pointermove', (e) => {
+      const d = panelDrag;
+      if (!d || d.p !== p || e.pointerId !== d.id) return;
+      if (!d.moved && hyp(e.clientX - d.x0, e.clientY - d.y0) < 4) return;
+      if (!d.moved) { d.moved = true; el.classList.remove('docked-snap'); el.classList.add('docked-drag'); }
+      // Turn upright or flat as it nears an edge of the other kind, keeping the same spot along it under the pointer.
+      const edge = nearestEdge(e.clientX, e.clientY), wasUp = el.classList.contains('vert');
+      if (upright(edge) !== wasUp) {
+        const t = wasUp ? d.oy / el.offsetHeight : d.ox / el.offsetWidth;
+        orient(p, edge);
+        el.style.maxWidth = el.style.maxHeight = '';
+        if (wasUp) { d.ox = t * el.offsetWidth; d.oy = el.offsetHeight / 2; } else { d.oy = t * el.offsetHeight; d.ox = el.offsetWidth / 2; }
+      }
+      const w = el.offsetWidth, h = el.offsetHeight;
+      el.style.left = clamp(e.clientX - d.ox, 4 - w / 2, innerWidth - w / 2 - 4) + 'px';
+      el.style.top = clamp(e.clientY - d.oy, 4 - h / 2, innerHeight - h / 2 - 4) + 'px';
+    });
+    const end = (e) => {
+      const d = panelDrag;
+      if (!d || d.p !== p || e.pointerId !== d.id) return;
+      panelDrag = null;
+      if (!d.moved) return;
+      if (e.type !== 'pointercancel') { settings[p.key] = nearestEdge(e.clientX, e.clientY); saveSettings(); }
+      snapPanels(el);
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  }
+  addEventListener('resize', () => layoutPanels());
+  if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!panelDrag) layoutPanels(); }); panels.forEach((p) => ro.observe(p.el)); }
+  layoutPanels();
 
   function applyTheme() {
     const t = resolvedTheme();
@@ -3297,8 +3484,7 @@
     ctx.translate(s.x + s.w / 2, s.y + s.h / 2); if (s.rot) ctx.rotate(s.rot);
     ctx.strokeStyle = accent; ctx.lineWidth = 3 / z;
     ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(-s.w / 2 - 2 / z, -s.h / 2 - 2 / z, s.w + 4 / z, s.h + 4 / z, Math.min(12, s.w / 12, s.h / 12) + 2 / z);
-    else ctx.rect(-s.w / 2, -s.h / 2, s.w, s.h);
+    WB.squircle(ctx, -s.w / 2 - 2 / z, -s.h / 2 - 2 / z, s.w + 4 / z, s.h + 4 / z, Math.min(12, s.w / 12, s.h / 12) + 2 / z);
     ctx.stroke();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
@@ -3636,8 +3822,20 @@
 
 
   /* ---- Keyboard ------------------------------------------------------ */
+  /* The menu shows its shortcuts only where there is a keyboard to press them: a mouse or touchpad
+     is there (usually a computer), or a key was pressed outside a text field (an on-screen keyboard
+     only appears inside one, so that was a real keyboard, like one attached to a tablet). */
+  const sawKeyboard = () => root.classList.add('has-kbd');
+  if (matchMedia('(any-pointer: fine)').matches) sawKeyboard();
+  window.addEventListener('keydown', (e) => {
+    const t = e.target, field = t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && t.type !== 'range') || (t && t.isContentEditable);
+    if (!field || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab' || e.key.startsWith('Arrow')) sawKeyboard();
+  }, true);
+
   window.addEventListener('keydown', (e) => {
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+    // Typing to the study buddy (js/buddy.js): only Ctrl shortcuts reach the app, and not the ones for editing text.
+    if (e.target.closest && e.target.closest('#buddy-panel') && !(mod && !'zya'.includes(k))) return;
     if (e.target.id === 'pb-fns') { if (e.key === 'Escape') { closePlotPanel(); e.preventDefault(); } return; }   // typing a graph's functions
     if (e.target === ta) {                      // typing on the board: only Escape and file shortcuts get through
       if (e.key === 'Escape') { commitText(); return; }
@@ -3655,12 +3853,15 @@
         return selectionChanged();
       }
       if (k === 'd' && selection.size && !sheetOpen()) { e.preventDefault(); return duplicateSelection(); }
-      const act = { z: e.shiftKey ? redo : undo, y: redo, s: e.shiftKey ? saveBoardTo : saveDefault, o: openBoard, g: ACTIONS.gallery, e: ACTIONS.export,
+      // (Browsers keep a few for themselves in an ordinary tab, Ctrl N among them; an installed app gets them all.)
+      const act = e.shiftKey && 'nmilpb'.includes(k) ? null : { z: e.shiftKey ? redo : undo, y: redo, s: e.shiftKey ? saveBoardTo : saveDefault, o: openBoard, g: ACTIONS.gallery, e: ACTIONS.export,
+        n: ACTIONS.new, m: ACTIONS.stickers, i: ACTIONS.import, l: ACTIONS.share, p: ACTIONS.settings, b: () => WB.buddy.toggle(),
         0: ACTIONS['zoom-100'], 1: ACTIONS['zoom-fit'], '=': ACTIONS['zoom-in'], '+': ACTIONS['zoom-in'], '-': ACTIONS['zoom-out'] }[k];
-      if (act) { e.preventDefault(); if (!sheetOpen() || k === 's') act(); }
+      if (act) { e.preventDefault(); if (!sheetOpen() || k === 's') { closePopovers(); act(); } }
       return;
     }
     if (e.altKey || sheetOpen()) return;
+    if (e.shiftKey && (k === 'n' || k === 'l')) { e.preventDefault(); closePopovers(); return k === 'n' ? ACTIONS.sheet() : ACTIONS['open-link'](); }
     if (e.code === 'Space') {
       if (document.activeElement === document.body) { e.preventDefault(); if (!spaceHeld) { spaceHeld = true; refreshTools(); } }
       return;
@@ -3673,6 +3874,7 @@
     else if (k === 'h') setTool('hand');
     else if (k === 'm') setTool('highlighter');
     else if (k === 'l') setTool('laser');
+    else if (k === 's') { e.preventDefault(); closePopovers(); ACTIONS.stickers(); }
     else if (k === '[' && isBrush()) nudgeSize(-1);
     else if (k === ']' && isBrush()) nudgeSize(1);
   });
@@ -3695,6 +3897,23 @@
   initUI();
   initStyleBar();
   initAi();
+  /* The study buddy (js/buddy.js): what it may see and do. Its changes go through the same steps
+     as the user's own (undo, autosave, the live board). */
+  WB.buddy.init({
+    doc, view,
+    size: () => ({ W, H }),
+    boardInfo: () => ({ created: doc.created, title: shownTitle(), gallery: WB.gallery.ref ? WB.gallery.ref.name : null, file: fileHandle ? fileHandle.name : null }),
+    laserColor: () => myLaserColor(),
+    pointer: buddyPointer,
+    record, changed, invalidate, undo, commitPending,
+    groupId: () => nextGroupId(),
+    addPage: () => (doc.pages.length ? addPage('bottom', true) : null),
+    animateView: (cx, cy, z) => animateView(cx, cy, z),
+    canvasColor: () => canvasColor(), isDark: (c) => isDark(c),
+    toast, ask, openAiSettings, aiError,
+    openBoard: () => openBoard(),
+    loadText: (text, handle, gref) => loadText(text, handle, gref),
+  });
   WB.onImageReady = invalidate;                             // a picture finished decoding: draw it
   // iPhone and iPad only offer files whose type the system knows, and .whtbd is not one of them,
   // so there the chooser takes any file and the app checks it after choosing.
@@ -3745,6 +3964,7 @@
     opening = false; restored = true;
     if (openingSaid) $('#toast').classList.remove('on');
     updateChrome();
+    WB.buddy.boardChanged();
   }).then(openShared);
   window.addEventListener('hashchange', openShared);
 

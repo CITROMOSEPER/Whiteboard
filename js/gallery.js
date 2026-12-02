@@ -979,9 +979,36 @@
     $('#g-grid').addEventListener('scroll', () => $('#g-menu').classList.remove('open'), { passive: true });
   }
 
+  /* The gallery board that was created at `created` (ms), wherever it is now (renamed or moved
+     since, too): { text, ref } or null. A file named `hint` is looked at first. Only the start of
+     each file is read until the one is found (the creation time is near the top of a .whtbd file). */
+  async function findBoard(created, hint) {
+    if ((await connect(true)) !== 'ready') return null;
+    const want = Number(created), seen = [];
+    const isIt = async (h) => {
+      const head = await (await h.getFile()).slice(0, 1200).text();
+      const m = /"created"\s*:\s*"([^"]+)"/.exec(head);
+      return !!m && Date.parse(m[1]) === want;
+    };
+    const walk = async (dir, depth) => {
+      const dirs = [];
+      for await (const [name, h] of dir.entries()) {
+        if (h.kind === 'directory') { if (depth < 12) dirs.push(h); continue; }
+        if (!name.toLowerCase().endsWith(EXT)) continue;
+        seen.push([dir, name, h]);
+        if (hint && sameName(name, hint) && (await isIt(h).catch(() => false))) return { dir, name, h };
+      }
+      for (const d of dirs) { const r = await walk(d, depth + 1); if (r) return r; }
+      return null;
+    };
+    let hit = await walk(root, 0);
+    for (let i = 0; !hit && i < seen.length; i++) if (await isIt(seen[i][2]).catch(() => false)) hit = { dir: seen[i][0], name: seen[i][1], h: seen[i][2] };
+    return hit ? { text: await (await hit.h.getFile()).text(), ref: { dir: hit.dir, name: hit.name } } : null;
+  }
+
   const inMode = (m, fn) => (...a) => { setMode(m); return fn(...a); };
   // A folder dragged in goes to the collection on screen, or to the boards when none is.
   const dropFolder = (h) => { if (!$('#gallery').classList.contains('open')) setMode('boards'); return useFolder(h); };
   WB.stickers = { open: inMode('stickers', open), save: saveSticker };
-  WB.gallery = { init, open: inMode('boards', open), save: inMode('boards', save), useFolder: dropFolder, canDrop, ref: null, /* the open board's file in the gallery: { dir, name } */ _clean: clean, _state: () => ({ kind, root: root && root.name, path: path.map((p) => p.label) }) };
+  WB.gallery = { init, open: inMode('boards', open), save: inMode('boards', save), findBoard: inMode('boards', findBoard), useFolder: dropFolder, canDrop, ref: null, /* the open board's file in the gallery: { dir, name } */ _clean: clean, _state: () => ({ kind, root: root && root.name, path: path.map((p) => p.label) }) };
 })();

@@ -4,6 +4,32 @@
   const WB = (window.WB = window.WB || {});
   const hyp = Math.hypot;
 
+  /* A rounded rectangle with squircle corners (G2: the curvature eases in from the straight
+     sides, no kink where they meet), for any sink with the canvas path interface. Each corner is
+     two cubics meeting on the diagonal, fitted to a superellipse of exponent 4 — the same shape as
+     CSS's corner-shape: squircle. r is the radius a circular corner would have; the squircle
+     reaches 1.6 times as far along the sides so it reads as the same size. */
+  WB.squircle = function (c, x, y, w, h, r) {
+    const R = Math.max(0, Math.min(r * 1.6, w / 2, h / 2));
+    if (!R) return c.rect(x, y, w, h);
+    const a = R * 0.6, b = R * 0.68, m = R * 0.84;   // distances from the corner's end point, toward the corner
+    const x1 = x + w, y1 = y + h;
+    c.moveTo(x + R, y);
+    c.lineTo(x1 - R, y);
+    c.bezierCurveTo(x1 - R + a, y, x1 - R + b, y, x1 - R + m, y + R - m);
+    c.bezierCurveTo(x1, y + R - b, x1, y + R - a, x1, y + R);
+    c.lineTo(x1, y1 - R);
+    c.bezierCurveTo(x1, y1 - R + a, x1, y1 - R + b, x1 - R + m, y1 - R + m);
+    c.bezierCurveTo(x1 - R + b, y1, x1 - R + a, y1, x1 - R, y1);
+    c.lineTo(x + R, y1);
+    c.bezierCurveTo(x + R - a, y1, x + R - b, y1, x + R - m, y1 - R + m);
+    c.bezierCurveTo(x, y1 - R + b, x, y1 - R + a, x, y1 - R);
+    c.lineTo(x, y + R);
+    c.bezierCurveTo(x, y + R - a, x, y + R - b, x + R - m, y + R - m);
+    c.bezierCurveTo(x + R - b, y, x + R - a, y, x + R, y);
+    c.closePath();
+  };
+
   /* ---- Stroke paths --------------------------------------------------
      A stroke is { tool, color, width, opacity, points:[x0,y0,x1,y1,...], smooth, closed }.
      trace() walks it into any sink with the canvas path interface, so the same

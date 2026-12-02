@@ -41,6 +41,11 @@
   let loading = false;             // joined, and the board hasn't arrived yet
   const colors = new Map();      // peer -> colour number
   let ptr = null, ptrSent = 0, ptrTimer = 0;
+  /* A study buddy (js/buddy.js) acts as part of the person it belongs to: what it writes is theirs.
+     Only its pointer is its own (a lighter shade of theirs), and the list of who's here shows it. */
+  let myBuddy = '';                // my buddy's name while it is out, else ''
+  const buddies = new Map();       // peer -> their buddy's name
+  let bptr = null, bptrSent = 0, bptrTimer = 0;
 
   const newer = (a, b) => !b || a.t > b.t || (a.t === b.t && a.p > b.p);
   const doc = () => host.doc;
@@ -77,8 +82,8 @@
     try {
       rm = await WB.p2p.join(r, {
         ice,
-        onPeer: (id) => { send({ k: 'hello', c: myColor, name: myName }, id); if (ptr) send(ptrMsg(), id); sendState(id); if (mine.size) send({ k: 'lock', ids: [...mine.keys()] }, id); if (myView) send({ k: 'view', id: myView }, id); host.peerJoined(); },
-        onLeave: (id) => { ghosts.delete(id); colors.delete(id); names.delete(id); host.peopleChanged(); dropLocks(id, true); host.pointer(id, null); host.peerLeft(); host.requestFrame(); },
+        onPeer: (id) => { send(helloMsg(), id); if (ptr) send(ptrMsg(), id); if (bptr) send(bptrMsg(), id); sendState(id); if (mine.size) send({ k: 'lock', ids: [...mine.keys()] }, id); if (myView) send({ k: 'view', id: myView }, id); host.peerJoined(); },
+        onLeave: (id) => { ghosts.delete(id); colors.delete(id); names.delete(id); buddies.delete(id); host.peopleChanged(); dropLocks(id, true); host.pointer(id, null); host.pointer(id + '~b', null); host.peerLeft(); host.requestFrame(); },
         onMessage: (id, m) => { if (room === rm) handle(id, m); },
         onStatus: (s) => { if (room === rm) { st = s; host.status(st); } },
         onProgress: (id, got, n) => { if (room === rm && loading) host.loading(got / n); },
@@ -94,7 +99,7 @@
     room = null; code = ''; seeds = null;
     clearTimeout(flushTimer); dirty.clear(); ghosts.clear(); ink = null;
     locks.clear(); mine.clear(); drags.clear(); typed.clear(); viewers.clear(); myView = null; clearTimeout(dragTimer); dragTimer = 0;
-    colors.clear(); names.clear();
+    colors.clear(); names.clear(); buddies.clear(); bptr = null; clearTimeout(bptrTimer); bptrTimer = 0;
     if (loading) { loading = false; host.loading(null); }
   }
   const on = () => !!room;
@@ -197,7 +202,19 @@
     } else if (m.k === 'img' && typeof m.key === 'string' && typeof m.src === 'string') gotImage(m.key, m.src);
     else if (m.k === 'ink') gotInk(from, m);
     else if (m.k === 'inkEnd') { const g = ghosts.get(from); if (g) g.end = Date.now(); host.requestFrame(); }
-    else if (m.k === 'hello') { names.set(from, cleanName(m.name)); gotColor(from, m.c); host.peopleChanged(); }
+    else if (m.k === 'hello') {
+      names.set(from, cleanName(m.name));
+      const b = cleanName(m.b);
+      if (b) buddies.set(from, b); else { buddies.delete(from); host.pointer(from + '~b', null); }
+      gotColor(from, m.c); host.peopleChanged();
+    }
+    else if (m.k === 'bptr') {
+      if (m.off || !buddies.has(from)) host.pointer(from + '~b', null);
+      else if (isFinite(m.x) && isFinite(m.y) && Math.abs(m.x) < 1e9 && Math.abs(m.y) < 1e9) {
+        const owner = nameOf(from);
+        host.pointer(from + '~b', { x: +m.x, y: +m.y, color: WB.buddyTint(colorOf(from)), name: owner ? buddies.get(from) + ' · ' + owner : buddies.get(from), buddy: true, pen: !!m.pen });
+      }
+    }
     else if (m.k === 'lock' && Array.isArray(m.ids)) gotLock(from, m.ids.slice(0, 100000));
     else if (m.k === 'unlock') dropLocks(from, false);
     else if (m.k === 'drag') gotDrag(from, m);
@@ -506,7 +523,7 @@
     let c = myColor === 0 && !used.has(0) ? 0 : 1;
     while (used.has(c) && c < COLORS.length - 1) c++;
     myColor = c;
-    send({ k: 'hello', c, name: myName });
+    send(helloMsg());
     host.colorChanged(c);
     host.peopleChanged();
   }
@@ -515,16 +532,46 @@
   const nameOf = (id) => names.get(id) || '';
   function setName(n) {
     myName = cleanName(n);
-    if (room) send({ k: 'hello', c: myColor, name: myName });
+    if (room) send(helloMsg());
     host.peopleChanged();
   }
-  /* Everyone here (me first), with their colour and name, in colour order (red, who started it, first). */
+  const helloMsg = () => ({ k: 'hello', c: myColor, name: myName, b: myBuddy || undefined });
+  /* My study buddy came out (its name) or went away (''). */
+  function setBuddy(n) {
+    n = cleanName(n);
+    if (n === myBuddy) return;
+    myBuddy = n;
+    if (!n) buddyPointer(null);
+    if (room) send(helloMsg());
+    host.peopleChanged();
+  }
+  const bptrMsg = () => ({ k: 'bptr', x: bptr.x, y: bptr.y, pen: bptr.pen });
+  /* My buddy's pointer, in board coordinates (null: not pointing), like mine; pen: it is writing or drawing. */
+  function buddyPointer(p) {
+    if (!room) return;
+    if (!p) {
+      if (bptr) { bptr = null; clearTimeout(bptrTimer); bptrTimer = 0; send({ k: 'bptr', off: 1 }); }
+      return;
+    }
+    bptr = { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, pen: p.pen ? 1 : undefined };
+    if (bptrTimer) return;
+    const go = () => { bptrTimer = 0; if (bptr) { bptrSent = performance.now(); send(bptrMsg()); } };
+    const wait = 33 - (performance.now() - bptrSent);
+    if (wait <= 0) go(); else bptrTimer = setTimeout(go, wait);
+  }
+  /* Everyone here (me first), with their colour and name, in colour order (red, who started it, first).
+     buddy: the name of their study buddy, when it is out. */
   function people() {
-    const list = [{ me: true, color: COLORS[myColor == null ? 0 : myColor], index: myColor == null ? 0 : myColor, name: myName }];
-    for (const [id, c] of colors) list.push({ id, color: COLORS[c == null ? 0 : c], index: c == null ? 0 : c, name: nameOf(id) });
+    const list = [{ me: true, color: COLORS[myColor == null ? 0 : myColor], index: myColor == null ? 0 : myColor, name: myName, buddy: myBuddy }];
+    for (const [id, c] of colors) list.push({ id, color: COLORS[c == null ? 0 : c], index: c == null ? 0 : c, name: nameOf(id), buddy: buddies.get(id) || '' });
     return list.sort((a, b) => a.index - b.index || (a.me ? -1 : b.me ? 1 : 0));
   }
   const colorOf = (id) => { const c = colors.get(id); return COLORS[c == null ? 0 : c]; };
+  /* A study buddy's colour: its person's, mixed 45 % of the way to white. */
+  WB.buddyTint = (hex) => {
+    const c = parseInt(String(hex).slice(1), 16), m = (v) => Math.round(v + (255 - v) * 0.45);
+    return '#' + [m(c >> 16), m((c >> 8) & 255), m(c & 255)].map((v) => v.toString(16).padStart(2, '0')).join('');
+  };
   /* My laser pointer, in board coordinates (null when I'm not pointing), ~30 times a second at most. */
   /* On a graph I'm exploring, p is { g: the graph, mx, my } in its maths coordinates: the others see
      the pointer on the same spot of the curve, whatever part of the graph they are looking at. */
@@ -545,7 +592,7 @@
 
   WB.live = {
     init(h) { host = h; },
-    people, setName, myName: () => myName,
+    people, setName, myName: () => myName, setBuddy, buddyPointer,
     start, stop, on, touch, changed, streamInk, inkGhosts, pointer,
     hold, release, heldByOther, moveHeld, editHeld, typing, held, view,
     /* My pointer colour on the live board (red until I have one). */

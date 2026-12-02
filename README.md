@@ -6,7 +6,9 @@ Tutorials and an overview: **https://citromoseper.github.io/Whiteboard-site/**
 
 A fast, free whiteboard for pen, touch and mouse that runs in your browser. Nothing to download, no account. It borrows the best ideas from Procreate (shapes that snap clean, colours you drag into a shape to fill it) and wraps them in a calm, glass-style interface.
 
-**New: AI for handwriting.** Select what you wrote and tidy it into typed text with proper maths, solve an equation with the steps shown, or turn a function into a graph you can explore. It uses your own API key, which [never leaves your device](#your-api-key-is-safe).
+**New: a study buddy.** Nova sits in the corner of the board and chats with you about what's on it: it points things out with its own laser pointer, writes hints and steps beside your work, and draws arrows, circles and graphs. See [Study buddy](#study-buddy).
+
+**AI for handwriting.** Select what you wrote and tidy it into typed text with proper maths, solve an equation with the steps shown, or turn a function into a graph you can explore. It uses your own API key, which [never leaves your device](#your-api-key-is-safe).
 
 It works on computers, tablets and phones, in 14 languages, and keeps working offline once it has been opened. Your browser may offer to **install** it (an app icon and its own window); that is optional.
 
@@ -18,6 +20,7 @@ It works on computers, tablets and phones, in 14 languages, and keeps working of
 - [Text and handwriting](#text-and-handwriting)
 - [Selecting and changing things](#selecting-and-changing-things)
 - [AI: tidy up, solve, plot](#ai-tidy-up-solve-plot)
+- [Study buddy](#study-buddy)
 - [Pictures](#pictures)
 - [Sheets and PDFs](#sheets-and-pdfs)
 - [Stickers](#stickers)
@@ -33,6 +36,8 @@ It works on computers, tablets and phones, in 14 languages, and keeps working of
 ## Drawing
 
 The dock at the bottom holds the tools and colours; the panel on the left sets the brush.
+
+**Put them where you like.** Grab the dock or the brush panel by its body (anywhere between the buttons) and drag it: let go and it docks at the nearest edge of the screen. At the left or right it stands upright, at the top or bottom it lies flat (the sliders then slide sideways). At the top, a panel that fits between the title and the undo buttons sits in that row; otherwise it goes just below them. When both are at the same edge they stack, the dock nearest the edge. Where you put them is remembered.
 
 - **Pen and eraser.** Drag the left sliders to set **thickness** and **opacity**; a preview shows the result.
 - **Erasing stays with what you erased.** Erase part of a line and that part is gone from the line itself: move, resize, turn or duplicate the line and the erased part goes with it (a copy is erased the same way), and it never uncovers or hides anything else. Erase a line completely and it is removed. Selecting only needs the part that is left: tap it, or loop around just the visible part.
@@ -57,7 +62,9 @@ The dock at the bottom holds the tools and colours; the panel on the left sets t
 
 Choose the select tool (the arrow), then tap something, or drag a loop around several things.
 
-**Without switching tools:** with the pen or highlighter, press and keep still for a moment (1 second; change it in **Settings → Select delay**, or turn it off with **Settings → Press and hold to select**). A lasso starts: draw round what to select. The select tool stays chosen while something is selected, and the pen comes back as soon as nothing is (tap an empty spot).
+**Without switching tools:** with the pen or highlighter, press and keep still for a moment (1 second; change it in **Settings → Select delay**, or turn it off with **Settings → Press and hold to select**). A lasso starts: draw round what to select. A little wander while you wait is fine, and any ink it left is removed when the lasso starts. The select tool stays chosen while something is selected, and the pen comes back as soon as nothing is (tap an empty spot).
+
+**Or double-tap it:** with the pen or highlighter, double-tap something to select it (keep the pen down after the second tap to drag it straight away). The dot the first tap left is removed. Turn it off with **Settings → Double-tap to select**.
 
 - **Move:** drag inside the frame.
 - **Resize:** drag a **corner** to keep the shape, or a **side** to stretch it.
@@ -113,6 +120,28 @@ The provider may charge your key for each use. Gemini has a free tier.
 5. **Select it** with the select tool (a loop around it), press **AI**, and choose **Solve**, **Tidy up** or **Plot**. A few seconds later the result appears, and **Undo** brings the handwriting back if you change your mind.
 
 **Other providers.** OpenAI and Claude work the same way. **Other** takes any OpenAI-compatible server address, such as OpenRouter, or a model running on your own computer with Ollama or LM Studio (then nothing leaves your computer at all).
+
+## Study buddy
+
+**Menu → Study buddy** (or **Ctrl B**) brings out **Nova**, a little spark in nerd glasses that sits in the bottom right corner. Its eyes follow what you do. Tap it to open its chat, and tap it again (or press Esc) to close it. The chat window opens beside Nova, on whichever side has room.
+
+Dragging Nova does more than move it:
+
+- **Drop it on something** on the board (an exercise, a drawing, a picture) and its chat opens about that thing, with its pointer circling it: **Solve it**, **Explain it**, **Check my working**, or type your own question. Nova then goes back to its place.
+- **Push it against an edge** of the screen and it parks there, half hidden, peeking in at what you're doing. It slides along the edge out of the way of the bars and the dock.
+- **Flick it** towards a side and it flies off the screen and hides. **Hide Nova** in the chat list does the same. **Menu → Study buddy** brings it back.
+- **Put it down anywhere else** and it stays there.
+- **Drop files on it** (or on its open chat): pictures, or a PDF's first pages, go with your next question without being put on the board.
+
+Nova sees the board the way you do and can act on it like someone sitting next to you (maths in its answers is shown typeset):
+
+- **It points.** In its answers, parts of the board are underlined: tap one and Nova's laser pointer circles that part, moving the view there first if it is off screen. If you have moved it since, the pointer finds it where it is now. Tapping an answer in which Nova wrote or drew something circles what it made. Nova's pointer is a lighter shade of yours, with a ring around it.
+- **It writes and draws** next to your work, never over it: hints and steps in a handwriting font (with typeset maths), arrows, circles, boxes, underlines, highlighting, graphs, and drawings of its own (diagrams such as a Venn diagram, shapes, simple sketches), which arrive as one group you can move. Everything it adds in one answer is **one undo step**. It can rub out what it wrote itself, but never anything else.
+- **Chats are kept per board.** The button at the top left of the chat lists them: this board's first, then other boards'. Opening a chat from another board offers to open that board, from the gallery or, for a board saved as a file, from the file chooser. **+ New** starts a new chat.
+- **On a live board** everyone can have their own buddy. Whatever it writes counts as yours (and reaches everyone as yours), everyone sees its pointer with its name, and the list of who's here shows it under you. It sees the whole board, others' work included, and sends a picture of it to your AI provider when you ask it something.
+- **It keeps out of the way:** it can't be put on the bars, the dock or the sliders, and it fades while you draw a stroke.
+
+Nova uses the same provider and key as the AI actions (**Settings → AI**). Each message sends a picture of your screen (with a small id tag on each thing, so Nova can name exactly what it means) and a list of what's on the board, so it costs a little more than an AI action. Chats are stored only in this browser.
 
 ## Pictures
 
@@ -178,6 +207,8 @@ The **menu** (top left) holds everything about files.
 | **Import…** | Brings a picture, or a PDF's pages as pictures, onto the board, as they look (exports of a board too). |
 | **Share link…** | Makes a link that opens a copy of the board (see below). |
 | **Open share link…** | Opens a link someone sent you by pasting it, handy in the installed app, which has no address bar. |
+| **Study buddy** | Brings out Nova and opens its chat (see [Study buddy](#study-buddy)). |
+| **Settings…** | Appearance, drawing, AI, live boards. |
 
 **Ctrl S** saves to wherever the board was saved last (its file, or the gallery).
 
@@ -298,21 +329,26 @@ On some Windows setups, Chrome's file dialogs cancel themselves on screens with 
 | --- | --- |
 | Pen / Eraser / Text / Select | `P` / `E` / `T` / `V` |
 | Highlighter / Laser pointer | `M` / `L` |
+| Stickers | `S` or `Ctrl M` |
 | Move the board | `H`, or hold `Space` |
 | Thinner / thicker brush | `[` / `]` |
 | Undo / Redo | `Ctrl Z` / `Ctrl Shift Z` (or `Ctrl Y`) |
 | Select all | `Ctrl A` |
 | Duplicate selection | `Ctrl D` |
 | Delete selection | `Delete` or `Backspace` |
+| New board / New sheet… | `Ctrl N` / `Shift N` |
 | Gallery | `Ctrl G` |
 | Save (file or gallery) | `Ctrl S` |
 | Save as… | `Ctrl Shift S` |
 | Open from… | `Ctrl O` |
-| Export | `Ctrl E` |
+| Export / Import | `Ctrl E` / `Ctrl I` |
+| Share link… / Open share link… | `Ctrl L` / `Shift L` |
+| Settings | `Ctrl P` |
+| Study buddy (open or close its chat) | `Ctrl B` |
 | Zoom in / out | `Ctrl +` / `Ctrl -` |
 | Actual size / Fit to content | `Ctrl 0` / `Ctrl 1` |
 
-On a Mac, use `Cmd` in place of `Ctrl`.
+On a Mac, use `Cmd` in place of `Ctrl`. In a browser tab, the browser keeps `Ctrl N` (a new window) for itself; it works in the installed app. The menu shows the shortcuts once the app has seen a keyboard (a mouse or touchpad, or a key pressed).
 
 ---
 

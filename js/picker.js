@@ -124,6 +124,15 @@
   /* ---- Open / close -------------------------------------------------- */
   function place() {
     const r = cur.anchor.getBoundingClientRect(), pw = el.offsetWidth, ph = el.offsetHeight, mid = r.left + r.width / 2;
+    // Opened from the dock standing at the left or right edge: beside it, not over it.
+    const dock = cur.anchor.closest('[data-edge]'), side = dock && dock.dataset.edge;
+    if (side === 'left' || side === 'right') {
+      const sx = side === 'left' ? r.right + 12 : r.left - pw - 12, my = r.top + r.height / 2;
+      const sy = clamp(my - ph / 2, 8, Math.max(8, innerHeight - ph - 8));
+      el.style.left = clamp(sx, 8, Math.max(8, innerWidth - pw - 8)) + 'px'; el.style.top = sy + 'px';
+      el.style.transformOrigin = `${side === 'left' ? -12 : pw + 12}px ${my - sy}px`;
+      return;
+    }
     const x = clamp(mid - pw / 2, 8, Math.max(8, innerWidth - pw - 8));
     let y = r.top - ph - 12, above = true;
     if (y < 8) { y = r.bottom + 12; above = false; }

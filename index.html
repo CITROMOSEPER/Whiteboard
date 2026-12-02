@@ -91,7 +91,7 @@
   <button class="ibtn tool" data-tool="text" data-i18n-label="text" data-i18n-title="text" data-keys="T" aria-pressed="false">
     <svg viewBox="0 0 24 24"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
   </button>
-  <button class="ibtn" id="btn-sticker" data-i18n-label="addSticker" data-i18n-title="addSticker" aria-haspopup="dialog">
+  <button class="ibtn" id="btn-sticker" data-i18n-label="addSticker" data-i18n-title="addSticker" data-keys="S" aria-haspopup="dialog">
     <svg viewBox="0 0 24 24"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9.5L21 14.5V5a2 2 0 0 0-2-2z"/><path d="M14.5 21v-4.5a2 2 0 0 1 2-2H21"/><path d="M8.5 9.5h.01M14.5 9.5h.01"/><path d="M8.5 13.5c1.8 1.6 4.2 1.6 6 0"/></svg>
   </button>
   <button class="ibtn tool" data-tool="select" data-i18n-label="select" data-i18n-title="select" data-keys="V" aria-pressed="false">
@@ -202,8 +202,8 @@
   <button class="mi" id="people-share"><span data-i18n="mShare"></span></button>
 </div>
 <div class="glass menu" id="menu" role="menu">
-  <button class="mi" role="menuitem" data-act="new"><span data-i18n="mNew"></span></button>
-  <button class="mi" role="menuitem" data-act="sheet"><span data-i18n="mNewSheet"></span></button>
+  <button class="mi" role="menuitem" data-act="new"><span data-i18n="mNew"></span><kbd>Ctrl N</kbd></button>
+  <button class="mi" role="menuitem" data-act="sheet"><span data-i18n="mNewSheet"></span><kbd>⇧ N</kbd></button>
   <hr>
   <button class="mi" role="menuitem" data-act="gallery"><span data-i18n="mGallery"></span><kbd>Ctrl G</kbd></button>
   <button class="mi" role="menuitem" data-act="save-file" id="mi-save-file" hidden><span></span><kbd>Ctrl S</kbd></button>
@@ -211,14 +211,17 @@
   <button class="mi" role="menuitem" data-act="save-to"><span data-i18n="mSaveTo"></span><kbd>Ctrl ⇧ S</kbd></button>
   <button class="mi" role="menuitem" data-act="open"><span data-i18n="mOpenFrom"></span><kbd>Ctrl O</kbd></button>
   <hr>
-  <button class="mi" role="menuitem" data-act="stickers"><span data-i18n="mStickersMenu"></span></button>
+  <button class="mi" role="menuitem" data-act="stickers"><span data-i18n="mStickersMenu"></span><kbd>Ctrl M</kbd></button>
   <hr>
   <button class="mi" role="menuitem" data-act="export"><span data-i18n="mExport"></span><kbd>Ctrl E</kbd></button>
-  <button class="mi" role="menuitem" data-act="import"><span data-i18n="mImport"></span></button>
-  <button class="mi" role="menuitem" data-act="share"><span data-i18n="mShare"></span></button>
-  <button class="mi" role="menuitem" data-act="open-link"><span data-i18n="mOpenLink"></span></button>
+  <button class="mi" role="menuitem" data-act="import"><span data-i18n="mImport"></span><kbd>Ctrl I</kbd></button>
   <hr>
-  <button class="mi" role="menuitem" data-act="settings"><span data-i18n="mSettings"></span></button>
+  <button class="mi" role="menuitem" data-act="share"><span data-i18n="mShare"></span><kbd>Ctrl L</kbd></button>
+  <button class="mi" role="menuitem" data-act="open-link"><span data-i18n="mOpenLink"></span><kbd>⇧ L</kbd></button>
+  <hr>
+  <button class="mi" role="menuitem" data-act="buddy"><span data-i18n="mBuddy"></span><kbd>Ctrl B</kbd></button>
+  <hr>
+  <button class="mi" role="menuitem" data-act="settings"><span data-i18n="mSettings"></span><kbd>Ctrl P</kbd></button>
 </div>
 
 <div class="glass menu" id="zoom-menu" role="menu">
@@ -310,6 +313,10 @@
         <div><label for="select-delay" data-i18n="selectDelay"></label><p class="note" data-i18n="selectDelayNote"></p></div>
         <span class="num"><input type="number" id="select-delay" min="0.2" max="10" step="0.1" value="1" inputmode="decimal"><i>s</i></span>
       </div>
+      <div class="row">
+        <div><span id="lbl-dblsel" data-i18n="doubleSelect"></span><p class="note" data-i18n="doubleSelectNote"></p></div>
+        <button class="switch" role="switch" data-switch="doubleSelect" aria-labelledby="lbl-dblsel"></button>
+      </div>
     </div>
     <div class="group">
       <div class="row">
@@ -378,7 +385,7 @@
     <!-- Credits and version. VERSION RULE (see CLAUDE.md): YYYY.MM.DD.NN, NN = that day's release count. -->
     <footer class="credits">
       <p>Nemes Dániel © 2026-now</p>
-      <p id="app-version">version: 2026.11.30.01.</p>
+      <p id="app-version">version: 2026.12.02.01.</p>
       <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a></p>
     </footer>
   </div>
@@ -550,6 +557,62 @@
   </div>
 </div>
 
+<!-- Study buddy (js/buddy.js): the mascot, and the chat that opens from it -->
+<button id="buddy" data-i18n-label="bOpenChat" aria-haspopup="dialog" aria-expanded="false" hidden>
+  <!-- Nova: a spark (the usual sign of AI), made friendly with round tips, nerd glasses and a grin. -->
+  <svg viewBox="0 0 48 48" aria-hidden="true">
+    <ellipse class="bd-shadow" cx="24" cy="45.2" rx="10" ry="1.7"/>
+    <g class="bd-body">
+      <path class="bd-edge" d="M24 4.8Q28.9 19.1 43.2 24Q28.9 28.9 24 43.2Q19.1 28.9 4.8 24Q19.1 19.1 24 4.8Z"/>
+      <path class="bd-fill" d="M24 4.8Q28.9 19.1 43.2 24Q28.9 28.9 24 43.2Q19.1 28.9 4.8 24Q19.1 19.1 24 4.8Z"/>
+      <path class="bd-shine" d="M21.6 13.4q1-2 2.3-3.6"/>
+      <circle class="bd-cheek" cx="16.6" cy="29.4" r="1.9"/><circle class="bd-cheek" cx="31.4" cy="29.4" r="1.9"/>
+      <g class="bd-glasses">
+        <path class="bd-arm" d="M14.4 23.2 11.6 22M33.6 23.2l2.8-1.2"/>
+        <circle class="bd-lens" cx="19.1" cy="23.6" r="4.6"/><circle class="bd-lens" cx="28.9" cy="23.6" r="4.6"/>
+        <path class="bd-arm" d="M23.6 23.1q.4-.7.8 0"/>
+        <g class="bd-look"><g class="bd-eyes">
+          <circle class="bd-pupil" cx="19.1" cy="23.8" r="2"/><circle class="bd-pupil" cx="28.9" cy="23.8" r="2"/>
+          <circle class="bd-glint" cx="19.8" cy="23" r=".65"/><circle class="bd-glint" cx="29.6" cy="23" r=".65"/>
+        </g></g>
+        <path class="bd-flare" d="M16.2 21.4q.8-1.5 2.4-1.9M26 21.4q.8-1.5 2.4-1.9"/>
+      </g>
+      <path class="bd-mouth" d="M20.8 30.4q3.2 3.9 6.4 0z"/>
+      <path class="bd-teeth" d="M22.9 30.5h1v1.3h-1zM24.1 30.5h1v1.3h-1z"/>
+    </g>
+    <g class="bd-dots"><circle cx="38.5" cy="10.5" r="1.7"/><circle cx="42.6" cy="7.4" r="1.7"/><circle cx="46.6" cy="4.3" r="1.7"/></g>
+  </svg>
+</button>
+<section class="glass" id="buddy-panel" role="dialog" aria-labelledby="bp-name">
+  <header class="bp-head">
+    <button class="ibtn" id="bp-side" data-i18n-label="bChats" data-i18n-title="bChats" aria-controls="bp-drawer" aria-expanded="false">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9.5 4v16"/></svg>
+    </button>
+    <div class="bp-title"><b id="bp-name"></b><span id="bp-sub"></span></div>
+    <button class="bp-newbtn" id="bp-new" data-i18n-label="bNewChat" data-i18n-title="bNewChat">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="bNew"></span>
+    </button>
+    <button class="ibtn" id="bp-close" data-i18n-label="bClose" data-i18n-title="bClose">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </header>
+  <div class="bp-body">
+    <div id="bp-log" role="log" aria-live="polite"></div>
+    <nav id="bp-drawer" data-i18n-label="bChats">
+      <div id="bp-list"></div>
+      <button class="bp-hide" id="bp-hide"><svg viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c5 0 8.6 4.2 9.8 6.1a1.7 1.7 0 0 1 0 1.8 17 17 0 0 1-3 3.5M6.6 6.6A16.6 16.6 0 0 0 2.2 11a1.7 1.7 0 0 0 0 1.9C3.4 14.8 7 19 12 19a9.9 9.9 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><span id="bp-hide-label"></span></button>
+    </nav>
+  </div>
+  <div id="bp-files" hidden></div>
+  <form id="bp-form" autocomplete="off">
+    <textarea id="bp-input" rows="1" spellcheck="true" autocomplete="off"></textarea>
+    <button class="ibtn" id="bp-send" type="submit" data-i18n-label="bSend" data-i18n-title="bSend">
+      <svg class="bp-go" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+      <svg class="bp-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/></svg>
+    </button>
+  </form>
+</section>
+
 <div class="glass" id="toast" role="status" aria-live="polite"><span id="toast-text"></span><button id="toast-action" hidden></button></div>
 <div id="drop-blob" aria-hidden="true"><i></i></div>
 <input type="file" id="file-input" accept=".whtbd,.WHTBD,.json,application/json,.pdf,application/pdf,.png,.jpg,.jpeg,.webp,.bmp,.svg,image/png,image/jpeg,image/webp,image/bmp,image/svg+xml" hidden>
@@ -574,6 +637,7 @@
 <script src="js/qr.js"></script>
 <script src="js/p2p.js"></script>
 <script src="js/live.js"></script>
+<script src="js/buddy.js"></script>
 <script src="js/pdf.js"></script>
 <script src="js/app.js"></script>
 </body>
