@@ -2302,6 +2302,7 @@
   function applyLang() {
     WB.setLang(settings.lang || WB.systemLang());
     WB.localize();
+    if (WB.sync) WB.sync.render();
     const cur = WB.LANGS.find((l) => l[0] === WB.lang()), en = cur[0] === 'en';
     // Everything about language is shown in the active language and in English.
     $('#lang-title').textContent = $('#lbl-lang').textContent = en ? 'Language' : tr('language') + ' · Language';
@@ -2444,14 +2445,17 @@
     if (e.pointerType === 'mouse' && e.button === 2) return;
     e.preventDefault();
     if (opening) { if (!openingSaid) { openingSaid = true; toast(tr('tOpening'), null, null, 60000); } return; }   // see restoreBoard
-    if (e.wbClosedPicker) return;                             // a press beside the colour mixer only closes it (no ink)
+    // A press beside an open menu or the colour mixer only closes it: no ink, no other effect.
+    if (e.wbClosedPicker || e.wbClosedPopup) return;
     closePopovers(); stopMotion();
     textClosed = !!edit;                        // (this press only finishes the text being typed: see beginTool)
+    const typing = !!edit;
     if (edit) commitText();
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    if (typing) return;                         // a press beside the text being typed only finishes it (no ink)
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     const now = performance.now();
-    if (plotPanelFor) closePlotPanel();
+    if (plotPanelFor) { closePlotPanel(); return; }          // likewise beside a graph's panel
     // A graph open for exploring: pointers inside it move and zoom its view (any tool); a press outside closes it.
     if (plotActive && !doc.strokes.includes(plotActive)) exitPlot();
     if (plotActive && !(e.pointerType === 'touch' && (penDown || now - lastPen < 400))) {
@@ -2459,7 +2463,7 @@
         if (e.pointerType === 'pen') { penDown = true; lastPen = now; }
         return beginPlotDrag(e);
       }
-      if (!mode) exitPlot();
+      if (!mode) { exitPlot(); return; }                     // and beside a graph open for exploring
     }
 
     // A snapped shape still in hand: another finger snaps its angle (see shapeAngle), it never pinches.
@@ -3382,7 +3386,10 @@
     });
   }
   document.addEventListener('pointerdown', (e) => {
-    if (!e.target.closest('.menu, #btn-menu, #btn-zoom, #tb-font, #lang-btn, #sel-ai, #ai-list, #ai-model, #live-pill, #nav-path')) closePopovers();
+    if (!e.target.closest('.menu, #btn-menu, #btn-zoom, #tb-font, #lang-btn, #sel-ai, #ai-list, #ai-model, #live-pill, #nav-path')) {
+      if (document.querySelector('.menu.open')) e.wbClosedPopup = true;   // (the board then ignores this press: it only closes the menu)
+      closePopovers();
+    }
   }, true);
 
   function openSheet(id) { closePopovers(); closeSheets(); $(id).classList.add('open'); const f = $('[data-close]', $(id)); if (f) f.focus({ preventScroll: true }); }
@@ -4590,6 +4597,21 @@
     filesCopy: () => IOS && settings.filesCopy,
     canvasColor: () => canvasColor(),
     toast, report, openSheet, closeSheets,
+  });
+  /* Cloud sync (js/sync.js): a board arriving from another device, for the board on screen. */
+  WB.sync.init({
+    toast, report,
+    // Shown at once when nothing on it is unsaved (and no live board or item inside is open); false otherwise.
+    reloadBoard: (text, gref) => {
+      if (unsaved || WB.live.on() || nav.length) return false;
+      let d;
+      try { d = WB.parse(text); } catch (e) { return false; }
+      replaceBoard({ title: d.title, created: d.created, strokes: d.strokes, pages: d.pages, handle: null, gref }, tr('syncBoardUpdated'));
+      saveTarget = 'gallery'; markSaved();
+      titleEl.value = shownTitle(); updateChrome();
+      return true;
+    },
+    loadBoard: (text, gref) => loadText(text, null, gref),
   });
   initUI();
   initStyleBar();

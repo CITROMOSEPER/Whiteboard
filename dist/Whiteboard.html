@@ -692,6 +692,11 @@ body.pipetting #canvas { cursor: crosshair; }
 #ai-group .row-top a { font-size: 0.8125rem; color: var(--accent); text-decoration: none; }
 #ai-group .row-top a:not([href]) { display: none; }
 #ai-group .pill-btn { height: 28px; padding: 0 10px; font-size: 0.8125rem; }
+#sync-status { margin: 0; line-height: 1.4; }
+#sync-status:empty { display: none; }
+#sync-status .sync-err { color: #ff3b30; font-size: 0.75rem; user-select: text; -webkit-user-select: text; }
+.sync-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.sync-btns:empty { display: none; }
 #ai-group > .note { min-height: 0; }
 #ai-provider button { white-space: nowrap; }
 #plot-bar {
@@ -1326,6 +1331,15 @@ button.bp-acts:hover { color: var(--ink); }
       </div>
     </div>
 
+    <h3 data-i18n="syncTitle"></h3>
+    <div class="group" id="sync-group">
+      <div class="row col">
+        <p id="sync-status"></p>
+        <div class="sync-btns" id="sync-btns"></div>
+        <p class="note" id="sync-note"></p>
+      </div>
+    </div>
+
     <h3 id="ai-title" data-i18n="aiTitle"></h3>
     <div class="group" id="ai-group">
       <div class="row col">
@@ -1374,7 +1388,7 @@ button.bp-acts:hover { color: var(--ink); }
     <!-- Credits and version. VERSION RULE (see CLAUDE.md): YYYY.MM.DD.NN, NN = that day's release count. -->
     <footer class="credits">
       <p>Nemes Dániel © 2026-now</p>
-      <p id="app-version">version: 2026.12.04.01.</p>
+      <p id="app-version">version: 2026.12.04.02.</p>
       <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a></p>
     </footer>
   </div>
@@ -3186,6 +3200,22 @@ button.bp-acts:hover { color: var(--ink); }
   D.ja.hierDeleteAsk = "{t} と中身をすべて削除しますか？元に戻すで復元できます。";
   D.ar.hierDeleteAsk = "حذف {t} وكل ما بداخله؟ التراجع يعيده.";
   D.hi.hierDeleteAsk = "{t} और उसके अंदर का सब कुछ हटाएँ? पूर्ववत करने से वापस आ जाएगा।";
+
+  /* Cloud sync (js/sync.js). */
+  Object.assign(D.en, {"syncTitle": "Sync", "syncNote": "Keeps your gallery and stickers the same on all your devices, through your own Dropbox or Google Drive. Boards go straight from this browser to your account; no other server sees them.", "syncLocal": "Sync works in the web version of the app, not in a file opened from disk.", "syncOff": "Off. Connect an account to have the same gallery on your other devices.", "syncDropbox": "Connect Dropbox", "syncDrive": "Connect Google Drive", "syncNow": "Sync now", "syncDisconnect": "Disconnect", "syncReconnect": "Reconnect", "syncing": "Syncing…", "syncOffline": "Offline. Syncs when you’re back online.", "syncPaused": "Paused: sign in again to keep syncing.", "syncError": "The last sync failed. It will try again.", "syncSetup": "Open the gallery once on this device to choose where it lives; then it syncs.", "syncDone": "Synced {t}", "syncOn": "Connected", "syncJustNow": "just now", "syncConnected": "Connected to {p}. Syncing your gallery…", "syncDisconnected": "Disconnected from {p}. Your boards stay on this device and in {p}.", "syncExpired": "Sync with {p} is paused. Sign in again to continue.", "syncSignInFail": "Couldn’t sign in", "syncCancelled": "Sign-in cancelled.", "syncClose": "Connected. You can close this window.", "syncTryAgain": "Getting Google’s sign-in ready. Tap again in a moment.", "syncDriveScope": "Whiteboard needs permission to see the files it creates. Tick that box and try again.", "syncCopyName": "{t} (other device)", "syncBoardUpdated": "Updated from another device", "syncBoardChanged": "This board was changed on another device.", "syncLoad": "Show it"});
+  Object.assign(D.hu, {"syncTitle": "Szinkronizálás", "syncNote": "A galériád és a matricáid minden eszközödön ugyanazok lesznek, a saját Dropboxodon vagy Google Drive-odon keresztül. A táblák közvetlenül ebből a böngészőből kerülnek a fiókodba; más szerver nem látja őket.", "syncLocal": "A szinkronizálás az alkalmazás webes változatában működik, nem a lemezről megnyitott fájlban.", "syncOff": "Kikapcsolva. Kapcsolj össze egy fiókot, hogy a többi eszközödön is ugyanez a galéria legyen.", "syncDropbox": "Dropbox csatlakoztatása", "syncDrive": "Google Drive csatlakoztatása", "syncNow": "Szinkronizálás most", "syncDisconnect": "Leválasztás", "syncReconnect": "Újracsatlakozás", "syncing": "Szinkronizálás…", "syncOffline": "Nincs internet. Ha újra lesz, szinkronizál.", "syncPaused": "Szünetel: jelentkezz be újra a folytatáshoz.", "syncError": "Az utolsó szinkronizálás nem sikerült. Újra próbálkozik.", "syncSetup": "Nyisd meg egyszer a galériát ezen az eszközön, és válaszd ki, hol legyen; utána szinkronizál.", "syncDone": "Szinkronizálva: {t}", "syncOn": "Csatlakoztatva", "syncJustNow": "az imént", "syncConnected": "Csatlakoztatva: {p}. A galéria szinkronizálása…", "syncDisconnected": "Leválasztva: {p}. A tábláid megmaradnak ezen az eszközön és a(z) {p} tárhelyen is.", "syncExpired": "A szinkronizálás ({p}) szünetel. A folytatáshoz jelentkezz be újra.", "syncSignInFail": "Nem sikerült bejelentkezni", "syncCancelled": "A bejelentkezés megszakadt.", "syncClose": "Csatlakoztatva. Ezt az ablakot bezárhatod.", "syncTryAgain": "A Google bejelentkezés készül. Koppints újra egy pillanat múlva.", "syncDriveScope": "A Whiteboardnak engedély kell az általa létrehozott fájlok eléréséhez. Jelöld be azt a négyzetet, és próbáld újra.", "syncCopyName": "{t} (másik eszköz)", "syncBoardUpdated": "Frissítve egy másik eszközről", "syncBoardChanged": "Ezt a táblát egy másik eszközön módosították.", "syncLoad": "Mutasd"});
+  Object.assign(D.de, {"syncTitle": "Synchronisierung", "syncNote": "Hält deine Galerie und Sticker auf all deinen Geräten gleich, über deine eigene Dropbox oder dein Google Drive. Tafeln gehen direkt von diesem Browser in dein Konto; kein anderer Server sieht sie.", "syncLocal": "Die Synchronisierung funktioniert in der Webversion der App, nicht in einer von der Festplatte geöffneten Datei.", "syncOff": "Aus. Verbinde ein Konto, um dieselbe Galerie auf deinen anderen Geräten zu haben.", "syncDropbox": "Dropbox verbinden", "syncDrive": "Google Drive verbinden", "syncNow": "Jetzt synchronisieren", "syncDisconnect": "Trennen", "syncReconnect": "Erneut verbinden", "syncing": "Wird synchronisiert…", "syncOffline": "Offline. Synchronisiert, sobald du wieder online bist.", "syncPaused": "Pausiert: Melde dich erneut an, um weiter zu synchronisieren.", "syncError": "Die letzte Synchronisierung ist fehlgeschlagen. Sie wird erneut versucht.", "syncSetup": "Öffne die Galerie einmal auf diesem Gerät, um ihren Ort zu wählen; dann wird sie synchronisiert.", "syncDone": "Synchronisiert {t}", "syncOn": "Verbunden", "syncJustNow": "gerade eben", "syncConnected": "Mit {p} verbunden. Deine Galerie wird synchronisiert…", "syncDisconnected": "Von {p} getrennt. Deine Tafeln bleiben auf diesem Gerät und in {p}.", "syncExpired": "Die Synchronisierung mit {p} ist pausiert. Melde dich erneut an, um fortzufahren.", "syncSignInFail": "Anmeldung fehlgeschlagen", "syncCancelled": "Anmeldung abgebrochen.", "syncClose": "Verbunden. Du kannst dieses Fenster schließen.", "syncTryAgain": "Die Google-Anmeldung wird vorbereitet. Tippe gleich noch einmal.", "syncDriveScope": "Whiteboard braucht die Berechtigung, die von ihm erstellten Dateien zu sehen. Setze dieses Häkchen und versuche es erneut.", "syncCopyName": "{t} (anderes Gerät)", "syncBoardUpdated": "Von einem anderen Gerät aktualisiert", "syncBoardChanged": "Diese Tafel wurde auf einem anderen Gerät geändert.", "syncLoad": "Anzeigen"});
+  Object.assign(D.fr, {"syncTitle": "Synchronisation", "syncNote": "Garde votre galerie et vos autocollants identiques sur tous vos appareils, via votre propre Dropbox ou Google Drive. Les tableaux vont directement de ce navigateur à votre compte ; aucun autre serveur ne les voit.", "syncLocal": "La synchronisation fonctionne dans la version web de l’app, pas dans un fichier ouvert depuis le disque.", "syncOff": "Désactivée. Connectez un compte pour retrouver la même galerie sur vos autres appareils.", "syncDropbox": "Connecter Dropbox", "syncDrive": "Connecter Google Drive", "syncNow": "Synchroniser", "syncDisconnect": "Déconnecter", "syncReconnect": "Reconnecter", "syncing": "Synchronisation…", "syncOffline": "Hors ligne. La synchronisation reprendra une fois en ligne.", "syncPaused": "En pause : reconnectez-vous pour continuer.", "syncError": "La dernière synchronisation a échoué. Nouvel essai bientôt.", "syncSetup": "Ouvrez une fois la galerie sur cet appareil pour choisir où elle se trouve ; ensuite elle se synchronise.", "syncDone": "Synchronisé {t}", "syncOn": "Connecté", "syncJustNow": "à l’instant", "syncConnected": "Connecté à {p}. Synchronisation de votre galerie…", "syncDisconnected": "Déconnecté de {p}. Vos tableaux restent sur cet appareil et dans {p}.", "syncExpired": "La synchronisation avec {p} est en pause. Reconnectez-vous pour continuer.", "syncSignInFail": "Connexion impossible", "syncCancelled": "Connexion annulée.", "syncClose": "Connecté. Vous pouvez fermer cette fenêtre.", "syncTryAgain": "Préparation de la connexion Google. Touchez à nouveau dans un instant.", "syncDriveScope": "Whiteboard a besoin d’accéder aux fichiers qu’il crée. Cochez cette case et réessayez.", "syncCopyName": "{t} (autre appareil)", "syncBoardUpdated": "Mis à jour depuis un autre appareil", "syncBoardChanged": "Ce tableau a été modifié sur un autre appareil.", "syncLoad": "Afficher"});
+  Object.assign(D.it, {"syncTitle": "Sincronizzazione", "syncNote": "Mantiene galleria e adesivi uguali su tutti i tuoi dispositivi, tramite il tuo Dropbox o Google Drive. Le lavagne vanno direttamente da questo browser al tuo account; nessun altro server le vede.", "syncLocal": "La sincronizzazione funziona nella versione web dell’app, non in un file aperto dal disco.", "syncOff": "Disattivata. Collega un account per avere la stessa galleria sugli altri dispositivi.", "syncDropbox": "Collega Dropbox", "syncDrive": "Collega Google Drive", "syncNow": "Sincronizza ora", "syncDisconnect": "Scollega", "syncReconnect": "Ricollega", "syncing": "Sincronizzazione…", "syncOffline": "Offline. Si sincronizza quando torni online.", "syncPaused": "In pausa: accedi di nuovo per continuare.", "syncError": "L’ultima sincronizzazione non è riuscita. Verrà ritentata.", "syncSetup": "Apri una volta la galleria su questo dispositivo per scegliere dove tenerla; poi si sincronizza.", "syncDone": "Sincronizzato {t}", "syncOn": "Collegato", "syncJustNow": "proprio ora", "syncConnected": "Collegato a {p}. Sincronizzazione della galleria…", "syncDisconnected": "Scollegato da {p}. Le lavagne restano su questo dispositivo e in {p}.", "syncExpired": "La sincronizzazione con {p} è in pausa. Accedi di nuovo per continuare.", "syncSignInFail": "Accesso non riuscito", "syncCancelled": "Accesso annullato.", "syncClose": "Collegato. Puoi chiudere questa finestra.", "syncTryAgain": "Preparo l’accesso Google. Tocca di nuovo tra un attimo.", "syncDriveScope": "Whiteboard ha bisogno del permesso di vedere i file che crea. Spunta quella casella e riprova.", "syncCopyName": "{t} (altro dispositivo)", "syncBoardUpdated": "Aggiornata da un altro dispositivo", "syncBoardChanged": "Questa lavagna è stata modificata su un altro dispositivo.", "syncLoad": "Mostra"});
+  Object.assign(D.es, {"syncTitle": "Sincronización", "syncNote": "Mantiene tu galería y tus pegatinas iguales en todos tus dispositivos, a través de tu propio Dropbox o Google Drive. Las pizarras van directamente de este navegador a tu cuenta; ningún otro servidor las ve.", "syncLocal": "La sincronización funciona en la versión web de la app, no en un archivo abierto desde el disco.", "syncOff": "Desactivada. Conecta una cuenta para tener la misma galería en tus otros dispositivos.", "syncDropbox": "Conectar Dropbox", "syncDrive": "Conectar Google Drive", "syncNow": "Sincronizar ahora", "syncDisconnect": "Desconectar", "syncReconnect": "Volver a conectar", "syncing": "Sincronizando…", "syncOffline": "Sin conexión. Se sincronizará cuando vuelvas a estar en línea.", "syncPaused": "En pausa: vuelve a iniciar sesión para seguir sincronizando.", "syncError": "La última sincronización falló. Se volverá a intentar.", "syncSetup": "Abre la galería una vez en este dispositivo para elegir dónde se guarda; después se sincroniza.", "syncDone": "Sincronizado {t}", "syncOn": "Conectado", "syncJustNow": "ahora mismo", "syncConnected": "Conectado a {p}. Sincronizando tu galería…", "syncDisconnected": "Desconectado de {p}. Tus pizarras siguen en este dispositivo y en {p}.", "syncExpired": "La sincronización con {p} está en pausa. Vuelve a iniciar sesión para continuar.", "syncSignInFail": "No se pudo iniciar sesión", "syncCancelled": "Inicio de sesión cancelado.", "syncClose": "Conectado. Puedes cerrar esta ventana.", "syncTryAgain": "Preparando el inicio de sesión de Google. Vuelve a tocar en un momento.", "syncDriveScope": "Whiteboard necesita permiso para ver los archivos que crea. Marca esa casilla e inténtalo de nuevo.", "syncCopyName": "{t} (otro dispositivo)", "syncBoardUpdated": "Actualizada desde otro dispositivo", "syncBoardChanged": "Esta pizarra se cambió en otro dispositivo.", "syncLoad": "Mostrar"});
+  Object.assign(D.pt, {"syncTitle": "Sincronização", "syncNote": "Mantém sua galeria e seus adesivos iguais em todos os seus dispositivos, pelo seu próprio Dropbox ou Google Drive. Os quadros vão direto deste navegador para sua conta; nenhum outro servidor os vê.", "syncLocal": "A sincronização funciona na versão web do app, não em um arquivo aberto do disco.", "syncOff": "Desativada. Conecte uma conta para ter a mesma galeria nos seus outros dispositivos.", "syncDropbox": "Conectar Dropbox", "syncDrive": "Conectar Google Drive", "syncNow": "Sincronizar agora", "syncDisconnect": "Desconectar", "syncReconnect": "Reconectar", "syncing": "Sincronizando…", "syncOffline": "Offline. Sincroniza quando você voltar a ficar online.", "syncPaused": "Pausada: entre de novo para continuar sincronizando.", "syncError": "A última sincronização falhou. Vai tentar de novo.", "syncSetup": "Abra a galeria uma vez neste dispositivo para escolher onde ela fica; depois ela sincroniza.", "syncDone": "Sincronizado {t}", "syncOn": "Conectado", "syncJustNow": "agora mesmo", "syncConnected": "Conectado ao {p}. Sincronizando sua galeria…", "syncDisconnected": "Desconectado do {p}. Seus quadros continuam neste dispositivo e no {p}.", "syncExpired": "A sincronização com o {p} está pausada. Entre de novo para continuar.", "syncSignInFail": "Não foi possível entrar", "syncCancelled": "Login cancelado.", "syncClose": "Conectado. Você pode fechar esta janela.", "syncTryAgain": "Preparando o login do Google. Toque de novo em instantes.", "syncDriveScope": "O Whiteboard precisa de permissão para ver os arquivos que cria. Marque essa caixa e tente de novo.", "syncCopyName": "{t} (outro dispositivo)", "syncBoardUpdated": "Atualizado de outro dispositivo", "syncBoardChanged": "Este quadro foi alterado em outro dispositivo.", "syncLoad": "Mostrar"});
+  Object.assign(D.ru, {"syncTitle": "Синхронизация", "syncNote": "Галерея и наклейки остаются одинаковыми на всех ваших устройствах через ваш собственный Dropbox или Google Диск. Доски идут прямо из этого браузера в ваш аккаунт; никакой другой сервер их не видит.", "syncLocal": "Синхронизация работает в веб-версии приложения, а не в файле, открытом с диска.", "syncOff": "Выключена. Подключите аккаунт, чтобы та же галерея была на других ваших устройствах.", "syncDropbox": "Подключить Dropbox", "syncDrive": "Подключить Google Диск", "syncNow": "Синхронизировать", "syncDisconnect": "Отключить", "syncReconnect": "Подключить снова", "syncing": "Синхронизация…", "syncOffline": "Нет сети. Синхронизация продолжится, когда появится интернет.", "syncPaused": "Приостановлена: войдите снова, чтобы продолжить.", "syncError": "Последняя синхронизация не удалась. Будет новая попытка.", "syncSetup": "Откройте галерею на этом устройстве один раз и выберите, где она хранится; после этого начнётся синхронизация.", "syncDone": "Синхронизировано {t}", "syncOn": "Подключено", "syncJustNow": "только что", "syncConnected": "Подключено к {p}. Синхронизация галереи…", "syncDisconnected": "Отключено от {p}. Доски остаются на этом устройстве и в {p}.", "syncExpired": "Синхронизация с {p} приостановлена. Войдите снова, чтобы продолжить.", "syncSignInFail": "Не удалось войти", "syncCancelled": "Вход отменён.", "syncClose": "Подключено. Это окно можно закрыть.", "syncTryAgain": "Готовим вход Google. Нажмите ещё раз через мгновение.", "syncDriveScope": "Whiteboard нужно разрешение видеть созданные им файлы. Отметьте этот пункт и попробуйте снова.", "syncCopyName": "{t} (другое устройство)", "syncBoardUpdated": "Обновлено с другого устройства", "syncBoardChanged": "Эту доску изменили на другом устройстве.", "syncLoad": "Показать"});
+  Object.assign(D.uk, {"syncTitle": "Синхронізація", "syncNote": "Галерея й наліпки залишаються однаковими на всіх ваших пристроях через ваш власний Dropbox або Google Диск. Дошки йдуть просто з цього браузера у ваш обліковий запис; жоден інший сервер їх не бачить.", "syncLocal": "Синхронізація працює у вебверсії застосунку, а не у файлі, відкритому з диска.", "syncOff": "Вимкнено. Підключіть обліковий запис, щоб та сама галерея була на інших ваших пристроях.", "syncDropbox": "Підключити Dropbox", "syncDrive": "Підключити Google Диск", "syncNow": "Синхронізувати", "syncDisconnect": "Відключити", "syncReconnect": "Підключити знову", "syncing": "Синхронізація…", "syncOffline": "Немає мережі. Синхронізація продовжиться, коли з’явиться інтернет.", "syncPaused": "Призупинено: увійдіть знову, щоб продовжити.", "syncError": "Остання синхронізація не вдалася. Буде нова спроба.", "syncSetup": "Відкрийте галерею на цьому пристрої один раз і виберіть, де вона зберігається; після цього почнеться синхронізація.", "syncDone": "Синхронізовано {t}", "syncOn": "Підключено", "syncJustNow": "щойно", "syncConnected": "Підключено до {p}. Синхронізація галереї…", "syncDisconnected": "Відключено від {p}. Дошки залишаються на цьому пристрої та в {p}.", "syncExpired": "Синхронізацію з {p} призупинено. Увійдіть знову, щоб продовжити.", "syncSignInFail": "Не вдалося увійти", "syncCancelled": "Вхід скасовано.", "syncClose": "Підключено. Це вікно можна закрити.", "syncTryAgain": "Готуємо вхід Google. Торкніться ще раз за мить.", "syncDriveScope": "Whiteboard потрібен дозвіл бачити створені ним файли. Позначте цей пункт і спробуйте знову.", "syncCopyName": "{t} (інший пристрій)", "syncBoardUpdated": "Оновлено з іншого пристрою", "syncBoardChanged": "Цю дошку змінили на іншому пристрої.", "syncLoad": "Показати"});
+  Object.assign(D.tr, {"syncTitle": "Eşitleme", "syncNote": "Galerinizi ve çıkartmalarınızı kendi Dropbox’ınız veya Google Drive’ınız üzerinden tüm cihazlarınızda aynı tutar. Panolar bu tarayıcıdan doğrudan hesabınıza gider; başka hiçbir sunucu onları görmez.", "syncLocal": "Eşitleme, uygulamanın web sürümünde çalışır; diskten açılan bir dosyada çalışmaz.", "syncOff": "Kapalı. Diğer cihazlarınızda da aynı galeri olsun diye bir hesap bağlayın.", "syncDropbox": "Dropbox’ı bağla", "syncDrive": "Google Drive’ı bağla", "syncNow": "Şimdi eşitle", "syncDisconnect": "Bağlantıyı kes", "syncReconnect": "Yeniden bağlan", "syncing": "Eşitleniyor…", "syncOffline": "Çevrimdışı. Yeniden çevrimiçi olunca eşitlenir.", "syncPaused": "Duraklatıldı: eşitlemeye devam etmek için yeniden oturum açın.", "syncError": "Son eşitleme başarısız oldu. Yeniden denenecek.", "syncSetup": "Galerinin nerede duracağını seçmek için bu cihazda galeriyi bir kez açın; ardından eşitlenir.", "syncDone": "Eşitlendi: {t}", "syncOn": "Bağlı", "syncJustNow": "az önce", "syncConnected": "{p} bağlandı. Galeriniz eşitleniyor…", "syncDisconnected": "{p} bağlantısı kesildi. Panolarınız bu cihazda ve {p} içinde kalır.", "syncExpired": "{p} ile eşitleme duraklatıldı. Devam etmek için yeniden oturum açın.", "syncSignInFail": "Oturum açılamadı", "syncCancelled": "Oturum açma iptal edildi.", "syncClose": "Bağlandı. Bu pencereyi kapatabilirsiniz.", "syncTryAgain": "Google oturum açma hazırlanıyor. Birazdan yeniden dokunun.", "syncDriveScope": "Whiteboard’un oluşturduğu dosyaları görme iznine ihtiyacı var. O kutuyu işaretleyip yeniden deneyin.", "syncCopyName": "{t} (diğer cihaz)", "syncBoardUpdated": "Başka bir cihazdan güncellendi", "syncBoardChanged": "Bu pano başka bir cihazda değiştirildi.", "syncLoad": "Göster"});
+  Object.assign(D.zh, {"syncTitle": "同步", "syncNote": "通过你自己的 Dropbox 或 Google 云端硬盘，让你所有设备上的图库和贴纸保持一致。白板直接从此浏览器传到你的账号，其他服务器都看不到。", "syncLocal": "同步只在网页版应用中可用，从磁盘打开的文件中不可用。", "syncOff": "未开启。连接一个账号，即可在其他设备上使用同一个图库。", "syncDropbox": "连接 Dropbox", "syncDrive": "连接 Google 云端硬盘", "syncNow": "立即同步", "syncDisconnect": "断开连接", "syncReconnect": "重新连接", "syncing": "正在同步…", "syncOffline": "离线。恢复联网后会同步。", "syncPaused": "已暂停：请重新登录以继续同步。", "syncError": "上次同步失败，稍后会重试。", "syncSetup": "请先在此设备上打开一次图库并选择存放位置，之后即可同步。", "syncDone": "已同步：{t}", "syncOn": "已连接", "syncJustNow": "刚刚", "syncConnected": "已连接到 {p}。正在同步图库…", "syncDisconnected": "已断开与 {p} 的连接。你的白板仍保留在此设备和 {p} 中。", "syncExpired": "与 {p} 的同步已暂停。请重新登录以继续。", "syncSignInFail": "无法登录", "syncCancelled": "已取消登录。", "syncClose": "已连接。你可以关闭此窗口。", "syncTryAgain": "正在准备 Google 登录，请稍后再点一次。", "syncDriveScope": "Whiteboard 需要权限才能查看它创建的文件。请勾选该项后重试。", "syncCopyName": "{t}（其他设备）", "syncBoardUpdated": "已从其他设备更新", "syncBoardChanged": "此白板已在其他设备上更改。", "syncLoad": "显示"});
+  Object.assign(D.ja, {"syncTitle": "同期", "syncNote": "自分の Dropbox または Google ドライブを通して、ギャラリーとステッカーをすべてのデバイスで同じに保ちます。ボードはこのブラウザから直接あなたのアカウントに送られ、ほかのサーバーには見えません。", "syncLocal": "同期はアプリのウェブ版で使えます。ディスクから開いたファイルでは使えません。", "syncOff": "オフです。アカウントを接続すると、ほかのデバイスでも同じギャラリーを使えます。", "syncDropbox": "Dropbox に接続", "syncDrive": "Google ドライブに接続", "syncNow": "今すぐ同期", "syncDisconnect": "接続を解除", "syncReconnect": "再接続", "syncing": "同期中…", "syncOffline": "オフラインです。オンラインに戻ると同期します。", "syncPaused": "一時停止中：同期を続けるには再度サインインしてください。", "syncError": "前回の同期に失敗しました。再試行します。", "syncSetup": "このデバイスで一度ギャラリーを開いて保存場所を選ぶと、同期が始まります。", "syncDone": "同期済み：{t}", "syncOn": "接続済み", "syncJustNow": "たった今", "syncConnected": "{p} に接続しました。ギャラリーを同期しています…", "syncDisconnected": "{p} との接続を解除しました。ボードはこのデバイスと {p} に残ります。", "syncExpired": "{p} との同期は一時停止中です。続けるには再度サインインしてください。", "syncSignInFail": "サインインできませんでした", "syncCancelled": "サインインをキャンセルしました。", "syncClose": "接続しました。このウィンドウは閉じてかまいません。", "syncTryAgain": "Google のサインインを準備しています。少ししてからもう一度タップしてください。", "syncDriveScope": "Whiteboard が作成したファイルを見る権限が必要です。そのチェックボックスをオンにして、もう一度お試しください。", "syncCopyName": "{t}（別のデバイス）", "syncBoardUpdated": "別のデバイスから更新されました", "syncBoardChanged": "このボードは別のデバイスで変更されました。", "syncLoad": "表示"});
+  Object.assign(D.ar, {"syncTitle": "المزامنة", "syncNote": "تُبقي معرضك وملصقاتك متطابقة على كل أجهزتك عبر Dropbox أو Google Drive الخاص بك. تنتقل الألواح مباشرة من هذا المتصفح إلى حسابك، ولا يراها أي خادم آخر.", "syncLocal": "تعمل المزامنة في نسخة الويب من التطبيق، لا في ملف مفتوح من القرص.", "syncOff": "متوقفة. اربط حسابًا ليكون لديك المعرض نفسه على أجهزتك الأخرى.", "syncDropbox": "ربط Dropbox", "syncDrive": "ربط Google Drive", "syncNow": "زامن الآن", "syncDisconnect": "قطع الاتصال", "syncReconnect": "إعادة الاتصال", "syncing": "جارٍ المزامنة…", "syncOffline": "غير متصل. ستتم المزامنة عند عودة الاتصال.", "syncPaused": "متوقفة مؤقتًا: سجّل الدخول مجددًا لمواصلة المزامنة.", "syncError": "فشلت آخر مزامنة. ستُعاد المحاولة.", "syncSetup": "افتح المعرض مرة واحدة على هذا الجهاز لتختار مكانه، ثم تبدأ المزامنة.", "syncDone": "تمت المزامنة {t}", "syncOn": "متصل", "syncJustNow": "للتو", "syncConnected": "تم الاتصال بـ {p}. جارٍ مزامنة معرضك…", "syncDisconnected": "تم قطع الاتصال بـ {p}. تبقى ألواحك على هذا الجهاز وفي {p}.", "syncExpired": "المزامنة مع {p} متوقفة مؤقتًا. سجّل الدخول مجددًا للمتابعة.", "syncSignInFail": "تعذّر تسجيل الدخول", "syncCancelled": "أُلغي تسجيل الدخول.", "syncClose": "تم الاتصال. يمكنك إغلاق هذه النافذة.", "syncTryAgain": "جارٍ تجهيز تسجيل الدخول إلى Google. انقر مجددًا بعد لحظة.", "syncDriveScope": "يحتاج Whiteboard إلى إذن لرؤية الملفات التي ينشئها. حدّد ذلك المربع وحاول مجددًا.", "syncCopyName": "{t} (جهاز آخر)", "syncBoardUpdated": "حُدّث من جهاز آخر", "syncBoardChanged": "تم تغيير هذا اللوح على جهاز آخر.", "syncLoad": "إظهار"});
+  Object.assign(D.hi, {"syncTitle": "सिंक", "syncNote": "आपके अपने Dropbox या Google Drive के ज़रिए आपकी गैलरी और स्टिकर आपके सभी डिवाइसों पर एक जैसे रखता है। बोर्ड इस ब्राउज़र से सीधे आपके खाते में जाते हैं; कोई और सर्वर उन्हें नहीं देखता।", "syncLocal": "सिंक ऐप के वेब संस्करण में काम करता है, डिस्क से खोली गई फ़ाइल में नहीं।", "syncOff": "बंद। अपने दूसरे डिवाइसों पर वही गैलरी पाने के लिए कोई खाता जोड़ें।", "syncDropbox": "Dropbox जोड़ें", "syncDrive": "Google Drive जोड़ें", "syncNow": "अभी सिंक करें", "syncDisconnect": "कनेक्शन हटाएँ", "syncReconnect": "फिर से जोड़ें", "syncing": "सिंक हो रहा है…", "syncOffline": "ऑफ़लाइन। ऑनलाइन होने पर सिंक होगा।", "syncPaused": "रुका हुआ: सिंक जारी रखने के लिए फिर से साइन इन करें।", "syncError": "पिछला सिंक विफल रहा। फिर से कोशिश होगी।", "syncSetup": "इस डिवाइस पर एक बार गैलरी खोलकर चुनें कि वह कहाँ रहे; फिर वह सिंक होगी।", "syncDone": "सिंक हुआ: {t}", "syncOn": "जुड़ा हुआ", "syncJustNow": "अभी-अभी", "syncConnected": "{p} से जुड़ गया। आपकी गैलरी सिंक हो रही है…", "syncDisconnected": "{p} से कनेक्शन हटाया गया। आपके बोर्ड इस डिवाइस पर और {p} में बने रहेंगे।", "syncExpired": "{p} के साथ सिंक रुका हुआ है। जारी रखने के लिए फिर से साइन इन करें।", "syncSignInFail": "साइन इन नहीं हो सका", "syncCancelled": "साइन इन रद्द किया गया।", "syncClose": "जुड़ गया। आप यह विंडो बंद कर सकते हैं।", "syncTryAgain": "Google साइन इन तैयार हो रहा है। थोड़ी देर में फिर से टैप करें।", "syncDriveScope": "Whiteboard को अपनी बनाई फ़ाइलें देखने की अनुमति चाहिए। वह बॉक्स चुनें और फिर से कोशिश करें।", "syncCopyName": "{t} (दूसरा डिवाइस)", "syncBoardUpdated": "दूसरे डिवाइस से अपडेट हुआ", "syncBoardChanged": "यह बोर्ड दूसरे डिवाइस पर बदला गया।", "syncLoad": "दिखाएँ"});
 
   /* The best supported language for this device's preferences. */
   WB.systemLang = function () {
@@ -7669,12 +7699,12 @@ button.bp-acts:hover { color: var(--ink); }
   };
   let mode = 'boards', cfg = MODES.boards, DIR_NAME = cfg.dir, EXT = cfg.ext;
   const kvKey = (name) => cfg.kv + name;     // 'galleryDir', 'stickersDir', ...
-  const parked = {};                         // the collection not shown: its root, kind, path, parent name and tree
+  const parked = {};                         // the collection not shown: its root, kind, path and parent name
   function setMode(m) {
     if (m === mode) return;
-    parked[mode] = { root, kind, path, parentName, tree };
+    parked[mode] = { root, kind, path, parentName };
     mode = m; cfg = MODES[m]; DIR_NAME = cfg.dir; EXT = cfg.ext;
-    ({ root, kind, path, parentName, tree } = parked[m] || { root: null, kind: null, path: [], parentName: '', tree: null });
+    ({ root, kind, path, parentName } = parked[m] || { root: null, kind: null, path: [], parentName: '' });
     moving = null; saving = false; pendingSave = false; renameNext = null;
   }
   let sticker = null;   // the sticker waiting to be saved: { text, label }
@@ -7716,40 +7746,40 @@ button.bp-acts:hover { color: var(--ink); }
   /* ---- A folder tree kept in the browser's database -------------------
      Used where the browser offers no file storage at all, which is the case for a page opened
      straight from a local file. It imitates the parts of the folder interface the gallery uses,
-     so everything else works unchanged. The whole tree is one record, rewritten on each change. */
-  let tree = null;
-  const flush = () => kvSet(kvKey('Tree'), tree);
+     so everything else works unchanged. The whole tree is one record, rewritten on each change.
+     Each collection has one tree object, shared by everyone using it (the window and cloud sync),
+     and each folder handle carries the store it belongs to, so a write always lands in its own tree. */
   const missing = (name) => Object.assign(new Error('"' + name + '" was not found'), { name: 'NotFoundError' });
   class VFile {
-    constructor(node, name) { this.node = node; this.name = name; this.kind = 'file'; }
+    constructor(node, name, store) { this.node = node; this.name = name; this.kind = 'file'; this.store = store; }
     async getFile() { return new File([this.node.files.get(this.name) || ''], this.name); }
     async createWritable() {
       let data = '';
       return {
         write: async (d) => { data = typeof d === 'string' ? d : await d.text(); },
-        close: async () => { this.node.files.set(this.name, data); await flush(); },
+        close: async () => { this.node.files.set(this.name, data); await this.store.flush(); },
       };
     }
   }
   class VDir {
-    constructor(node, name) { this.node = node; this.name = name; this.kind = 'directory'; }
+    constructor(node, name, store) { this.node = node; this.name = name; this.kind = 'directory'; this.store = store; }
     async *entries() {
-      for (const [n, d] of this.node.dirs) yield [n, new VDir(d, n)];
-      for (const n of this.node.files.keys()) yield [n, new VFile(this.node, n)];
+      for (const [n, d] of [...this.node.dirs]) yield [n, new VDir(d, n, this.store)];
+      for (const n of [...this.node.files.keys()]) yield [n, new VFile(this.node, n, this.store)];
     }
-    async *keys() { for (const n of this.node.dirs.keys()) yield n; for (const n of this.node.files.keys()) yield n; }
+    async *keys() { for (const n of [...this.node.dirs.keys()]) yield n; for (const n of [...this.node.files.keys()]) yield n; }
     async *values() { for await (const [, h] of this.entries()) yield h; }
     async getFileHandle(name, o) {
-      if (!this.node.files.has(name)) { if (!(o && o.create)) throw missing(name); this.node.files.set(name, ''); await flush(); }
-      return new VFile(this.node, name);
+      if (!this.node.files.has(name)) { if (!(o && o.create)) throw missing(name); this.node.files.set(name, ''); await this.store.flush(); }
+      return new VFile(this.node, name, this.store);
     }
     async getDirectoryHandle(name, o) {
-      if (!this.node.dirs.has(name)) { if (!(o && o.create)) throw missing(name); this.node.dirs.set(name, { dirs: new Map(), files: new Map() }); await flush(); }
-      return new VDir(this.node.dirs.get(name), name);
+      if (!this.node.dirs.has(name)) { if (!(o && o.create)) throw missing(name); this.node.dirs.set(name, { dirs: new Map(), files: new Map() }); await this.store.flush(); }
+      return new VDir(this.node.dirs.get(name), name, this.store);
     }
     async removeEntry(name) {
       if (!this.node.files.delete(name) && !this.node.dirs.delete(name)) throw missing(name);
-      await flush();
+      await this.store.flush();
     }
     async isSameEntry(o) { return !!o && o.node === this.node; }
     async resolve(o) {                       // the path from here down to `o`, or null when it is not inside
@@ -7761,10 +7791,14 @@ button.bp-acts:hover { color: var(--ink); }
       return find(this.node, []);
     }
   }
-  async function virtualRoot() {
-    const saved = await kvGet(kvKey('Tree'));
-    tree = saved && saved.dirs instanceof Map ? saved : { dirs: new Map(), files: new Map() };
-    return new VDir(tree, DIR_NAME);
+  const vroots = {};          // collection → its root VDir (one tree each, loaded once)
+  function virtualRoot(c) {
+    c = c || cfg;
+    return vroots[c.kv] || (vroots[c.kv] = (async () => {
+      const key = c.kv + 'Tree', saved = await kvGet(key);
+      const tree = saved && saved.dirs instanceof Map ? saved : { dirs: new Map(), files: new Map() };
+      return new VDir(tree, c.dir, { flush: () => kvSet(key, tree) });
+    })());
   }
 
   /* ---- Built-in stickers ------------------------------------------------
@@ -7807,20 +7841,21 @@ button.bp-acts:hover { color: var(--ink); }
   /* Can files in the browser's private storage be written from this page? Safari on iPhone and
      iPad offers that storage but, outside background workers, cannot write into its files. */
   const canWriteFiles = () => typeof FileSystemFileHandle !== 'undefined' && 'createWritable' in FileSystemFileHandle.prototype;
-  async function useBrowser() {
+  async function browserRoot(c) {
     // Ask the browser to keep this site's storage instead of clearing it by itself when space runs
     // low. (Clearing browsing data by hand still removes it: only a real folder survives that.)
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
-    let dir = null, files = null;
-    try { files = await (await navigator.storage.getDirectory()).getDirectoryHandle(DIR_NAME, { create: true }); } catch (e) {}
-    if (files && canWriteFiles()) dir = files;
-    else {
-      // No usable file storage (a page opened from a local file, or Safari): keep the gallery in the database.
-      dir = await virtualRoot();
-      // Folders made there before this check existed are carried over once, so nothing seems to vanish.
-      if (files && !tree.dirs.size && !tree.files.size) { try { await copyTree(files, dir); } catch (e) {} }
-    }
-    root = dir; kind = 'browser'; path = [];
+    let files = null;
+    try { files = await (await navigator.storage.getDirectory()).getDirectoryHandle(c.dir, { create: true }); } catch (e) {}
+    if (files && canWriteFiles()) return files;
+    // No usable file storage (a page opened from a local file, or Safari): keep the gallery in the database.
+    const dir = await virtualRoot(c);
+    // Folders made there before this check existed are carried over once, so nothing seems to vanish.
+    if (files && !dir.node.dirs.size && !dir.node.files.size) { try { await copyTree(files, dir); } catch (e) {} }
+    return dir;
+  }
+  async function useBrowser() {
+    root = await browserRoot(cfg); kind = 'browser'; path = [];
     await kvSet(kvKey('Dir'), { kind: 'browser' });
     return true;
   }
@@ -7855,6 +7890,25 @@ button.bp-acts:hover { color: var(--ink); }
     return 'setup';
   }
 
+  /* The gallery folder of collection `m` for cloud sync: without asking anything or changing what the
+     window shows. null when none is set up yet, or a chosen folder needs permission again. */
+  async function rootFor(m) {
+    if (m === mode && root) return root;
+    if (parked[m] && parked[m].root) return parked[m].root;
+    const c = MODES[m], saved = await kvGet(c.kv + 'Dir');
+    if (saved && saved.kind === 'folder' && saved.handle) {
+      try { return (await saved.handle.queryPermission({ mode: 'readwrite' })) === 'granted' ? saved.handle : null; } catch (e) { return null; }
+    }
+    if ((saved && saved.kind === 'browser') || (!canPickFolder() && canUseBrowser())) return browserRoot(c);
+    return null;
+  }
+  /* Cloud sync changed files here: show them, unless a name is being typed. */
+  function synced(m) {
+    if (m !== mode || !$('#gallery').classList.contains('open') || document.querySelector('.g-name-edit')) return;
+    show();
+  }
+  const touched = () => { if (WB.sync) WB.sync.touch(); };    // a change here: cloud sync follows
+
   /* ---- Names ----------------------------------------------------------- */
   /* A label as a valid file or folder name on every system. */
   function clean(label) {
@@ -7884,6 +7938,7 @@ button.bp-acts:hover { color: var(--ink); }
     const h = await dir.getFileHandle(name, { create: true });
     const w = await h.createWritable();
     await w.write(data); await w.close();
+    touched();
     return h;
   }
   async function copyTree(src, dst) {
@@ -7905,7 +7960,7 @@ button.bp-acts:hover { color: var(--ink); }
     if (meta && meta.color) m.color = meta.color;
     if (m.color) idx[name] = m; else if (m.label) idx[name] = m.label; else delete idx[name];
     if (Object.keys(idx).length) await writeFile(dir, INDEX, JSON.stringify(idx, null, 1));
-    else { try { await dir.removeEntry(INDEX); } catch (e) {} }
+    else { try { await dir.removeEntry(INDEX); touched(); } catch (e) {} }
   }
   /* Entries of a folder: [{ kind: 'dir' | 'file', name, handle, label, color }], folders first. */
   async function list(dir) {
@@ -7951,6 +8006,7 @@ button.bp-acts:hover { color: var(--ink); }
   }
   async function remove(dir, item) {
     await dir.removeEntry(item.name, { recursive: true });
+    touched();
     if (item.kind === 'dir') await setMeta(dir, item.name, null);
     else if (await isOpenBoard(dir, item.name)) WB.gallery.ref = null;
   }
@@ -8410,7 +8466,9 @@ button.bp-acts:hover { color: var(--ink); }
     foot.textContent = '';
     if (!browsing) return;
     if (inBuiltin()) { foot.appendChild(el('span', '', tr('sBuiltInNote'))); return; }
-    foot.appendChild(el('span', '', kind === 'browser' ? tr(fromLocalFile ? 'gLocalNote' : 'gBrowserNote') + (canDrop() ? ' ' + tr('gDropShort') : '') : parentName));
+    const info = el('span', '', kind === 'browser' ? tr(fromLocalFile ? 'gLocalNote' : 'gBrowserNote') + (canDrop() ? ' ' + tr('gDropShort') : '') : parentName);
+    if (WB.sync && WB.sync.on()) { const s = el('span', '', WB.sync.label(true)); s.id = 'g-sync'; info.append(el('br'), s); }
+    foot.appendChild(info);
     const links = el('div', 'g-links');
     links.append(button(tr('gBackup'), 'g-link', () => backup(false)), button(tr('gRestore'), 'g-link', () => $('#restore-input').click()));
     if (mode === 'boards') links.appendChild(button(tr('gAddBoards'), 'g-link', () => $('#addboards-input').click()));
@@ -8594,6 +8652,7 @@ button.bp-acts:hover { color: var(--ink); }
         const name = await freeName(dir, clean(label), '');
         await dir.getDirectoryHandle(name, { create: true });
         await setMeta(dir, name, { label });
+        touched();
         renameNext = name;
       } catch (e) { fail(e, 'creating a folder'); }
       show();
@@ -8649,7 +8708,682 @@ button.bp-acts:hover { color: var(--ink); }
   // A folder dragged in goes to the collection on screen, or to the boards when none is.
   const dropFolder = (h) => { if (!$('#gallery').classList.contains('open')) setMode('boards'); return useFolder(h); };
   WB.stickers = { open: inMode('stickers', open), save: saveSticker };
-  WB.gallery = { init, open: inMode('boards', open), save: inMode('boards', save), findBoard: inMode('boards', findBoard), useFolder: dropFolder, canDrop, ref: null, /* the open board's file in the gallery: { dir, name } */ _clean: clean, _state: () => ({ kind, root: root && root.name, path: path.map((p) => p.label) }) };
+  WB.gallery = { init, open: inMode('boards', open), save: inMode('boards', save), findBoard: inMode('boards', findBoard), useFolder: dropFolder, canDrop, ref: null,
+    /* for cloud sync (js/sync.js) */ kv: { get: kvGet, set: kvSet }, rootFor, synced,
+    collections: () => Object.keys(MODES).map((m) => ({ mode: m, dir: MODES[m].dir, ext: MODES[m].ext })), /* the open board's file in the gallery: { dir, name } */ _clean: clean, _state: () => ({ kind, root: root && root.name, path: path.map((p) => p.label) }) };
+})();
+
+</script>
+<script>
+/* Cloud sync: the gallery and the stickers, kept the same on every device through the user's own
+   Dropbox or Google Drive. There is no server of ours in between: the browser signs in with the
+   provider (OAuth with a public client ID, no secret) and calls its API directly. The sign-in
+   stays in this browser, like the AI key.
+
+   The gallery itself stays on the device and works offline exactly as before; the cloud holds a
+   mirror of it, in "Whiteboard gallery" and "Whiteboard stickers" folders:
+     Dropbox:       Apps / <app name> / Whiteboard gallery / …
+     Google Drive:  My Drive / Whiteboard / Whiteboard gallery / …
+   Only boards, stickers, folders and the small .gallery.json (folder names and colours) are synced.
+
+   How a sync decides, for each file: it compares the device's copy, the cloud's copy, and what both
+   were at the last sync ("base", remembered on this device).
+     - Changed on one side only: that side's version goes to the other.
+     - Changed on both: both are kept. The cloud's version is added beside this one as a copy
+       ("Lesson (other device)"), and this one goes up in its place. Nothing is lost.
+     - Deleted on one side and unchanged on the other: deleted on both. Deleted on one side but
+       changed on the other: the changed one wins and comes back.
+   Because every device remembers its own base, no "deleted" markers are needed in the cloud. */
+(function () {
+  'use strict';
+  const WB = (window.WB = window.WB || {});
+  const tr = (k, v) => WB.t(k, v);
+  const $ = (s, r = document) => r.querySelector(s);
+
+  /* Public identifiers of this app at Dropbox and Google. Safe to publish: each only works from the
+     web addresses registered with the provider, and neither is a secret. */
+  const DROPBOX_KEY = 'w65f2zd9lkbrgkt';
+  const GOOGLE_CLIENT = '57299969618-gpbpohhpnmetlquencavfba12dcaujgp.apps.googleusercontent.com';
+  const GOOGLE_SCOPE = 'https://www.googleapis.com/auth/drive.file';   // only files this app made
+  const NAMES = { dropbox: 'Dropbox', google: 'Google Drive' };
+  const INDEX = '.gallery.json';
+  const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  /* Sign-in needs a web address (the providers send the user back to one) and a secure page. */
+  const usable = location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, '');
+
+  let host = null;
+  let auth = null;      // { provider, account, access, exp, refresh (Dropbox), rootId (Drive) }
+  let status = { phase: 'off', last: 0, error: '', setup: false };
+  let running = null, again = false, touchTimer = 0, expiredSaid = false, authWindow = false;
+  const kv = () => WB.gallery.kv;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const fingerprint = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ':' + t.length; };
+  const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const expired = () => Object.assign(new Error('the sign-in has expired'), { expired: true });
+  const conflict = () => Object.assign(new Error('changed in the cloud meanwhile'), { conflict: true });
+
+  async function saveAuth() { await kv().set('syncAuth', auth); }
+  async function loadAuth() { auth = (await kv().get('syncAuth')) || null; return auth; }
+
+  /* ---- Talking to the provider ------------------------------------------------ */
+  async function accessToken() {
+    if (!auth) throw expired();
+    if (auth.access && Date.now() < auth.exp - 60e3) return auth.access;
+    if (auth.provider === 'dropbox' && auth.refresh) { await dropboxRefresh(); return auth.access; }
+    throw expired();          // Google gives a browser-only app no refresh token: it needs a tap to sign in again
+  }
+  /* fetch with the sign-in attached; a stale token is renewed once, a busy server is retried. */
+  async function call(url, opt, tries) {
+    tries = tries || 0;
+    const res = await fetch(url, { ...opt, headers: { ...(opt.headers || {}), Authorization: 'Bearer ' + (await accessToken()) } });
+    if (res.status === 401 && tries < 1) { auth.exp = 0; return call(url, opt, tries + 1); }
+    if ((res.status === 429 || res.status >= 500) && tries < 4) {
+      await sleep((Number(res.headers.get('Retry-After')) || 2 ** tries) * 1000);
+      return call(url, opt, tries + 1);
+    }
+    return res;
+  }
+  async function failed(res, what) {
+    let body = '';
+    try { body = await res.text(); } catch (e) {}
+    let say = body;
+    try { const j = JSON.parse(body); say = j.error_summary || (j.error && (j.error.message || j.error)) || body; } catch (e) {}
+    return Object.assign(new Error(`${what}: ${res.status} ${String(say).slice(0, 160)}`), { status: res.status, body });
+  }
+
+  /* ---- Dropbox ------------------------------------------------------------------
+     Sign-in: OAuth with PKCE, which needs no secret, and gives a refresh token so syncing keeps
+     working in the background. The app only sees its own folder (Apps / <app name>). Every file has
+     a "rev"; an upload names the rev it replaces, so a file changed meanwhile is never overwritten. */
+  // Dropbox reads the arguments of file calls from an HTTP header, which must be plain ASCII.
+  const hdr = (o) => JSON.stringify(o).replace(/[\u007f-￿]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+  async function dropboxToken(params) {
+    const res = await fetch('https://api.dropboxapi.com/oauth2/token', { method: 'POST', body: new URLSearchParams({ client_id: DROPBOX_KEY, ...params }) });
+    if (!res.ok) {
+      const e = await failed(res, 'Dropbox sign-in');
+      if (res.status === 400 && params.grant_type === 'refresh_token') e.expired = true;   // revoked: sign in again
+      throw e;
+    }
+    return res.json();
+  }
+  async function dropboxRefresh() {
+    const t = await dropboxToken({ grant_type: 'refresh_token', refresh_token: auth.refresh });
+    auth.access = t.access_token; auth.exp = Date.now() + t.expires_in * 1000;
+    await saveAuth();
+  }
+  const dropbox = {
+    id: 'dropbox',
+    async rpc(path, args) {
+      const res = await call('https://api.dropboxapi.com/2/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args === undefined ? null : args) });
+      if (!res.ok) throw await failed(res, path);
+      return res.json();
+    },
+    /* Everything under /<dir>, as { files, dirs }: lower-case relative path → { path, rev }. */
+    async list(dirName) {
+      const top = '/' + dirName.toLowerCase(), files = new Map(), dirs = new Map();
+      let r;
+      try { r = await this.rpc('files/list_folder', { path: '/' + dirName, recursive: true, limit: 2000 }); }
+      catch (e) { if (e.status === 409 && /not_found/.test(e.body)) return { files, dirs }; throw e; }
+      const all = r.entries.slice();
+      while (r.has_more) { r = await this.rpc('files/list_folder/continue', { cursor: r.cursor }); all.push(...r.entries); }
+      // Dropbox gives each entry's own name in its real letter case, but not always its folders' names:
+      // build each path from the folders' own names.
+      const folderName = new Map();
+      for (const e of all) if (e['.tag'] === 'folder' && e.path_lower !== top) folderName.set(e.path_lower.slice(top.length + 1), e.name);
+      const shown = (rel, name) => {
+        const parts = rel.split('/'), out = [];
+        let acc = '';
+        for (let i = 0; i < parts.length - 1; i++) { acc = acc ? acc + '/' + parts[i] : parts[i]; out.push(folderName.get(acc) || parts[i]); }
+        out.push(name);
+        return out.join('/');
+      };
+      for (const e of all) {
+        if (!e.path_lower.startsWith(top + '/')) continue;
+        const rel = e.path_lower.slice(top.length + 1);
+        if (e['.tag'] === 'folder') dirs.set(rel, { path: shown(rel, e.name) });
+        else if (e['.tag'] === 'file') files.set(rel, { path: shown(rel, e.name), rev: e.rev });
+      }
+      return { files, dirs };
+    },
+    async download(dirName, f) {
+      const res = await call('https://content.dropboxapi.com/2/files/download', { method: 'POST', headers: { 'Dropbox-API-Arg': hdr({ path: '/' + dirName + '/' + f.path }) } });
+      if (!res.ok) throw await failed(res, 'downloading "' + f.path + '"');
+      return res.text();
+    },
+    /* Over `f` (the cloud's file, which must still be the rev seen) or as a new file. */
+    async upload(dirName, path, text, f) {
+      const arg = { path: '/' + dirName + '/' + (f ? f.path : path), mode: f ? { '.tag': 'update', update: f.rev } : 'add', autorename: false, mute: true, strict_conflict: true };
+      const res = await call('https://content.dropboxapi.com/2/files/upload', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': hdr(arg) }, body: new Blob([text]) });
+      if (res.status === 409) throw conflict();
+      if (!res.ok) throw await failed(res, 'uploading "' + path + '"');
+      return { rev: (await res.json()).rev };
+    },
+    async remove(dirName, f) {   // Dropbox keeps deleted files for 30 days: they can be restored there
+      try { await this.rpc('files/delete_v2', { path: '/' + dirName + '/' + f.path, parent_rev: f.rev }); }
+      catch (e) { if (e.status === 409 && /not_found/.test(e.body)) return; if (e.status === 409) throw conflict(); throw e; }
+    },
+    async mkdir(dirName, path) {
+      try { await this.rpc('files/create_folder_v2', { path: '/' + dirName + (path ? '/' + path : ''), autorename: false }); }
+      catch (e) { if (!(e.status === 409 && /conflict/.test(e.body))) throw e; }
+    },
+    async rmdir(dirName, d) {
+      try { await this.rpc('files/delete_v2', { path: '/' + dirName + '/' + d.path }); }
+      catch (e) { if (!(e.status === 409 && /not_found/.test(e.body))) throw e; }
+    },
+    async account() { const a = await this.rpc('users/get_current_account'); return a.email || (a.name && a.name.display_name) || ''; },
+    async revoke() { try { await call('https://api.dropboxapi.com/2/auth/token/revoke', { method: 'POST' }); } catch (e) {} },
+  };
+
+  /* Sign in: a window with Dropbox's page, which sends the user back to this app with a code.
+     That window (or this one, after a full-page visit) trades the code for the sign-in. Installed
+     on an iPhone or iPad, the app has no second window to give, so it goes there and back itself. */
+  async function dropboxSignIn() {
+    const popup = IOS && standalone() ? null : window.open('', 'wb-auth', 'width=560,height=720');   // opened now, while the tap still counts
+    const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+    const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+    const state = b64url(crypto.getRandomValues(new Uint8Array(16)));
+    localStorage.setItem('wb.syncPkce', JSON.stringify({ verifier, state, popup: !!popup, redirect: redirectUri() }));
+    const url = 'https://www.dropbox.com/oauth2/authorize?' + new URLSearchParams({
+      client_id: DROPBOX_KEY, response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256',
+      redirect_uri: redirectUri(), token_access_type: 'offline', state,
+    });
+    if (popup) popup.location.href = url; else location.assign(url);
+  }
+  /* Coming back from Dropbox's page: ?code=…&state=… (or ?error=…). */
+  async function dropboxReturn() {
+    const q = new URLSearchParams(location.search);
+    if (!q.has('state') || !(q.has('code') || q.has('error'))) return false;
+    let pk = null;
+    try { pk = JSON.parse(localStorage.getItem('wb.syncPkce')); } catch (e) {}
+    if (!pk || pk.state !== q.get('state')) return false;
+    localStorage.removeItem('wb.syncPkce');
+    history.replaceState(null, '', location.pathname + location.hash);
+    authWindow = pk.popup;
+    if (!q.has('code')) { if (!pk.popup) whenReady(() => host.toast(tr('syncCancelled'), null, null, 6000)); else window.close(); return true; }
+    try {
+      const t = await dropboxToken({ grant_type: 'authorization_code', code: q.get('code'), code_verifier: pk.verifier, redirect_uri: pk.redirect });
+      auth = { provider: 'dropbox', access: t.access_token, exp: Date.now() + t.expires_in * 1000, refresh: t.refresh_token, account: '' };
+      try { auth.account = await dropbox.account(); } catch (e) {}
+      await saveAuth();
+      try { localStorage.setItem('wb.syncPing', String(Date.now())); } catch (e) {}   // tells the window that asked
+      if (pk.popup) { window.close(); whenReady(() => host.toast(tr('syncClose'), null, null, 60000)); return true; }
+      whenReady(connected);
+    } catch (e) {
+      whenReady(() => host.report(tr('syncSignInFail'), 'Dropbox', e));
+    }
+    return true;
+  }
+
+  /* ---- Google Drive -------------------------------------------------------------
+     Sign-in: Google's own sign-in script, in a popup. With the drive.file permission the app sees
+     only the files and folders it made, so everything lives in one "Whiteboard" folder in My Drive.
+     A browser-only app gets an hour-long sign-in and no way to renew it unseen, so after an hour
+     syncing pauses until the user taps "Reconnect" (Google then usually just closes its window again). */
+  const DRIVE = 'https://www.googleapis.com/drive/v3/files', UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
+  const FOLDER = 'application/vnd.google-apps.folder';
+  let gisP = null;
+  function loadGoogle() {
+    if (!gisP) gisP = new Promise((res, rej) => {
+      if (window.google && google.accounts && google.accounts.oauth2) return res();
+      const s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+      s.onload = () => res();
+      s.onerror = () => { gisP = null; rej(new Error('Google’s sign-in could not be loaded')); };
+      document.head.appendChild(s);
+    });
+    return gisP;
+  }
+  const googleReady = () => !!(window.google && google.accounts && google.accounts.oauth2);
+  /* Must run straight from a tap: the popup is opened at once. */
+  function googleToken(hint) {
+    return new Promise((resolve, reject) => {
+      const client = google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT, scope: GOOGLE_SCOPE, login_hint: hint || undefined, prompt: hint ? '' : 'select_account',
+        callback: (r) => {
+          if (r.error) return reject(new Error(r.error_description || r.error));
+          if (!google.accounts.oauth2.hasGrantedAllScopes(r, GOOGLE_SCOPE)) return reject(new Error(tr('syncDriveScope')));
+          resolve(r);
+        },
+        error_callback: (e) => reject(Object.assign(new Error(e.message || e.type || 'cancelled'), { cancelled: e.type === 'popup_closed' })),
+      });
+      client.requestAccessToken();
+    });
+  }
+  async function googleSignIn(again) {
+    if (!googleReady()) { loadGoogle().catch(() => {}); return host.toast(tr('syncTryAgain'), null, null, 5000); }
+    let r;
+    try { r = await googleToken(again && auth ? auth.account : ''); }
+    catch (e) { if (!e.cancelled) host.report(tr('syncSignInFail'), 'Google Drive', e); return; }
+    const before = auth && auth.provider === 'google' ? auth : null;
+    auth = { provider: 'google', access: r.access_token, exp: Date.now() + Number(r.expires_in) * 1000, account: before ? before.account : '', rootId: before ? before.rootId : '' };
+    try { auth.account = await google_.account(); } catch (e) {}
+    await saveAuth();
+    expiredSaid = false;
+    if (before) { setStatus({ phase: 'idle' }); syncNow(); } else connected();
+  }
+  const google_ = {
+    id: 'google',
+    async json(url, opt, what) {
+      const res = await call(url, opt || {});
+      if (!res.ok) throw await failed(res, what);
+      return res.status === 204 ? null : res.json();
+    },
+    async account() { const a = await this.json('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', {}, 'reading the account'); return a.user.emailAddress || ''; },
+    /* Once per sync: every file the app can see (only its own), and the "Whiteboard" folder. */
+    async begin() {
+      const all = [];
+      let page = '';
+      do {
+        const q = new URLSearchParams({ q: 'trashed = false', fields: 'nextPageToken, files(id, name, mimeType, parents, md5Checksum, modifiedTime)', pageSize: '1000', spaces: 'drive' });
+        if (page) q.set('pageToken', page);
+        const r = await this.json(DRIVE + '?' + q, {}, 'listing Google Drive');
+        all.push(...r.files); page = r.nextPageToken;
+      } while (page);
+      if (!all.some((f) => f.id === auth.rootId && f.mimeType === FOLDER)) {
+        const q = new URLSearchParams({ q: `name = 'Whiteboard' and mimeType = '${FOLDER}' and 'root' in parents and trashed = false`, fields: 'files(id)', orderBy: 'createdTime' });
+        const found = (await this.json(DRIVE + '?' + q, {}, 'finding the Whiteboard folder')).files[0];
+        auth.rootId = found ? found.id : (await this.json(DRIVE + '?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Whiteboard', mimeType: FOLDER, parents: ['root'] }) }, 'creating the Whiteboard folder')).id;
+        await saveAuth();
+      }
+      this.kids = new Map();
+      for (const f of all) for (const p of f.parents || []) { if (!this.kids.has(p)) this.kids.set(p, []); this.kids.get(p).push(f); }
+      this.ids = {};
+    },
+    list(dirName) {
+      const files = new Map(), dirs = new Map(), ids = (this.ids[dirName] = new Map());
+      // Drive allows two items of the same name side by side: the newest one counts.
+      const newestFirst = (list) => list.slice().sort((a, b) => String(b.modifiedTime).localeCompare(String(a.modifiedTime)));
+      const top = newestFirst(this.kids.get(auth.rootId) || []).find((f) => f.mimeType === FOLDER && f.name.toLowerCase() === dirName.toLowerCase());
+      if (!top) return { files, dirs };
+      ids.set('', top.id);
+      const walk = (id, rel, shown, depth) => {
+        for (const f of newestFirst(this.kids.get(id) || [])) {
+          const key = (rel ? rel + '/' : '') + f.name.toLowerCase(), p = (shown ? shown + '/' : '') + f.name;
+          if (f.mimeType === FOLDER) { if (dirs.has(key) || depth > 20) continue; dirs.set(key, { path: p, id: f.id }); ids.set(key, f.id); walk(f.id, key, p, depth + 1); }
+          else if (!files.has(key) && !dirs.has(key)) files.set(key, { path: p, rev: f.md5Checksum || f.modifiedTime, id: f.id });
+        }
+      };
+      walk(top.id, '', '', 0);
+      return { files, dirs };
+    },
+    /* The id of the folder at `path` ('' = the collection's folder), made when missing. */
+    async folder(dirName, path) {
+      const ids = this.ids[dirName], key = path.toLowerCase();
+      if (ids.has(key)) return ids.get(key);
+      const i = path.lastIndexOf('/');
+      const parent = !path ? auth.rootId : await this.folder(dirName, i < 0 ? '' : path.slice(0, i));
+      const f = await this.json(DRIVE + '?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: path ? path.slice(i + 1) : dirName, mimeType: FOLDER, parents: [parent] }) }, 'creating a folder');
+      ids.set(key, f.id);
+      return f.id;
+    },
+    async download(dirName, f) {
+      const res = await call(DRIVE + '/' + f.id + '?alt=media', {});
+      if (!res.ok) throw await failed(res, 'downloading "' + f.path + '"');
+      return res.text();
+    },
+    async upload(dirName, path, text, f) {
+      if (f) {
+        // Drive can't refuse an upload over a file that changed meanwhile, so check just before.
+        const now = await this.json(DRIVE + '/' + f.id + '?fields=md5Checksum,modifiedTime,trashed', {}, 'checking "' + path + '"');
+        if (now.trashed || (now.md5Checksum || now.modifiedTime) !== f.rev) throw conflict();
+        const r = await this.json(UPLOAD + '/' + f.id + '?uploadType=media&fields=id,md5Checksum', { method: 'PATCH', headers: { 'Content-Type': 'application/octet-stream' }, body: new Blob([text]) }, 'uploading "' + path + '"');
+        return { rev: r.md5Checksum, id: r.id };
+      }
+      const i = path.lastIndexOf('/'), parent = await this.folder(dirName, i < 0 ? '' : path.slice(0, i));
+      const b = 'wb' + Math.random().toString(36).slice(2);
+      const meta = { name: path.slice(i + 1), parents: [parent] };
+      const body = new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: application/octet-stream\r\n\r\n`, text, `\r\n--${b}--`]);
+      const r = await this.json(UPLOAD + '?uploadType=multipart&fields=id,md5Checksum', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body }, 'uploading "' + path + '"');
+      return { rev: r.md5Checksum, id: r.id };
+    },
+    async trash(id, what) {        // to Drive's bin, where it can be restored for 30 days
+      const res = await call(DRIVE + '/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) });
+      if (!res.ok && res.status !== 404) throw await failed(res, what);
+    },
+    async remove(dirName, f) { await this.trash(f.id, 'deleting "' + f.path + '"'); },
+    async mkdir(dirName, path) { await this.folder(dirName, path); },
+    async rmdir(dirName, d) { if (d.id) await this.trash(d.id, 'deleting "' + d.path + '"'); },
+    async revoke() { try { if (googleReady() && auth.access) google.accounts.oauth2.revoke(auth.access, () => {}); } catch (e) {} },
+  };
+  const PROVIDERS = { dropbox, google: google_ };
+
+  /* ---- The device's side ----------------------------------------------------------- */
+  const hashes = new Map();   // "mode:path" → { size, mod, hash }: a file unchanged on disk isn't read again
+  async function hashOf(key, file) {
+    const c = hashes.get(key);
+    if (c && file.lastModified && c.size === file.size && c.mod === file.lastModified) return c.hash;
+    const hash = fingerprint(await file.text());
+    hashes.set(key, { size: file.size, mod: file.lastModified, hash });
+    return hash;
+  }
+  async function scanLocal(root, col) {
+    const files = new Map(), dirs = new Map();
+    const walk = async (dir, rel, shown, depth) => {
+      for await (const [name, h] of dir.entries()) {
+        const key = (rel ? rel + '/' : '') + name.toLowerCase(), p = (shown ? shown + '/' : '') + name;
+        if (h.kind === 'directory') { if (depth > 20) continue; dirs.set(key, { path: p }); await walk(h, key, p, depth + 1); }
+        else if (name === INDEX || name.toLowerCase().endsWith(col.ext)) files.set(key, { path: p, hash: await hashOf(col.mode + ':' + key, await h.getFile()) });
+      }
+    };
+    await walk(root, '', '', 0);
+    return { files, dirs };
+  }
+  const split = (p) => { const i = p.lastIndexOf('/'); return [i < 0 ? '' : p.slice(0, i), p.slice(i + 1)]; };
+  async function localDir(root, path, create) {
+    let d = root;
+    for (const n of path.split('/').filter(Boolean)) d = await d.getDirectoryHandle(n, { create: !!create });
+    return d;
+  }
+  async function readLocal(root, path) { const [d, n] = split(path); return (await (await (await localDir(root, d)).getFileHandle(n)).getFile()).text(); }
+  async function writeLocal(root, path, text) {
+    const [d, n] = split(path), dir = await localDir(root, d, true);
+    const w = await (await dir.getFileHandle(n, { create: true })).createWritable();
+    await w.write(text); await w.close();
+    return dir;
+  }
+  async function freeName(dir, base, ext) {
+    const used = new Set();
+    for await (const n of dir.keys()) used.add(n.toLowerCase());
+    let name = base + ext;
+    for (let i = 2; used.has(name.toLowerCase()); i++) name = `${base} (${i})${ext}`;
+    return name;
+  }
+  /* The device's own letter case for folders it already has, so a cloud path never makes a twin folder. */
+  function localPath(L, remotePath) {
+    const parts = remotePath.split('/'), out = [];
+    let k = '';
+    parts.forEach((n, i) => {
+      k = k ? k + '/' + n.toLowerCase() : n.toLowerCase();
+      const known = i < parts.length - 1 ? L.dirs.get(k) : L.files.get(k);
+      out.push(known ? split(known.path)[1] : n);
+    });
+    return out.join('/');
+  }
+  /* Changed on both sides: the cloud's version is kept beside this one, under a new name and title. */
+  async function keepCopy(root, path, text, col) {
+    const [d, n] = split(path), dir = await localDir(root, d, true), stem = n.slice(0, -col.ext.length);
+    let title = tr('syncCopyName', { t: stem }), out = text;
+    try {
+      const doc = WB.parse(text);
+      title = tr('syncCopyName', { t: doc.title && doc.title !== 'Untitled' ? doc.title : stem });
+      doc.title = title; out = WB.serialize(doc, doc.view);
+    } catch (e) {}
+    const name = await freeName(dir, WB.gallery._clean(title), col.ext);
+    await writeLocal(root, (d ? d + '/' : '') + name, out);
+  }
+  /* Folder names and colours changed on both sides: keep every entry, this device's where both have one. */
+  function mergeIndex(theirs, mine) {
+    let a = {}, b = {};
+    try { a = JSON.parse(theirs) || {}; } catch (e) {}
+    try { b = JSON.parse(mine) || {}; } catch (e) {}
+    return JSON.stringify({ ...a, ...b }, null, 1);
+  }
+  /* The board on screen came from a file that was just replaced by a newer one from the cloud. */
+  async function boardArrived(root, path, text) {
+    const ref = WB.gallery.ref;
+    if (!ref || !host) return;
+    const [d, n] = split(path);
+    if (n.toLowerCase() !== ref.name.toLowerCase()) return;
+    let dir;
+    try { dir = await localDir(root, d); if (!(await ref.dir.isSameEntry(dir))) return; } catch (e) { return; }
+    const gref = { dir, name: n };
+    if (host.reloadBoard(text, gref)) return;            // nothing unsaved on it: shown at once
+    host.toast(tr('syncBoardChanged'), tr('syncLoad'), () => host.loadBoard(text, gref), 15000);
+  }
+
+  /* ---- One sync of one collection ---------------------------------------------------- */
+  /* Which gallery this is: 'virtual' (kept in the database), 'browser' (the browser's private files)
+     or the chosen folder itself (a handle, which the database can keep). */
+  async function rootTag(root) {
+    if (!(typeof FileSystemHandle !== 'undefined' && root instanceof FileSystemHandle)) return 'virtual';
+    try { if (await (await navigator.storage.getDirectory()).resolve(root)) return 'browser'; } catch (e) {}
+    return root;
+  }
+  async function sameRoot(saved, root) {
+    if (typeof saved === 'string') return saved === (await rootTag(root));
+    try { return !!saved && typeof saved.isSameEntry === 'function' && (await saved.isSameEntry(root)); } catch (e) { return false; }
+  }
+  async function syncOne(P, col) {
+    const root = await WB.gallery.rootFor(col.mode);
+    if (!root) return { setup: true };                   // no gallery on this device yet: nowhere to put anything
+    const bkey = 'sync:' + P.id + ':' + col.mode;
+    let base = await kv().get(bkey);
+    // Another gallery folder than at the last sync: what it lacks wasn't deleted. Start over by merging.
+    if (!base || !(await sameRoot(base.root, root))) base = { files: {}, dirs: {} };
+    base.root = await rootTag(root);
+    const L = await scanLocal(root, col), R = await P.list(col.dir);
+    // A side that suddenly holds nothing while the last sync saw several files was more likely lost
+    // (browser data cleared, cloud folder removed) than emptied by hand: merge instead of deleting.
+    if (Object.keys(base.files).length >= 3 && (!L.files.size || !R.files.size)) base = { root: base.root, files: {}, dirs: {} };
+    const save = () => kv().set(bkey, base);
+    let changedHere = false;
+
+    for (const k of new Set([...L.files.keys(), ...R.files.keys(), ...Object.keys(base.files)])) {
+      const l = L.files.get(k), r = R.files.get(k), b = base.files[k];
+      const lc = l ? !b || b.hash !== l.hash : !!b;     // changed (or deleted) here since the last sync
+      const rc = r ? !b || b.rev !== r.rev : !!b;       // changed (or deleted) in the cloud
+      let act = null;
+      if (l && r) act = lc && rc ? 'both' : lc ? 'up' : rc ? 'down' : null;
+      else if (l) act = b && !lc ? 'delHere' : 'up';     // gone from the cloud: deleted there, unless changed here since
+      else if (r) act = b && !rc ? 'delThere' : 'down';  // gone from here: likewise
+      else { delete base.files[k]; continue; }
+      if (!act) continue;
+      // Before touching the device's copy, make sure it is still what was scanned (not saved again just now).
+      const stillSame = async () => { try { return fingerprint(await readLocal(root, l.path)) === l.hash; } catch (e) { return false; } };
+      try {
+        if (act === 'up') {
+          const text = await readLocal(root, l.path);
+          if (fingerprint(text) !== l.hash) { again = true; continue; }
+          const res = await P.upload(col.dir, l.path, text, r);
+          base.files[k] = { hash: l.hash, rev: res.rev };
+          R.files.set(k, { path: r ? r.path : l.path, rev: res.rev, id: res.id || (r && r.id) });
+        } else if (act === 'down') {
+          if (l && !(await stillSame())) { again = true; continue; }
+          const text = await P.download(col.dir, r), path = l ? l.path : localPath(L, r.path);
+          await writeLocal(root, path, text);
+          base.files[k] = { hash: fingerprint(text), rev: r.rev };
+          L.files.set(k, { path, hash: base.files[k].hash });
+          changedHere = true;
+          if (col.mode === 'boards') await boardArrived(root, path, text);
+        } else if (act === 'delHere') {
+          if (!(await stillSame())) { again = true; continue; }
+          const [d, n] = split(l.path);
+          await (await localDir(root, d)).removeEntry(n);
+          L.files.delete(k); delete base.files[k];
+          changedHere = true;
+        } else if (act === 'delThere') {
+          await P.remove(col.dir, r);
+          R.files.delete(k); delete base.files[k];
+        } else {                                           // changed on both sides
+          const theirs = await P.download(col.dir, r);
+          if (fingerprint(theirs) === l.hash) { base.files[k] = { hash: l.hash, rev: r.rev }; await save(); continue; }
+          const mine = await readLocal(root, l.path);
+          if (fingerprint(mine) !== l.hash) { again = true; continue; }
+          if (split(l.path)[1] === INDEX) {
+            const merged = mergeIndex(theirs, mine);
+            await writeLocal(root, l.path, merged);
+            base.files[k] = { hash: fingerprint(merged), rev: (await P.upload(col.dir, l.path, merged, r)).rev };
+          } else {
+            await keepCopy(root, l.path, theirs, col);
+            base.files[k] = { hash: l.hash, rev: (await P.upload(col.dir, l.path, mine, r)).rev };
+            again = true;                                  // the copy goes up on the next round
+          }
+          changedHere = true;
+        }
+        await save();
+      } catch (e) {
+        // Changed in the cloud meanwhile, or the file here was renamed or deleted while syncing: next round.
+        if (e.conflict || e.name === 'NotFoundError') { again = true; continue; }
+        throw e;
+      }
+    }
+
+    // Folders, after their files: deleted ones deepest first, new ones shallowest first.
+    const dkeys = [...new Set([...L.dirs.keys(), ...R.dirs.keys(), ...Object.keys(base.dirs)])];
+    const depth = (k) => k.split('/').length;
+    const holds = (map, k) => { for (const x of map.keys()) if (x.startsWith(k + '/')) return true; return false; };
+    // A folder moved or removed here while syncing: left for the next round.
+    const gone = (e) => { if (e.name !== 'NotFoundError') throw e; again = true; };
+    for (const k of dkeys.slice().sort((a, b) => depth(b) - depth(a))) try {
+      const l = L.dirs.get(k), r = R.dirs.get(k), had = !!base.dirs[k];
+      if (l && r) { base.dirs[k] = 1; continue; }
+      if (!l && !r) { delete base.dirs[k]; continue; }
+      if (had && l && !holds(L.files, k) && !holds(L.dirs, k)) {         // removed in the cloud and empty here
+        const [d, n] = split(l.path), parent = await localDir(root, d);
+        let empty = true;
+        for await (const x of (await parent.getDirectoryHandle(n)).keys()) { if (x) { empty = false; break; } }   // other files of the user's: keep it
+        if (empty) { await parent.removeEntry(n); L.dirs.delete(k); delete base.dirs[k]; changedHere = true; }
+      } else if (had && r && !holds(R.files, k) && !holds(R.dirs, k)) {  // removed here and empty in the cloud
+        await P.rmdir(col.dir, r); R.dirs.delete(k); delete base.dirs[k];
+      }
+    } catch (e) { gone(e); }
+    for (const k of dkeys.slice().sort((a, b) => depth(a) - depth(b))) try {
+      const l = L.dirs.get(k), r = R.dirs.get(k);
+      if (l && !r) { await P.mkdir(col.dir, l.path); R.dirs.set(k, { path: l.path }); base.dirs[k] = 1; }
+      else if (r && !l) { const p = localPath(L, r.path); await localDir(root, p, true); L.dirs.set(k, { path: p }); base.dirs[k] = 1; changedHere = true; }
+    } catch (e) { gone(e); }
+    await save();
+    if (changedHere) WB.gallery.synced(col.mode);
+    return {};
+  }
+
+  /* ---- Running it ---------------------------------------------------------------------- */
+  function syncNow() {
+    if (!auth || !usable || authWindow) return Promise.resolve();
+    if (running) { again = true; return running; }
+    running = (async () => {
+      let rounds = 0;
+      do {
+        again = false;
+        if (!navigator.onLine) { setStatus({ phase: 'offline' }); break; }
+        setStatus({ phase: 'syncing' });
+        try {
+          let setup = false;
+          const P = PROVIDERS[auth.provider];
+          const run = async () => {
+            if (P.begin) await P.begin();
+            for (const col of WB.gallery.collections()) if ((await syncOne(P, col)).setup && col.mode === 'boards') setup = true;
+          };
+          // One tab at a time, when the app is open in several.
+          if (navigator.locks) await navigator.locks.request('wb-sync', run); else await run();
+          setStatus({ phase: 'idle', last: Date.now(), error: '', setup });
+        } catch (e) {
+          // Something here moved while the gallery was being read (a rename, say): simply read it again.
+          if (e.name === 'NotFoundError' && rounds < 2) { again = true; continue; }
+          if (e.expired) { setStatus({ phase: 'expired' }); sayExpired(); }
+          else { console.error('sync', e); setStatus({ phase: 'error', error: (e && e.message) || String(e) }); }
+          break;
+        }
+      } while (again && ++rounds < 3);
+    })().finally(() => { running = null; });
+    return running;
+  }
+  function sayExpired() {
+    if (expiredSaid || !host) return;
+    expiredSaid = true;
+    host.toast(tr('syncExpired', { p: NAMES[auth.provider] }), tr('syncReconnect'), reconnect, 20000);
+  }
+  function reconnect() { if (auth && auth.provider === 'google') googleSignIn(true); else dropboxSignIn().catch((e) => host.report(tr('syncSignInFail'), 'Dropbox', e)); }
+  /* Something in the gallery changed on this device: sync a moment later (several changes, one sync). */
+  function touch() {
+    if (!auth) return;
+    clearTimeout(touchTimer);
+    touchTimer = setTimeout(() => { if (status.phase !== 'expired') syncNow(); }, 2500);
+  }
+  function connected() {
+    expiredSaid = false;
+    host.toast(tr('syncConnected', { p: NAMES[auth.provider] }), null, null, 5000);
+    setStatus({ phase: 'idle', last: 0 });
+    syncNow();
+  }
+  async function disconnect(quiet) {
+    if (!auth) return;
+    const p = auth.provider;
+    await PROVIDERS[p].revoke();
+    for (const col of WB.gallery.collections()) await kv().set('sync:' + p + ':' + col.mode, null);
+    auth = null; hashes.clear();
+    await saveAuth();
+    setStatus({ phase: 'off', last: 0, error: '' });
+    if (!quiet) host.toast(tr('syncDisconnected', { p: NAMES[p] }), null, null, 7000);
+  }
+
+  /* ---- What the user sees: Settings → Sync, and a line in the gallery ------------------- */
+  function setStatus(s) { Object.assign(status, s); render(); }
+  function ago(t) {
+    const s = (Date.now() - t) / 1000;
+    if (s < 45) return tr('syncJustNow');
+    const rtf = new Intl.RelativeTimeFormat(WB.lang(), { numeric: 'auto' });
+    return s < 3600 ? rtf.format(-Math.round(s / 60), 'minute') : s < 86400 ? rtf.format(-Math.round(s / 3600), 'hour') : rtf.format(-Math.round(s / 86400), 'day');
+  }
+  /* One line about the state of syncing ('' when it is off), led by the provider's name when `named`. */
+  function label(named) {
+    if (!auth) return '';
+    const k = { syncing: 'syncing', offline: 'syncOffline', expired: 'syncPaused', error: 'syncError' }[status.phase];
+    const say = k ? tr(k) : status.setup ? tr('syncSetup') : status.last ? tr('syncDone', { t: ago(status.last) }) : tr('syncOn');
+    return named ? NAMES[auth.provider] + ': ' + say : say;
+  }
+  const btn = (text, cls, fn) => { const b = document.createElement('button'); b.className = cls; b.textContent = text; b.addEventListener('click', fn); return b; };
+  function render() {
+    const box = $('#sync-btns'), st = $('#sync-status');
+    const g = $('#g-sync');
+    if (g) g.textContent = label(true);
+    if (!box || !host) return;
+    box.textContent = '';
+    $('#sync-note').textContent = tr(usable ? 'syncNote' : 'syncLocal');
+    if (!usable) { st.textContent = ''; return; }
+    if (!auth) {
+      st.textContent = tr('syncOff');
+      box.append(btn(tr('syncDropbox'), 'pill-btn', () => dropboxSignIn().catch((e) => host.report(tr('syncSignInFail'), 'Dropbox', e))),
+        btn(tr('syncDrive'), 'pill-btn', () => googleSignIn(false)));
+      return;
+    }
+    st.textContent = '';
+    const who = document.createElement('strong');
+    who.textContent = NAMES[auth.provider] + (auth.account ? ' · ' + auth.account : '');
+    const line = document.createElement('span');
+    line.textContent = label();
+    st.append(who, document.createElement('br'), line);
+    if (status.phase === 'error' && status.error) { const e = document.createElement('span'); e.className = 'sync-err'; e.textContent = status.error; st.append(document.createElement('br'), e); }
+    if (status.phase === 'expired') box.appendChild(btn(tr('syncReconnect'), 'pill-btn', reconnect));
+    else box.appendChild(btn(tr('syncNow'), 'pill-btn', () => syncNow()));
+    box.appendChild(btn(tr('syncDisconnect'), 'pill-btn quiet', () => disconnect()));
+  }
+
+  /* Things to do once the app has started (a toast needs the app). */
+  let readyFns = [];
+  function whenReady(fn) { if (readyFns) readyFns.push(fn); else fn(); }
+
+  function init(h) {
+    host = h;
+    const fns = readyFns; readyFns = null;
+    fns.forEach((f) => f());
+    render();
+    const settings = $('#settings');
+    // Settings opened: show the current state, and have Google's sign-in ready for a tap.
+    new MutationObserver(() => { if (settings.classList.contains('open')) { render(); if (usable) loadGoogle().catch(() => {}); } }).observe(settings, { attributes: true, attributeFilter: ['class'] });
+    // Signed in from another window (the sign-in popup): pick it up.
+    window.addEventListener('storage', async (e) => {
+      if (e.key !== 'wb.syncPing') return;
+      const was = auth;
+      await loadAuth();
+      if (auth && !was) connected(); else render();
+    });
+    if (authWindow) return;                            // the sign-in popup itself: it only hands over and closes
+    started.then(() => {
+      if (!auth) return;
+      if (auth.provider === 'google') loadGoogle().catch(() => {});
+      setTimeout(syncNow, 1500);
+    });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && auth && status.phase !== 'expired' && Date.now() - status.last > 20e3) syncNow(); });
+    window.addEventListener('online', () => { if (auth && status.phase !== 'expired') syncNow(); });
+    // Changes made on other devices arrive by asking now and then, while the app is in view.
+    setInterval(() => { if (!document.hidden && auth && !running && (status.phase === 'idle' || status.phase === 'offline' || status.phase === 'error')) syncNow(); }, 90e3);
+  }
+  const started = (async () => { if (usable && WB.gallery) { if (!(await dropboxReturn())) await loadAuth(); else if (!auth) await loadAuth(); } })().catch((e) => console.error('sync start', e));
+
+  WB.sync = { init, touch, syncNow, label, render, on: () => !!auth, _test: { PROVIDERS, loadAuth, status: () => status } };
 })();
 
 </script>
@@ -14070,6 +14804,7 @@ button.bp-acts:hover { color: var(--ink); }
   function applyLang() {
     WB.setLang(settings.lang || WB.systemLang());
     WB.localize();
+    if (WB.sync) WB.sync.render();
     const cur = WB.LANGS.find((l) => l[0] === WB.lang()), en = cur[0] === 'en';
     // Everything about language is shown in the active language and in English.
     $('#lang-title').textContent = $('#lbl-lang').textContent = en ? 'Language' : tr('language') + ' · Language';
@@ -14212,14 +14947,17 @@ button.bp-acts:hover { color: var(--ink); }
     if (e.pointerType === 'mouse' && e.button === 2) return;
     e.preventDefault();
     if (opening) { if (!openingSaid) { openingSaid = true; toast(tr('tOpening'), null, null, 60000); } return; }   // see restoreBoard
-    if (e.wbClosedPicker) return;                             // a press beside the colour mixer only closes it (no ink)
+    // A press beside an open menu or the colour mixer only closes it: no ink, no other effect.
+    if (e.wbClosedPicker || e.wbClosedPopup) return;
     closePopovers(); stopMotion();
     textClosed = !!edit;                        // (this press only finishes the text being typed: see beginTool)
+    const typing = !!edit;
     if (edit) commitText();
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    if (typing) return;                         // a press beside the text being typed only finishes it (no ink)
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     const now = performance.now();
-    if (plotPanelFor) closePlotPanel();
+    if (plotPanelFor) { closePlotPanel(); return; }          // likewise beside a graph's panel
     // A graph open for exploring: pointers inside it move and zoom its view (any tool); a press outside closes it.
     if (plotActive && !doc.strokes.includes(plotActive)) exitPlot();
     if (plotActive && !(e.pointerType === 'touch' && (penDown || now - lastPen < 400))) {
@@ -14227,7 +14965,7 @@ button.bp-acts:hover { color: var(--ink); }
         if (e.pointerType === 'pen') { penDown = true; lastPen = now; }
         return beginPlotDrag(e);
       }
-      if (!mode) exitPlot();
+      if (!mode) { exitPlot(); return; }                     // and beside a graph open for exploring
     }
 
     // A snapped shape still in hand: another finger snaps its angle (see shapeAngle), it never pinches.
@@ -15150,7 +15888,10 @@ button.bp-acts:hover { color: var(--ink); }
     });
   }
   document.addEventListener('pointerdown', (e) => {
-    if (!e.target.closest('.menu, #btn-menu, #btn-zoom, #tb-font, #lang-btn, #sel-ai, #ai-list, #ai-model, #live-pill, #nav-path')) closePopovers();
+    if (!e.target.closest('.menu, #btn-menu, #btn-zoom, #tb-font, #lang-btn, #sel-ai, #ai-list, #ai-model, #live-pill, #nav-path')) {
+      if (document.querySelector('.menu.open')) e.wbClosedPopup = true;   // (the board then ignores this press: it only closes the menu)
+      closePopovers();
+    }
   }, true);
 
   function openSheet(id) { closePopovers(); closeSheets(); $(id).classList.add('open'); const f = $('[data-close]', $(id)); if (f) f.focus({ preventScroll: true }); }
@@ -16358,6 +17099,21 @@ button.bp-acts:hover { color: var(--ink); }
     filesCopy: () => IOS && settings.filesCopy,
     canvasColor: () => canvasColor(),
     toast, report, openSheet, closeSheets,
+  });
+  /* Cloud sync (js/sync.js): a board arriving from another device, for the board on screen. */
+  WB.sync.init({
+    toast, report,
+    // Shown at once when nothing on it is unsaved (and no live board or item inside is open); false otherwise.
+    reloadBoard: (text, gref) => {
+      if (unsaved || WB.live.on() || nav.length) return false;
+      let d;
+      try { d = WB.parse(text); } catch (e) { return false; }
+      replaceBoard({ title: d.title, created: d.created, strokes: d.strokes, pages: d.pages, handle: null, gref }, tr('syncBoardUpdated'));
+      saveTarget = 'gallery'; markSaved();
+      titleEl.value = shownTitle(); updateChrome();
+      return true;
+    },
+    loadBoard: (text, gref) => loadText(text, null, gref),
   });
   initUI();
   initStyleBar();

@@ -30,12 +30,12 @@
   };
   let mode = 'boards', cfg = MODES.boards, DIR_NAME = cfg.dir, EXT = cfg.ext;
   const kvKey = (name) => cfg.kv + name;     // 'galleryDir', 'stickersDir', ...
-  const parked = {};                         // the collection not shown: its root, kind, path, parent name and tree
+  const parked = {};                         // the collection not shown: its root, kind, path and parent name
   function setMode(m) {
     if (m === mode) return;
-    parked[mode] = { root, kind, path, parentName, tree };
+    parked[mode] = { root, kind, path, parentName };
     mode = m; cfg = MODES[m]; DIR_NAME = cfg.dir; EXT = cfg.ext;
-    ({ root, kind, path, parentName, tree } = parked[m] || { root: null, kind: null, path: [], parentName: '', tree: null });
+    ({ root, kind, path, parentName } = parked[m] || { root: null, kind: null, path: [], parentName: '' });
     moving = null; saving = false; pendingSave = false; renameNext = null;
   }
   let sticker = null;   // the sticker waiting to be saved: { text, label }
@@ -77,40 +77,40 @@
   /* ---- A folder tree kept in the browser's database -------------------
      Used where the browser offers no file storage at all, which is the case for a page opened
      straight from a local file. It imitates the parts of the folder interface the gallery uses,
-     so everything else works unchanged. The whole tree is one record, rewritten on each change. */
-  let tree = null;
-  const flush = () => kvSet(kvKey('Tree'), tree);
+     so everything else works unchanged. The whole tree is one record, rewritten on each change.
+     Each collection has one tree object, shared by everyone using it (the window and cloud sync),
+     and each folder handle carries the store it belongs to, so a write always lands in its own tree. */
   const missing = (name) => Object.assign(new Error('"' + name + '" was not found'), { name: 'NotFoundError' });
   class VFile {
-    constructor(node, name) { this.node = node; this.name = name; this.kind = 'file'; }
+    constructor(node, name, store) { this.node = node; this.name = name; this.kind = 'file'; this.store = store; }
     async getFile() { return new File([this.node.files.get(this.name) || ''], this.name); }
     async createWritable() {
       let data = '';
       return {
         write: async (d) => { data = typeof d === 'string' ? d : await d.text(); },
-        close: async () => { this.node.files.set(this.name, data); await flush(); },
+        close: async () => { this.node.files.set(this.name, data); await this.store.flush(); },
       };
     }
   }
   class VDir {
-    constructor(node, name) { this.node = node; this.name = name; this.kind = 'directory'; }
+    constructor(node, name, store) { this.node = node; this.name = name; this.kind = 'directory'; this.store = store; }
     async *entries() {
-      for (const [n, d] of this.node.dirs) yield [n, new VDir(d, n)];
-      for (const n of this.node.files.keys()) yield [n, new VFile(this.node, n)];
+      for (const [n, d] of [...this.node.dirs]) yield [n, new VDir(d, n, this.store)];
+      for (const n of [...this.node.files.keys()]) yield [n, new VFile(this.node, n, this.store)];
     }
-    async *keys() { for (const n of this.node.dirs.keys()) yield n; for (const n of this.node.files.keys()) yield n; }
+    async *keys() { for (const n of [...this.node.dirs.keys()]) yield n; for (const n of [...this.node.files.keys()]) yield n; }
     async *values() { for await (const [, h] of this.entries()) yield h; }
     async getFileHandle(name, o) {
-      if (!this.node.files.has(name)) { if (!(o && o.create)) throw missing(name); this.node.files.set(name, ''); await flush(); }
-      return new VFile(this.node, name);
+      if (!this.node.files.has(name)) { if (!(o && o.create)) throw missing(name); this.node.files.set(name, ''); await this.store.flush(); }
+      return new VFile(this.node, name, this.store);
     }
     async getDirectoryHandle(name, o) {
-      if (!this.node.dirs.has(name)) { if (!(o && o.create)) throw missing(name); this.node.dirs.set(name, { dirs: new Map(), files: new Map() }); await flush(); }
-      return new VDir(this.node.dirs.get(name), name);
+      if (!this.node.dirs.has(name)) { if (!(o && o.create)) throw missing(name); this.node.dirs.set(name, { dirs: new Map(), files: new Map() }); await this.store.flush(); }
+      return new VDir(this.node.dirs.get(name), name, this.store);
     }
     async removeEntry(name) {
       if (!this.node.files.delete(name) && !this.node.dirs.delete(name)) throw missing(name);
-      await flush();
+      await this.store.flush();
     }
     async isSameEntry(o) { return !!o && o.node === this.node; }
     async resolve(o) {                       // the path from here down to `o`, or null when it is not inside
@@ -122,10 +122,14 @@
       return find(this.node, []);
     }
   }
-  async function virtualRoot() {
-    const saved = await kvGet(kvKey('Tree'));
-    tree = saved && saved.dirs instanceof Map ? saved : { dirs: new Map(), files: new Map() };
-    return new VDir(tree, DIR_NAME);
+  const vroots = {};          // collection → its root VDir (one tree each, loaded once)
+  function virtualRoot(c) {
+    c = c || cfg;
+    return vroots[c.kv] || (vroots[c.kv] = (async () => {
+      const key = c.kv + 'Tree', saved = await kvGet(key);
+      const tree = saved && saved.dirs instanceof Map ? saved : { dirs: new Map(), files: new Map() };
+      return new VDir(tree, c.dir, { flush: () => kvSet(key, tree) });
+    })());
   }
 
   /* ---- Built-in stickers ------------------------------------------------
@@ -168,20 +172,21 @@
   /* Can files in the browser's private storage be written from this page? Safari on iPhone and
      iPad offers that storage but, outside background workers, cannot write into its files. */
   const canWriteFiles = () => typeof FileSystemFileHandle !== 'undefined' && 'createWritable' in FileSystemFileHandle.prototype;
-  async function useBrowser() {
+  async function browserRoot(c) {
     // Ask the browser to keep this site's storage instead of clearing it by itself when space runs
     // low. (Clearing browsing data by hand still removes it: only a real folder survives that.)
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
-    let dir = null, files = null;
-    try { files = await (await navigator.storage.getDirectory()).getDirectoryHandle(DIR_NAME, { create: true }); } catch (e) {}
-    if (files && canWriteFiles()) dir = files;
-    else {
-      // No usable file storage (a page opened from a local file, or Safari): keep the gallery in the database.
-      dir = await virtualRoot();
-      // Folders made there before this check existed are carried over once, so nothing seems to vanish.
-      if (files && !tree.dirs.size && !tree.files.size) { try { await copyTree(files, dir); } catch (e) {} }
-    }
-    root = dir; kind = 'browser'; path = [];
+    let files = null;
+    try { files = await (await navigator.storage.getDirectory()).getDirectoryHandle(c.dir, { create: true }); } catch (e) {}
+    if (files && canWriteFiles()) return files;
+    // No usable file storage (a page opened from a local file, or Safari): keep the gallery in the database.
+    const dir = await virtualRoot(c);
+    // Folders made there before this check existed are carried over once, so nothing seems to vanish.
+    if (files && !dir.node.dirs.size && !dir.node.files.size) { try { await copyTree(files, dir); } catch (e) {} }
+    return dir;
+  }
+  async function useBrowser() {
+    root = await browserRoot(cfg); kind = 'browser'; path = [];
     await kvSet(kvKey('Dir'), { kind: 'browser' });
     return true;
   }
@@ -216,6 +221,25 @@
     return 'setup';
   }
 
+  /* The gallery folder of collection `m` for cloud sync: without asking anything or changing what the
+     window shows. null when none is set up yet, or a chosen folder needs permission again. */
+  async function rootFor(m) {
+    if (m === mode && root) return root;
+    if (parked[m] && parked[m].root) return parked[m].root;
+    const c = MODES[m], saved = await kvGet(c.kv + 'Dir');
+    if (saved && saved.kind === 'folder' && saved.handle) {
+      try { return (await saved.handle.queryPermission({ mode: 'readwrite' })) === 'granted' ? saved.handle : null; } catch (e) { return null; }
+    }
+    if ((saved && saved.kind === 'browser') || (!canPickFolder() && canUseBrowser())) return browserRoot(c);
+    return null;
+  }
+  /* Cloud sync changed files here: show them, unless a name is being typed. */
+  function synced(m) {
+    if (m !== mode || !$('#gallery').classList.contains('open') || document.querySelector('.g-name-edit')) return;
+    show();
+  }
+  const touched = () => { if (WB.sync) WB.sync.touch(); };    // a change here: cloud sync follows
+
   /* ---- Names ----------------------------------------------------------- */
   /* A label as a valid file or folder name on every system. */
   function clean(label) {
@@ -245,6 +269,7 @@
     const h = await dir.getFileHandle(name, { create: true });
     const w = await h.createWritable();
     await w.write(data); await w.close();
+    touched();
     return h;
   }
   async function copyTree(src, dst) {
@@ -266,7 +291,7 @@
     if (meta && meta.color) m.color = meta.color;
     if (m.color) idx[name] = m; else if (m.label) idx[name] = m.label; else delete idx[name];
     if (Object.keys(idx).length) await writeFile(dir, INDEX, JSON.stringify(idx, null, 1));
-    else { try { await dir.removeEntry(INDEX); } catch (e) {} }
+    else { try { await dir.removeEntry(INDEX); touched(); } catch (e) {} }
   }
   /* Entries of a folder: [{ kind: 'dir' | 'file', name, handle, label, color }], folders first. */
   async function list(dir) {
@@ -312,6 +337,7 @@
   }
   async function remove(dir, item) {
     await dir.removeEntry(item.name, { recursive: true });
+    touched();
     if (item.kind === 'dir') await setMeta(dir, item.name, null);
     else if (await isOpenBoard(dir, item.name)) WB.gallery.ref = null;
   }
@@ -771,7 +797,9 @@
     foot.textContent = '';
     if (!browsing) return;
     if (inBuiltin()) { foot.appendChild(el('span', '', tr('sBuiltInNote'))); return; }
-    foot.appendChild(el('span', '', kind === 'browser' ? tr(fromLocalFile ? 'gLocalNote' : 'gBrowserNote') + (canDrop() ? ' ' + tr('gDropShort') : '') : parentName));
+    const info = el('span', '', kind === 'browser' ? tr(fromLocalFile ? 'gLocalNote' : 'gBrowserNote') + (canDrop() ? ' ' + tr('gDropShort') : '') : parentName);
+    if (WB.sync && WB.sync.on()) { const s = el('span', '', WB.sync.label(true)); s.id = 'g-sync'; info.append(el('br'), s); }
+    foot.appendChild(info);
     const links = el('div', 'g-links');
     links.append(button(tr('gBackup'), 'g-link', () => backup(false)), button(tr('gRestore'), 'g-link', () => $('#restore-input').click()));
     if (mode === 'boards') links.appendChild(button(tr('gAddBoards'), 'g-link', () => $('#addboards-input').click()));
@@ -955,6 +983,7 @@
         const name = await freeName(dir, clean(label), '');
         await dir.getDirectoryHandle(name, { create: true });
         await setMeta(dir, name, { label });
+        touched();
         renameNext = name;
       } catch (e) { fail(e, 'creating a folder'); }
       show();
@@ -1010,5 +1039,7 @@
   // A folder dragged in goes to the collection on screen, or to the boards when none is.
   const dropFolder = (h) => { if (!$('#gallery').classList.contains('open')) setMode('boards'); return useFolder(h); };
   WB.stickers = { open: inMode('stickers', open), save: saveSticker };
-  WB.gallery = { init, open: inMode('boards', open), save: inMode('boards', save), findBoard: inMode('boards', findBoard), useFolder: dropFolder, canDrop, ref: null, /* the open board's file in the gallery: { dir, name } */ _clean: clean, _state: () => ({ kind, root: root && root.name, path: path.map((p) => p.label) }) };
+  WB.gallery = { init, open: inMode('boards', open), save: inMode('boards', save), findBoard: inMode('boards', findBoard), useFolder: dropFolder, canDrop, ref: null,
+    /* for cloud sync (js/sync.js) */ kv: { get: kvGet, set: kvSet }, rootFor, synced,
+    collections: () => Object.keys(MODES).map((m) => ({ mode: m, dir: MODES[m].dir, ext: MODES[m].ext })), /* the open board's file in the gallery: { dir, name } */ _clean: clean, _state: () => ({ kind, root: root && root.name, path: path.map((p) => p.label) }) };
 })();
