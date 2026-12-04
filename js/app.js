@@ -20,6 +20,7 @@
 
   const holdMs = () => clamp(+settings.snapDelay || 1, 0.2, 10) * 1000;   // hold still this long to snap a stroke into a shape
   const selectMs = () => clamp(+settings.selectDelay || 1, 0.2, 10) * 1000;   // press and hold still this long to start a lasso
+  const scratchMs = () => clamp(+settings.scratchDelay || 0.5, 0.1, 10) * 1000;   // hold still this long at the end of a scribble to scratch out
   const ZOOM_MIN = 0.02, ZOOM_MAX = 64;
   const PALETTE = ['#111111', '#ffffff', '#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#007aff', '#af52de'];
   const HL_PALETTE = ['#ffee00', '#b8ff1f', '#2bff88', '#1fe0ff', '#4d9dff', '#c56bff', '#ff4fd8', '#ff8c1a'];   // neon, like highlighter pens
@@ -30,7 +31,7 @@
     get(k, def) { try { return Object.assign(def, JSON.parse(localStorage.getItem(k)) || {}); } catch (e) { return def; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   };
-  const settings = store.get('wb.settings', { theme: 'system', smoothing: 0, snap: true, fingerDraw: true, scratch: true, pressure: false, filesCopy: false, grid: 'dots', canvas: 'theme', canvasCustom: '#f4f1e8', snapDelay: 1, holdSelect: true, selectDelay: 1, doubleSelect: true,
+  const settings = store.get('wb.settings', { theme: 'system', smoothing: 0, snap: true, fingerDraw: true, scratch: true, pressure: false, filesCopy: false, grid: 'dots', canvas: 'theme', canvasCustom: '#f4f1e8', snapDelay: 1, holdSelect: true, selectDelay: 1, doubleSelect: true, scratchDelay: 0.5,
     dockEdge: 'bottom', sideEdge: 'left',      // where the dock and the pen's sliders are docked (see "Docked panels")
     lang: null });                              // interface language (null = follow the system)
   const tr = WB.t;
@@ -50,6 +51,9 @@
   const view = { x: 0, y: 0, zoom: 1 };   // screen = world * zoom + (x, y), in CSS pixels
   let fileHandle = null, restored = false;
   const undoStack = [], redoStack = [];
+  /* The boards above the one shown, when a hierarchical item was entered (see "Hierarchical boards
+     and sheets"): [{ item, strokes, pages, view, undo, redo }], the top board first. */
+  const nav = [];
 
   /* ---- Rendering -----------------------------------------------------
      `base` holds every committed stroke rendered for `baseView`. Each frame the
@@ -85,10 +89,14 @@
     bctx.clearRect(0, 0, base.width, base.height);
     worldTransform(bctx);
     const x0 = -view.x / view.zoom, y0 = -view.y / view.zoom, x1 = (W - view.x) / view.zoom, y1 = (H - view.y) / view.zoom;
+    const groups = WB.hierGroups(doc.strokes), skip = (s) => (fillAnim && fillAnim.s === s) || (edit && edit.s === s);
     for (const s of doc.strokes) {
-      const b = WB.boundsOf(s);
-      if (b.x1 < x0 || b.x0 > x1 || b.y1 < y0 || b.y0 > y1 || (fillAnim && fillAnim.s === s) || (edit && edit.s === s)) continue;
-      WB.paint(bctx, s);
+      if (groups && s.on && !s.hier && groups.has(s.on)) continue;      // painted with the item it lies on
+      const list = groups && s.hier ? groups.get(s.hier.id) : null;
+      let b = WB.boundsOf(s);
+      if (list && list.length) { const u = WB.contentBounds(list); if (u) b = { x0: Math.min(b.x0, u.x), y0: Math.min(b.y0, u.y), x1: Math.max(b.x1, u.x + u.w), y1: Math.max(b.y1, u.y + u.h) }; }
+      if (b.x1 < x0 || b.x0 > x1 || b.y1 < y0 || b.y0 > y1 || skip(s)) continue;
+      if (list && list.length) WB.paintHier(bctx, s, list, skip); else WB.paint(bctx, s);
     }
     renderSheet(x0, y0, x1, y1);
     baseView.x = view.x; baseView.y = view.y; baseView.zoom = view.zoom;
@@ -138,7 +146,7 @@
       ctx.setTransform(k, 0, 0, k, (view.x - baseView.x * k) * dpr, (view.y - baseView.y * k) * dpr);
     }
     if (doc.pages.length) ctx.drawImage(sheet, 0, 0);
-    if (live && live.hl) {                    // a highlighter in progress lies between the paper and the ink
+    if (live && live.hl && !live.onHier) {    // a highlighter in progress lies between the paper and the ink
       const t = ctx.getTransform();
       paintLive(); ctx.setTransform(t);
     }
@@ -148,7 +156,8 @@
     if (selection.size || (selDrag && selDrag.lasso)) drawSelection();
     if (plotActive) drawPlotActive();
     placePlotBar();
-    if (live && !live.hl) paintLive();
+    if (live && (!live.hl || live.onHier)) paintLive();   // (on a hierarchical item, over it: beneath, its fill would hide it)
+    if (live && live.tool === 'eraser') keepItems();
     if (WB.live.on()) { paintGhosts(); drawHeld(); }
     if (laser.trail.length) drawLaser(now);
     if (pointers.size) drawPointers(now);
@@ -253,6 +262,24 @@
     }
     ctx.setLineDash([]);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  /* While erasing, the stroke so far cuts through everything on screen; the hierarchical items it
+     passes over are put back beneath it, since only what lies on them is erased. */
+  let itemLayer = null;
+  function keepItems() {
+    const items = doc.strokes.filter((h) => h.hier);
+    if (!items.length) return;
+    if (!itemLayer) itemLayer = document.createElement('canvas');
+    if (itemLayer.width !== canvas.width || itemLayer.height !== canvas.height) { itemLayer.width = canvas.width; itemLayer.height = canvas.height; }
+    const g = itemLayer.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    g.clearRect(0, 0, itemLayer.width, itemLayer.height);
+    worldTransform(g);
+    for (const h of items) WB.paint(g, h);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'destination-over';
+    ctx.drawImage(itemLayer, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
   }
   function paintLive() {
     worldTransform(ctx);
@@ -477,9 +504,11 @@
       snapped: false, morph: null, final: null,
       still: true, cx0: e.clientX, cy0: e.clientY,
     };
+    if (hl) live.onHier = !!hierAt(e.clientX, e.clientY);
     hint.classList.add('gone');
     WB.buddy.inking(true);
     scheduleHold(holdMs());
+    if (tool === 'pen' && settings.scratch) scheduleScratch(scratchMs());
     clearTimeout(lassoTimer);
     if (settings.holdSelect && (tool === 'pen' || tool === 'highlighter')) lassoTimer = setTimeout(startQuickLasso, selectMs());
     requestFrame();
@@ -620,7 +649,7 @@
   }
 
   function endStroke(cancel) {
-    clearTimeout(holdTimer); clearTimeout(lassoTimer);
+    clearTimeout(holdTimer); clearTimeout(lassoTimer); clearTimeout(scratchTimer);
     WB.buddy.inking(false);
     const L = live;
     live = null; mode = null;
@@ -649,11 +678,18 @@
     }
     if (L.press && L.press.length === s.points.length >> 1) s.press = L.press.map((v) => Math.round(v * 100) / 100);
     if (s.shape && s.tool === 'pen') { const v = WB.vec.fromStroke(s); if (v) WB.vec.set(s, v.bez, v.brk); }   // a snapped shape is a vector line, editable point by point
-    if (s.tool === 'pen' && !s.hl && !s.shape && settings.scratch && scratchOut(s, performance.now() - L.t0)) return;
+    const pieces = !s.shape ? splitOnItems(s) : null;
+    if (pieces) {                               // across a hierarchical item's edge: the part on it lies on it, the rest stays on the board
+      const now = performance.now();
+      for (const p of pieces) { p._at = now; doc.strokes.push(p); }
+      record({ type: 'batch', list: pieces.map((p) => ({ type: 'add', stroke: p })) });
+      return invalidate();
+    }
     s._at = performance.now();
     doc.strokes.push(s);
     if (!baseDirty) { worldTransform(bctx); WB.paint(bctx, s); }
     record({ type: 'add', stroke: s });
+    if (s.on) invalidate();                   // it lies on a hierarchical item: drawn with it (see WB.paintHier)
   }
 
   /* ---- Erasing ------------------------------------------------------------
@@ -668,7 +704,7 @@
     const pts = WB.resampleFlat(E.points, Math.max(2, Math.min(400, Math.ceil(len / Math.max(1e-6, E.width / 3)) + 1)));
     const edits = [], gone = [], splits = [];
     doc.strokes.forEach((o, i) => {
-      if (o.tool === 'eraser' || WB.live.heldByOther(o)) return;
+      if (o.tool === 'eraser' || o.hier || WB.live.heldByOther(o)) return;   // (a hierarchical item is never erased, only what lies on it)
       const b = WB.boundsOf(o);
       if (b.x1 < eb.x0 || b.x0 > eb.x1 || b.y1 < eb.y0 || b.y0 > eb.y1) return;
       let touch = false;
@@ -713,13 +749,28 @@
   }
 
   /* ---- Scratching out ---------------------------------------------------
-     A quick, tight back-and-forth scribble over something, like crossing out a mistake on
-     paper, deletes what it covers instead of being drawn. It has to be quick (done within 1.6 s,
-     or moving briskly all the way if it is a long one over something big), reverse direction
-     sharply at least three times, and go back and forth over its area (its length well over its
-     size). Only objects the scribble really covers go: it has to pass over them (a closed shape
-     anywhere inside it too) more than once and cover a good part of their extent. If nothing qualifies, the scribble is kept as an ordinary
-     line. Undo brings everything back. */
+     A tight back-and-forth scribble over something, like crossing out a mistake on paper, then
+     the pen held still for a moment (Settings: scratch-out hold, 0.5 s to start with), deletes
+     what it covers instead of being drawn. Without the hold it stays an ordinary line, so quick
+     shading is never mistaken for it. The scribble has to reverse direction sharply at least
+     twice and go back and forth over its area (its length well over its size). Only objects it
+     really covers go: it has to pass over them (a closed shape anywhere inside it too) more than
+     once and cover a fair part of their extent. Hierarchical items are never scratched out (like
+     erasing, it only takes what lies on them). Undo brings everything back. */
+  let scratchTimer = 0;
+  function scheduleScratch(ms) { clearTimeout(scratchTimer); scratchTimer = setTimeout(checkScratch, ms); }
+  function checkScratch() {
+    const L = live;
+    if (!L || mode !== 'draw' || L.snapped || L.tool !== 'pen' || L.hl || !settings.scratch) return;
+    const wait = scratchMs(), el = performance.now() - L.hold.t;
+    if (el < wait - 4) return scheduleScratch(wait - el);
+    if (!L.still && L.scratchTried !== L.hold.t) {          // (the same scribble held on is not checked again)
+      L.scratchTried = L.hold.t;
+      const pts = L.tau > 0 ? L.points.concat(L.tx, L.ty) : L.points;
+      if (scratchOut({ points: pts, width: L.width }, L.hold.t - L.t0)) return endStroke(true);
+    }
+    scheduleScratch(wait);
+  }
   const scratchCtx = document.createElement('canvas').getContext('2d');
   /* A closed shape, or a line drawn round to where it started (a hand-drawn loop). */
   function loopLike(o) {
@@ -731,9 +782,9 @@
   }
   const closedPath = (o) => { const q = new Path2D(); WB.trace({ ...o, closed: true, _path: undefined }, q); return q; };
   function scratchOut(s, ms) {
-    if (ms > 6000) return false;
+    if (ms > 12000) return false;
     const p = s.points, n = p.length >> 1;
-    if (n < 12) return false;
+    if (n < 10) return false;
     let len = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let i = 0; i < n; i++) {
       const x = p[2 * i], y = p[2 * i + 1];
@@ -741,8 +792,7 @@
       if (i) len += hyp(x - p[2 * i - 2], y - p[2 * i - 1]);
     }
     const size = Math.max(x1 - x0, y1 - y0);
-    if (size * view.zoom < 12 || len < size * 2.4) return false;
-    if (ms > 1600 && (len * view.zoom) / ms < 0.7) return false;   // a long one has to keep moving briskly (px per ms)
+    if (size * view.zoom < 10 || len < size * 2) return false;
     // Sharp reversals, counted along the path resampled at an even spacing (so jitter doesn't count).
     const R = WB.resampleFlat(p, Math.min(400, Math.max(24, Math.round(len * view.zoom / 4))));
     let turns = 0, lastTurn = -9;
@@ -750,14 +800,14 @@
       const ax = R[2 * i] - R[2 * i - 4], ay = R[2 * i + 1] - R[2 * i - 3], bx = R[2 * i + 4] - R[2 * i], by = R[2 * i + 5] - R[2 * i + 1];
       const la = hyp(ax, ay), lb = hyp(bx, by);
       if (!la || !lb) continue;
-      if ((ax * bx + ay * by) / (la * lb) < -0.5 && i - lastTurn > 2) { turns++; lastTurn = i; }   // turned by more than 120°
+      if ((ax * bx + ay * by) / (la * lb) < -0.3 && i - lastTurn > 2) { turns++; lastTurn = i; }   // turned by more than about 107°
     }
-    if (turns < 3) return false;
-    // What it covers: the scribble passes over it often, and spans most of it.
-    const tol = Math.max(s.width, 4 / view.zoom), victims = [];
+    if (turns < 2) return false;
+    // What it covers: the scribble passes over it often, and spans a good part of it.
+    const tol = Math.max(s.width * 1.5, 8 / view.zoom), victims = [];
     for (let i = 0; i < doc.strokes.length; i++) {
       const o = doc.strokes[i];
-      if (o.tool === 'eraser' || WB.live.heldByOther(o)) continue;
+      if (o.tool === 'eraser' || o.hier || WB.live.heldByOther(o)) continue;
       // On its line, or (for a closed shape) anywhere inside it: a big shape is scratched out over its middle.
       const inside = o.tool === 'pen' && !o.hl && loopLike(o), path = inside && (o.closed ? WB.pathOf(o) : closedPath(o));
       let hits = 0;
@@ -765,9 +815,9 @@
       if (hits < 2) continue;
       const b = WB.boundsOf(o), ow = b.x1 - b.x0, oh = b.y1 - b.y0;
       const cw = Math.max(0, Math.min(b.x1, x1 + tol) - Math.max(b.x0, x0 - tol)), ch = Math.max(0, Math.min(b.y1, y1 + tol) - Math.max(b.y0, y0 - tol));
-      // Most of it along one side and a fair part along the other (a scribble across a long line or a tall shape).
+      // Much of it along one side and some of it along the other (a scribble across a long line or a tall shape).
       const fx = ow < 1e-6 ? 1 : cw / ow, fy = oh < 1e-6 ? 1 : ch / oh;
-      const covered = Math.max(fx, fy) >= 0.55 && Math.min(fx, fy) >= 0.4;
+      const covered = Math.max(fx, fy) >= 0.45 && Math.min(fx, fy) >= 0.3;
       if (covered) victims.push({ i, s: o });
     }
     if (!victims.length) return false;
@@ -787,7 +837,8 @@
     const z = view.zoom, wx = (cx - view.x) / z, wy = (cy - view.y) / z;
     // Dropped on a line, a text or an earlier fill: that object takes the colour (and a dashed
     // line stays dashed), rather than a filled copy of its shape being laid over it.
-    const target = objectAt(wx, wy, 3 / z);
+    const target = objectAtWorld(wx, wy, 3 / z);
+    if (target && target.hier) return pourInto(target, wx, wy, color);
     if (target) {
       if (target.color !== color) { const before = { color: target.color }; retext(target, { color }); record({ type: 'edit', s: target, before, after: { color } }); invalidate(); }
       return;
@@ -817,18 +868,54 @@
     finishFill();
     doc.strokes.push(s);
     if (reduceMotion.matches) { if (!baseDirty) { worldTransform(bctx); WB.paint(bctx, s); } }
-    else {
-      // Pour it: the paint runs outward from the drop point along the flow field worked out during the flood.
-      const fl = res.flow, img = document.createElement('canvas');
-      img.width = fl.gw; img.height = fl.gh;
-      const reach = fl.max * fl.cw * z;     // how far the paint travels, in screen pixels
-      fillAnim = { s, flow: fl, img, ictx: img.getContext('2d'), px: new ImageData(fl.gw, fl.gh), t0: performance.now(), dur: clamp(380 + reach * 0.8, 460, 1000) };
-    }
+    else startPour(s, res.flow);
     record({ type: 'add', stroke: s });
+    if (s.on) invalidate();
     requestFrame();
   }
+  /* Pour it: the paint runs outward from the drop point along the flow field worked out during the flood. */
+  function startPour(s, fl, extra) {
+    const img = document.createElement('canvas');
+    img.width = fl.gw; img.height = fl.gh;
+    const reach = fl.max * fl.cw * view.zoom;     // how far the paint travels, in screen pixels
+    fillAnim = { s, flow: fl, img, ictx: img.getContext('2d'), px: new ImageData(fl.gw, fl.gh), t0: performance.now(), dur: clamp(380 + reach * 0.8, 460, 1000), ...extra };
+  }
+  /* A colour dropped on a hierarchical item. Over the item's own area it fills the item anew: the
+     paint runs out from the drop point like any fill, under what lies on the item, and the item
+     takes the colour when it has spread. Dropped inside a shape drawn on the item, that shape is
+     filled, like on paper (the fill lies on the item). */
+  function pourInto(h, wx, wy, color) {
+    const z = view.zoom, on = doc.strokes.filter((o) => o.on === h.hier.id), P = WB.hierParts(h);
+    const line = { ...h, _path: undefined, _hp: undefined };
+    delete line.hier;
+    const b = WB.boundsOf(h), m = 6 / z, r = { x: b.x0 - m, y: b.y0 - m, w: b.x1 - b.x0 + 2 * m, h: b.y1 - b.y0 + 2 * m };
+    const res = WB.flood([line].concat(on), r, Math.min(z * dpr, Math.sqrt(16e6 / (r.w * r.h))), wx, wy);
+    finishFill();
+    let own = res.status !== 'ok';
+    if (!own) {                                 // the flood spread across nearly all of the item: its own area
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const q of res.rings) for (let i = 0; i < q.length; i += 2) { x0 = Math.min(x0, q[i]); x1 = Math.max(x1, q[i]); y0 = Math.min(y0, q[i + 1]); y1 = Math.max(y1, q[i + 1]); }
+      own = x1 - x0 >= 0.85 * (b.x1 - b.x0 - 2 * h.width) && y1 - y0 >= 0.85 * (b.y1 - b.y0 - 2 * h.width);
+    }
+    if (own) {
+      if (h.hier.fill === color) return;
+      const apply = () => {
+        if (!doc.strokes.includes(h) || h.hier.fill === color) return invalidate();
+        const before = { hier: h.hier }, after = { hier: { ...h.hier, fill: color } };
+        retext(h, after); record({ type: 'edit', s: h, before, after }); invalidate();
+      };
+      if (reduceMotion.matches || res.status !== 'ok') return apply();
+      startPour({ tool: 'fill', color, width: 0, opacity: 1, rings: [P.poly] }, res.flow, { apply, top: [line, P.label].concat(on) });
+      return requestFrame();
+    }
+    const s = { tool: 'fill', color, width: 0, opacity: 1, under: res.under, rings: res.rings };
+    doc.strokes.push(s);
+    if (!reduceMotion.matches) startPour(s, res.flow);
+    record({ type: 'add', stroke: s });
+    invalidate();
+  }
   /* The topmost line, text or fill at a board point (pictures and erasers don't count). */
-  function objectAt(x, y, tol) {
+  function objectAtWorld(x, y, tol) {
     for (let i = doc.strokes.length - 1; i >= 0; i--) {
       const s = doc.strokes[i];
       if ((s.tool === 'pen' || s.tool === 'text' || s.tool === 'fill') && !WB.live.heldByOther(s) && WB.hit(s, x, y, tol)) return s;
@@ -841,7 +928,8 @@
     const a = fillAnim;
     if (!a) return;
     fillAnim = null;
-    if (!baseDirty && doc.strokes[doc.strokes.length - 1] === a.s) { worldTransform(bctx); WB.paint(bctx, a.s); }
+    if (a.apply) return a.apply();               // a hierarchical item filled anew (see pourInto)
+    if (!baseDirty && doc.strokes[doc.strokes.length - 1] === a.s && !a.s.on) { worldTransform(bctx); WB.paint(bctx, a.s); }
     else baseDirty = true;
   }
   function drawFillAnim(now) {
@@ -868,6 +956,7 @@
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = a.s.under ? 'destination-over' : 'source-over';
     ctx.drawImage(scratch, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
+    if (a.top) { worldTransform(ctx); WB.paintHier(ctx, null, a.top); ctx.setTransform(1, 0, 0, 1, 0, 0); }   // its outline, name and ink stay on top of the paint
     requestFrame();
   }
 
@@ -921,8 +1010,29 @@
     }
     return hit || under;
   }
-  function selectAt(cx, cy, add) {
-    const hit = objectAt(cx, cy);
+  /* What a double tap picks at a screen point: the object there, or else the group whose box holds
+     the point (a group is picked by tapping anywhere within it, not only on its ink). */
+  function pickAt(cx, cy, skip) {
+    const hit = objectAt(cx, cy, skip);
+    if (hit) return hit;
+    const z = view.zoom, x = (cx - view.x) / z, y = (cy - view.y) / z, pad = 6 / z, boxes = new Map();
+    for (const s of doc.strokes) {
+      const g = outer(s);
+      if (!g || s === skip || s.tool === 'eraser') continue;
+      const b = WB.boundsOf(s), q = boxes.get(g);
+      if (!q) boxes.set(g, { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, top: s });
+      else { q.x0 = Math.min(q.x0, b.x0); q.y0 = Math.min(q.y0, b.y0); q.x1 = Math.max(q.x1, b.x1); q.y1 = Math.max(q.y1, b.y1); q.top = s; }
+    }
+    let best = null, bi = -1;
+    for (const q of boxes.values()) {
+      if (x < q.x0 - pad || x > q.x1 + pad || y < q.y0 - pad || y > q.y1 + pad || WB.live.heldByOther(q.top)) continue;
+      const i = doc.strokes.indexOf(q.top);           // the group drawn last wins
+      if (i > bi) { bi = i; best = q.top; }
+    }
+    return best;
+  }
+  function selectAt(cx, cy, add, dbl) {
+    const hit = objectAt(cx, cy) || (dbl ? pickAt(cx, cy) : null);
     const all = hit ? members(hit) : [];                  // a group is picked (and let go) as a whole
     if (add) { if (hit && selection.has(hit)) for (const m of all) selection.delete(m); else for (const m of all) selection.add(m); }
     else { selection.clear(); for (const m of all) selection.add(m); }
@@ -934,6 +1044,13 @@
     selectionChanged();
   }
   function clearSelection() { if (selection.size) { selection.clear(); selectionChanged(); } }
+  /* Is this tap with the select tool the second of a double tap? */
+  let selTap = null;
+  function selDouble(x, y, type) {
+    const p = selTap, now = performance.now();
+    selTap = { x, y, t: now, type };
+    return !!p && now - p.t < 450 && p.type === type && hyp(x - p.x, y - p.y) < (type === 'touch' ? 26 : 12);
+  }
 
   /* Is this screen point on the highlight box of something already selected? (Pressing there drags the selection.) */
   function onSelection(cx, cy) {
@@ -961,7 +1078,7 @@
   function selectionChanged() {
     if (quickSel && !selection.size && !selDrag) { const t = quickSel; quickSel = null; setTool(t); }   // (see "Press and hold to select")
     if (vsel && !(selection.size === 1 && selection.has(vsel.s))) vsel = null;
-    for (const s of [...selection]) if (outer(s)) for (const m of members(s)) selection.add(m);   // never part of a group
+    for (const s of [...selection]) if (outer(s) || s.hier) for (const m of members(s)) selection.add(m);   // never part of a group (nor an item without what lies on it)
     for (const s of [...selection]) if (WB.live.heldByOther(s)) selection.delete(s);
     const n = units(selection).length;
     $('#sel-bar').classList.toggle('on', n > 0);
@@ -969,7 +1086,10 @@
     showStyleBar();
     requestFrame();
   }
-  function deleteSelection() {
+  async function deleteSelection() {
+    // A hierarchical item with anything inside: everything inside it goes too, so ask first.
+    const full = selItems().filter((s) => s.hier && (s.hier.doc.strokes.length || s.hier.doc.pages.some((p) => p.src)));
+    if (full.length && !(await ask(tr('hierDeleteAsk', { t: full.map((s) => '“' + s.hier.name + '”').join(', ') }), tr('delete')))) return;
     const items = [...selection].map((s) => ({ i: doc.strokes.indexOf(s), s })).filter((it) => it.i >= 0).sort((a, b) => a.i - b.i);
     if (!items.length) return;
     for (let k = items.length - 1; k >= 0; k--) doc.strokes.splice(items[k].i, 1);
@@ -1199,7 +1319,7 @@
     xf = null; mode = null; canvas.style.cursor = '';
     if (cancel) { d.items.forEach((s, i) => retext(s, d.starts[i])); WB.live.release(); invalidate(); showStyleBar(); return; }
     const list = d.items.map((s, i) => ({ type: 'edit', s, before: d.starts[i], after: geometry(s) }));
-    if (d.cur.x !== d.start.x || d.cur.y !== d.start.y || d.cur.w !== d.start.w || d.cur.h !== d.start.h || d.cur.rot !== d.start.rot) record({ type: 'batch', list });
+    if (d.cur.x !== d.start.x || d.cur.y !== d.start.y || d.cur.w !== d.start.w || d.cur.h !== d.start.h || d.cur.rot !== d.start.rot) record({ type: 'batch', list: list.concat(attachEdits(d.items)) });
     WB.live.release();
     showStyleBar();
   }
@@ -1416,19 +1536,28 @@
      A small bar under the selection changes the colour of
      everything selected that has one (lines, texts, fills), and the thickness and line type of
      the lines. Each change is one undo step; dragging around the colour mixer stays one step. */
-  const styleBar = $('#sel-style');
+  const styleBar = $('#sel-style'), nameEl = $('#ss-name');
   const selItems = () => [...selection].filter((s) => doc.strokes.includes(s));
   const COLORED = new Set(['pen', 'text', 'fill']);
   let styleRun = null;   // { key, action }: the last style change, so a picker drag can keep extending it
+  /* A hierarchical item selected on its own (with what lies on it): the style bar is about the item. */
+  function hierSel() {
+    const items = selItems(), hs = items.filter((s) => s.hier);
+    return hs.length === 1 && items.every((s) => s === hs[0] || s.on === hs[0].hier.id) ? hs[0] : null;
+  }
+  const styleTargets = () => { const h = hierSel(); return h ? [h] : selItems(); };
   function showStyleBar() {
     refreshPlotBar();
-    const items = selItems(), lines = items.some((s) => s.tool === 'pen'), colors = items.some((s) => COLORED.has(s.tool)), g = groupAction();
-    const on = (lines || colors || !!g) && tools.tool === 'select' && !xf && !vd && !(selDrag && selDrag.moved);
+    const items = styleTargets(), hs = hierSel(), lines = items.some((s) => s.tool === 'pen'), colors = items.some((s) => COLORED.has(s.tool)), g = groupAction();
+    const on = (lines || colors || !!g || !!hs) && tools.tool === 'select' && !xf && !vd && !(selDrag && selDrag.moved);
     styleBar.classList.toggle('on', on);
     if (!on) return;
-    // Vectorize (or make plain again) the lines; delete the picked node of a vector line.
-    const vecLines = items.filter(isLine), delpt = canDeleteNode();
-    styleBar.classList.toggle('no-vec', !vecLines.length && !delpt);
+    // Vectorize (or make plain again) the lines; delete the picked node of a vector line; make a closed shape hierarchical.
+    const vecLines = items.filter((s) => isLine(s) && !s.hier), delpt = canDeleteNode(), one = selItems(), mk = !hs && ((one.length === 1 && canHier(one[0])) || !!loopOf(one));
+    styleBar.classList.toggle('no-vec', !vecLines.length && !delpt && !mk);
+    styleBar.classList.toggle('no-mkhier', !mk);
+    styleBar.classList.toggle('no-hier', !hs);
+    if (hs && document.activeElement !== nameEl) nameEl.value = hs.hier.name;
     styleBar.classList.toggle('no-vec-btn', !vecLines.length);
     styleBar.classList.toggle('no-delpt', !delpt);
     styleBar.classList.toggle('vec-off', vecLines.length > 0 && vecLines.every((s) => s.bez));
@@ -1442,7 +1571,7 @@
   }
   function hideStyleBar() { styleBar.classList.remove('on'); hidePlotBar(); }
   function refreshStyleBar() {
-    const items = selItems(), pen = items.find((s) => s.tool === 'pen'), col = items.find((s) => COLORED.has(s.tool));
+    const items = styleTargets(), pen = items.find((s) => s.tool === 'pen'), col = items.find((s) => COLORED.has(s.tool));
     const c = col ? col.color : null, inPalette = PALETTE.includes(c);
     $$('#ss-colors .swatch[data-color]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.color === c)));
     const cu = $('#ss-custom');
@@ -1471,7 +1600,7 @@
     const top = undoStack[undoStack.length - 1];
     const extend = key && styleRun && styleRun.key === key && top === styleRun.action;
     const list = extend ? top.list : [];
-    for (const s of selItems()) {
+    for (const s of styleTargets()) {
       const after = fn(s);
       if (!after) continue;
       const old = extend && list.find((a) => a.s === s);
@@ -1485,6 +1614,7 @@
     else if (extend) { WB.live.touch(list.map((a) => a.s)); changed(); }
     invalidate(); refreshStyleBar();
   }
+  // (A hierarchical item's outline takes the colour; it is filled anew by dropping a colour on it.)
   const recolor = (c, key) => restyle((s) => (COLORED.has(s.tool) ? { color: c } : null), key);
   function initStyleBar() {
     const box = $('#ss-colors');
@@ -1497,7 +1627,7 @@
     const cu = document.createElement('button');
     cu.className = 'swatch custom'; cu.id = 'ss-custom'; cu.setAttribute('aria-label', tr('customColor'));
     cu.addEventListener('click', () => {
-      const col = selItems().find((s) => COLORED.has(s.tool)), run = {};    // one undo step per opening of the mixer
+      const col = styleTargets().find((s) => COLORED.has(s.tool)), run = {};    // one undo step per opening of the mixer
       WB.picker.toggle({ anchor: cu, color: col ? col.color : tools.custom, onChange: (c) => { tools.custom = c; recolor(c, run); } });
     });
     box.appendChild(cu);
@@ -1515,6 +1645,22 @@
     $('#ss-vector').addEventListener('click', vectorizeSelection);
     $('#ss-delpt').addEventListener('click', deleteVecNode);
     $('#ss-group').addEventListener('click', () => { const g = groupAction(); if (g === 'group') groupSelection(); else if (g === 'ungroup') ungroupSelection(); });
+    $('#ss-mkhier').addEventListener('click', addHierPrompt);
+    $('#ss-enter').addEventListener('click', () => enterHier(hierSel()));
+    // The name: characters a path can't hold are refused as they are typed; it is stored on Enter or leaving the field (one undo step).
+    nameEl.addEventListener('input', () => {
+      const v = nameEl.value, c = v.replace(WB.HIER_BAD, '');
+      if (c !== v) { const at = Math.max(0, nameEl.selectionStart - (v.length - c.length)); nameEl.value = c; nameEl.setSelectionRange(at, at); toast(tr('hierBadName'), null, null, 3500); }
+    });
+    nameEl.addEventListener('change', () => {
+      const h = hierSel();
+      if (!h) return;
+      if (!renameHier(h, nameEl.value)) { if (nameEl.value.trim() && WB.cleanHierName(nameEl.value) !== h.hier.name) toast(tr('hierBadName'), null, null, 3500); nameEl.value = h.hier.name; }
+    });
+    nameEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); nameEl.blur(); }
+      else if (e.key === 'Escape') { const h = hierSel(); if (h) nameEl.value = h.hier.name; }
+    });
     styleBar.addEventListener('pointerdown', (e) => e.stopPropagation());
   }
 
@@ -1526,15 +1672,26 @@
      (loose objects and groups alike) into a new outer group, so groups can hold groups; ungrouping
      takes that outer one away again, leaving the groups that were inside it. */
   const outer = (s) => (s.group && s.group.length ? s.group[0] : 0);
-  function members(s) { const g = outer(s); return g ? doc.strokes.filter((o) => outer(o) === g) : [s]; }
-  /* The selection as what it is made of: each loose object alone, each group as its objects together. */
+  /* What is picked with s: its outermost group, and with a hierarchical item, what lies on it. */
+  function members(s) {
+    const g = outer(s), base = g ? doc.strokes.filter((o) => outer(o) === g) : [s];
+    const ids = new Set(base.filter((o) => o.hier).map((o) => o.hier.id));
+    if (!ids.size) return base;
+    const out = new Set(base);
+    for (const o of doc.strokes) if (o.on && ids.has(o.on)) out.add(o);
+    return [...out];
+  }
+  /* The selection as what it is made of: each loose object alone, each group as its objects
+     together, each hierarchical item with what lies on it. */
   function units(items) {
-    const out = [], by = new Map();
+    items = [...items];
+    const hk = new Map(), out = [], by = new Map();
+    for (const s of items) if (s.hier) hk.set(s.hier.id, outer(s) ? 'g' + outer(s) : 'h' + s.hier.id);
     for (const s of items) {
-      const g = outer(s);
-      if (!g) { out.push([s]); continue; }
-      if (!by.has(g)) { by.set(g, []); out.push(by.get(g)); }
-      by.get(g).push(s);
+      const k = outer(s) ? 'g' + outer(s) : s.hier ? hk.get(s.hier.id) : s.on && hk.has(s.on) ? hk.get(s.on) : null;
+      if (!k) { out.push([s]); continue; }
+      if (!by.has(k)) { by.set(k, []); out.push(by.get(k)); }
+      by.get(k).push(s);
     }
     return out;
   }
@@ -1566,6 +1723,400 @@
     return id;
   }
 
+  /* ---- Hierarchical boards and sheets -----------------------------------------
+     A closed shape (one, selected) can be made a hierarchical item ("Add hierarchical…" in its
+     style bar): it then holds a board of its own, an infinite board or a sheet of set pages (a
+     paper size, or a PDF's pages), chosen in a window like New sheet. On the board it lies on, it
+     is filled with a colour and shows its name; it behaves like a note stuck on the board: what is
+     drawn or written on it lies on it (s.on = its id) and moves, turns and resizes with it. It
+     cannot be erased or scratched out, only what lies on it; dragging a colour onto it, or a colour
+     in its style bar, fills it anew. Tapping anywhere on it picks it with what lies on it, like a
+     group. Its name is set in its style bar.
+       "Enter" in its style bar, or three taps on it, opens the board inside it: the board shown is
+     swapped for that one (doc.strokes and doc.pages), with the boards above kept in `nav`, each
+     with its view and its own undo history. A button group at the top right goes up a level, or
+     lists every board in the file as a tree to go to any of them. The file, autosave, gallery,
+     share links and exports always take the whole file from the top board down (rootDoc). */
+  const hierOf = (id) => (id ? doc.strokes.find((o) => o.hier && o.hier.id === id) : null);
+  const newHierId = () => 1 + Math.floor(Math.random() * (2 ** 31 - 2));
+  const canHier = (s) => !!s && s.tool === 'pen' && !s.hl && !s.hier && !!s.points && (s.closed || (!s.bez && loopLike(s))) && !WB.live.heldByOther(s);
+  /* Does o lie on item h (most of it inside its outline)? */
+  const liesOn = (o, h) => o !== h && !o.hier && o.tool !== 'eraser' && WB.inLasso(o, WB.hierParts(h).poly);
+  /* The topmost item that o lies on, if any. */
+  function itemFor(o, items) {
+    for (let k = items.length - 1; k >= 0; k--) if (liesOn(o, items[k])) return items[k];
+    return null;
+  }
+  /* New objects lie on the item under them (copies of an item and what lay on it stay together). */
+  function attachAdded(a) {
+    const adds = [];
+    (function walk(x) { if (!x) return; if (x.type === 'add') adds.push(x.stroke); else if (x.type === 'batch') x.list.forEach(walk); })(a);
+    if (!adds.length) return;
+    const items = doc.strokes.filter((h) => h.hier);
+    for (const o of adds) {
+      if ('_on' in o) { if (o._on) o.on = o._on; else delete o.on; delete o._on; continue; }   // a piece of a line split at an item's edge
+      if (o.hier || o.tool === 'eraser' || (o.on && adds.some((h) => h.hier && h.hier.id === o.on))) continue;
+      const to = items.length ? itemFor(o, items) : null;
+      if (to) o.on = to.hier.id; else delete o.on;
+    }
+  }
+  /* After objects were moved or resized: each lies on the item it is over now, or on none (edits, for the same undo step). */
+  function attachEdits(moved) {
+    const items = doc.strokes.filter((h) => h.hier), set = new Set(moved), list = [];
+    if (!items.length && !moved.some((o) => o.on)) return list;
+    for (const o of moved) {
+      if (o.hier || o.tool === 'eraser' || !doc.strokes.includes(o)) continue;
+      const cur = hierOf(o.on);
+      if (cur && set.has(cur)) continue;                        // moved together with its item
+      const to = itemFor(o, items.filter((h) => !set.has(h))), id = to ? to.hier.id : undefined;
+      if ((o.on || undefined) === id) continue;
+      list.push({ type: 'edit', s: o, before: { on: o.on }, after: { on: id } });
+      o.on = id;
+      const i = doc.strokes.indexOf(o), j = to ? doc.strokes.indexOf(to) : -1;
+      if (to && i < j) { doc.strokes.splice(i, 1); doc.strokes.splice(j, 0, o); }   // put on it: above it
+    }
+    return list;
+  }
+  /* A line drawn across the edge of hierarchical items, cut where it crosses: each piece lies on
+     the item it was drawn on, or on the board. Pieces share their end points, so the line looks
+     unbroken until the item is moved. Null when the whole line is on one of them, or on none. */
+  const inPoly = (q, x, y) => {
+    let c = false;
+    for (let a = 0, b = q.length - 2; a < q.length; b = a, a += 2) if ((q[a + 1] > y) !== (q[b + 1] > y) && x < ((q[b] - q[a]) * (y - q[a + 1])) / (q[b + 1] - q[a + 1]) + q[a]) c = !c;
+    return c;
+  };
+  function splitOnItems(s) {
+    if (s.tool !== 'pen' || !s.points || s.points.length < 6) return null;
+    const items = doc.strokes.filter((h) => h.hier);
+    if (!items.length) return null;
+    const polys = items.map((h) => WB.hierParts(h).poly), p = s.points, n = p.length >> 1;
+    const owner = (i) => { for (let k = items.length - 1; k >= 0; k--) if (inPoly(polys[k], p[2 * i], p[2 * i + 1])) return items[k].hier.id; return 0; };
+    const runs = [];
+    for (let i = 0; i < n; i++) { const id = owner(i), r = runs[runs.length - 1]; if (r && r.id === id) r.b = i; else runs.push({ id, a: i, b: i }); }
+    // A run of a single point (grazing an edge) joins its neighbour; neighbours on the same item join up.
+    for (let again = true; again;) {
+      again = false;
+      for (let k = 0; k < runs.length && runs.length > 1; k++) {
+        const r = runs[k];
+        if (r.b === r.a || (k > 0 && runs[k - 1].id === r.id)) {
+          if (k > 0) runs[k - 1].b = r.b; else runs[1].a = r.a;
+          runs.splice(k, 1); again = true; break;
+        }
+      }
+    }
+    if (runs.length < 2) return null;
+    return runs.map((r) => {
+      const e = Math.min(r.b + 1, n - 1), c = { ...s, points: p.slice(2 * r.a, 2 * e + 2), _on: r.id || null };
+      if (s.press) c.press = s.press.slice(r.a, e + 1);
+      return c;
+    });
+  }
+  /* Copies put on the board get item ids of their own; what lay on a copied item lies on its copy. */
+  function freshHier(items) {
+    const map = new Map();
+    for (const s of items) if (s.hier) { const id = newHierId(); map.set(s.hier.id, id); s.hier = { ...s.hier, id }; }
+    for (const s of items) if (s.on && map.has(s.on)) s.on = map.get(s.on);
+  }
+  /* The item at a screen point: one there, or the one that what is there lies on. */
+  function hierAt(cx, cy) {
+    const z = view.zoom, x = (cx - view.x) / z, y = (cy - view.y) / z;
+    for (let i = doc.strokes.length - 1; i >= 0; i--) {
+      const s = doc.strokes[i];
+      if (!(s.hier || s.on) || !WB.hit(s, x, y, 6 / z)) continue;
+      const h = s.hier ? s : hierOf(s.on);
+      if (h) return h;
+    }
+    return null;
+  }
+  /* Three taps on an item that the first two picked: it opens. */
+  let tapRun = null;
+  function tripleEnter(e, now) {
+    const p = tapRun, near = p && now - p.t < 450 && p.type === e.pointerType && hyp(e.clientX - p.x, e.clientY - p.y) < 30;
+    tapRun = { t: now, x: e.clientX, y: e.clientY, type: e.pointerType, n: near ? p.n + 1 : 1 };
+    if (tapRun.n < 3 || (e.pointerType === 'pen' && (e.button === 5 || (e.buttons & 32)))) return false;
+    const h = hierAt(e.clientX, e.clientY);
+    if (!h || !selection.has(h)) return false;
+    tapRun = null;
+    lastDown = null;
+    enterHier(h);
+    return true;
+  }
+  function defaultHierName(kind) {
+    const used = new Set(doc.strokes.filter((o) => o.hier).map((o) => o.hier.name));
+    for (let n = 1; ; n++) { const t = WB.cleanHierName(tr(kind === 'sheet' ? 'hierDefSheet' : 'hierDefBoard', { n })); if (!used.has(t)) return t; }
+  }
+  /* "Add hierarchical…": the New sheet window, with an infinite board as one more choice. */
+  let sheetMode = 'new', hierTarget = null;
+  function prepSheets(mode) {
+    sheetMode = mode;
+    const h = mode === 'hier';
+    $('#sheets-title').textContent = tr(h ? 'hierTitle' : 'sheetTitle');
+    $('#sheets-note').textContent = tr(h ? 'hierNote' : 'sheetNote');
+    $('#sheet-board-block').hidden = !h;
+  }
+  function addHierPrompt() {
+    const one = selItems();
+    if (!(one.length === 1 && canHier(one[0])) && !loopOf(one)) return;
+    hierTarget = one;
+    prepSheets('hier');
+    openSheet('#sheets');
+  }
+  function makeHier(kind, pages) {
+    const t = (hierTarget || []).filter((o) => doc.strokes.includes(o));
+    hierTarget = null;
+    commitPending();
+    if (!t.length || !WB.live.hold(t)) return t.length ? toast(tr('tLiveBusy')) : undefined;
+    const list = [];
+    let s = t[0];
+    if (t.length > 1) {                       // separate lines closing a loop: joined into one line first
+      const loop = loopOf(t);
+      if (!loop) return WB.live.release();
+      const j = joinLoop(loop);
+      s = j.s; list.push(j.action);
+    } else if (!canHier(s)) return WB.live.release();
+    const name = defaultHierName(kind);
+    const hier = { id: newHierId(), kind, name, fill: kind === 'sheet' ? '#ffffff' : '#fff1a8', doc: { strokes: [], pages: pages || [], view: null } };
+    const before = { hier: s.hier, closed: s.closed, erase: s.erase, press: s.press }, after = { hier, closed: true, erase: undefined, press: undefined };
+    retext(s, after);
+    // What was drawn on it after the shape now lies on it.
+    list.push({ type: 'edit', s, before, after });
+    for (const o of doc.strokes.slice(doc.strokes.indexOf(s) + 1)) {
+      if (!o.on && liesOn(o, s)) { list.push({ type: 'edit', s: o, before: { on: o.on }, after: { on: hier.id } }); o.on = hier.id; }
+    }
+    record({ type: 'batch', list });
+    WB.live.release();
+    styleRun = null; vsel = null;
+    setTool('select');
+    selection.clear(); for (const m of members(s)) selection.add(m);
+    invalidate(); selectionChanged();
+    toast(tr('tHierMade', { t: name }), tr('hierEnter'), () => enterHier(s), 7000);
+  }
+  /* Separate lines (two or more, none closed itself) that together enclose an area, something a
+     fill would fill: their ends meet, an end touches another line, or the lines cross. The loop
+     follows each line between the places where it meets the lines before and after it; of all the
+     ways round, the one enclosing the most area is taken. What sticks out past those places (the
+     overhangs of crossing lines) is cut off and goes. Returns { pts, parts } or null. */
+  const ptAt = (p, u) => { const i = Math.min(Math.floor(u), (p.length >> 1) - 2), t = u - i; return [p[2 * i] + (p[2 * i + 2] - p[2 * i]) * t, p[2 * i + 1] + (p[2 * i + 3] - p[2 * i + 1]) * t]; };
+  /* The points of polyline p from position a to position b (positions: point index + fraction), either way along it. */
+  function subPath(p, a, b) {
+    const out = ptAt(p, a);
+    if (a < b) for (let k = Math.floor(a) + 1; k < b; k++) out.push(p[2 * k], p[2 * k + 1]);
+    else for (let k = Math.ceil(a) - 1; k > b; k--) out.push(p[2 * k], p[2 * k + 1]);
+    out.push(...ptAt(p, b));
+    return out;
+  }
+  function nearestOn(p, x, y) {
+    let best = { u: 0, d: Infinity };
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const ax = p[i], ay = p[i + 1], dx = p[i + 2] - ax, dy = p[i + 3] - ay, l2 = dx * dx + dy * dy;
+      const t = l2 ? clamp(((x - ax) * dx + (y - ay) * dy) / l2, 0, 1) : 0, d = hyp(ax + dx * t - x, ay + dy * t - y);
+      if (d < best.d) best = { u: i / 2 + t, d };
+    }
+    return best;
+  }
+  /* Where lines A and B meet: [{ a, b }] (positions along each), crossings and touching ends. */
+  function contacts(A, B, tol) {
+    const P = A.points, Q = B.points, n = P.length >> 1, m = Q.length >> 1, out = [];
+    for (let i = 0; i < n - 1; i++) {
+      const x1 = P[2 * i], y1 = P[2 * i + 1], x2 = P[2 * i + 2], y2 = P[2 * i + 3];
+      for (let j = 0; j < m - 1; j++) {
+        const x3 = Q[2 * j], y3 = Q[2 * j + 1], x4 = Q[2 * j + 2], y4 = Q[2 * j + 3];
+        if (Math.max(x3, x4) < Math.min(x1, x2) || Math.min(x3, x4) > Math.max(x1, x2) || Math.max(y3, y4) < Math.min(y1, y2) || Math.min(y3, y4) > Math.max(y1, y2)) continue;
+        const d = (x2 - x1) * (y4 - y3) - (y2 - y1) * (x4 - x3);
+        if (Math.abs(d) < 1e-12) continue;
+        const t = ((x3 - x1) * (y4 - y3) - (y3 - y1) * (x4 - x3)) / d, u = ((x3 - x1) * (y2 - y1) - (y3 - y1) * (x2 - x1)) / d;
+        if (t >= 0 && t <= 1 && u >= 0 && u <= 1) out.push({ a: i + t, b: j + u, x: x1 + (x2 - x1) * t, y: y1 + (y2 - y1) * t });
+      }
+    }
+    for (const [L, M, swap] of [[A, B, false], [B, A, true]]) {
+      const p = L.points, k = (p.length >> 1) - 1;
+      for (const e of [0, k]) {
+        const q = nearestOn(M.points, p[2 * e], p[2 * e + 1]);
+        if (q.d <= tol) out.push(swap ? { a: q.u, b: e, x: p[2 * e], y: p[2 * e + 1] } : { a: e, b: q.u, x: p[2 * e], y: p[2 * e + 1] });
+      }
+    }
+    const kept = [];
+    for (const c of out) if (!kept.some((o) => hyp(o.x - c.x, o.y - c.y) < tol)) kept.push(c);
+    return kept;
+  }
+  const areaOf = (q) => { let a = 0; for (let i = 0, n = q.length >> 1; i < n; i++) { const j = (i + 1) % n; a += q[2 * i] * q[2 * j + 1] - q[2 * j] * q[2 * i + 1]; } return Math.abs(a) / 2; };
+  let loopMemo = { key: '', items: null, val: null };
+  function loopOf(items) {
+    if (items.length < 2 || items.length > 6) return null;
+    if (!items.every((o) => o.tool === 'pen' && !o.hl && !o.hier && !o.closed && !o.erase && o.points && o.points.length >= 4 && !WB.live.heldByOther(o))) return null;
+    if (loopMemo.key === docRev + ':' + view.zoom && loopMemo.items.length === items.length && loopMemo.items.every((o, i) => o === items[i])) return loopMemo.val;
+    const tol = Math.max(14 / view.zoom, ...items.map((o) => o.width * 2.5)), N = items.length, C = new Map();
+    const pair = (i, j) => { const k = i < j ? i + ',' + j : j + ',' + i; if (!C.has(k)) C.set(k, contacts(items[Math.min(i, j)], items[Math.max(i, j)], tol)); return C.get(k); };
+    const along = (c, line, other) => (line < other ? c.a : c.b);    // a contact's position along one of its two lines
+    let best = null;
+    const perms = (rest) => (rest.length <= 1 ? [rest] : rest.flatMap((x, i) => perms(rest.slice(0, i).concat(rest.slice(i + 1))).map((r) => [x].concat(r))));
+    for (const tail of perms([...Array(N).keys()].slice(1))) {
+      const order = [0].concat(tail), links = order.map((x, k) => pair(x, order[(k + 1) % N]));
+      if (links.some((l) => !l.length)) continue;
+      // Every choice of meeting place for each link (a few at most), the biggest loop wins.
+      let combos = [[]];
+      for (const l of links) { combos = combos.flatMap((c) => l.map((x) => c.concat([x]))); if (combos.length > 400) break; }
+      for (const pick of combos.slice(0, 400)) {
+        if (N === 2 && pick[0] === pick[1]) continue;
+        const pts = [], spans = [];
+        let ok = true;
+        for (let k = 0; k < N && ok; k++) {
+          const line = order[k], prev = order[(k + N - 1) % N], next = order[(k + 1) % N];
+          const a = along(pick[(k + N - 1) % N], line, prev), b = along(pick[k], line, next);
+          if (Math.abs(a - b) < 1e-6) { ok = false; break; }
+          pts.push(...subPath(items[line].points, a, b));
+          spans.push([line, Math.min(a, b), Math.max(a, b)]);
+        }
+        if (!ok) continue;
+        const area = areaOf(pts);
+        if (area > tol * tol * 4 && (!best || area > best.area)) best = { area, pts, spans };
+      }
+    }
+    const val = best && { pts: best.pts, parts: items };
+    loopMemo = { key: docRev + ':' + view.zoom, items: items.slice(), val };
+    return val;
+  }
+  /* The loop made one closed line, in place of the lowest of its lines (the look of the first). */
+  function joinLoop(loop) {
+    const parts = loop.parts, f = parts[0];
+    const s = { tool: 'pen', color: f.color, width: f.width, opacity: f.opacity, points: loop.pts, smooth: parts.every((o) => o.smooth && !o.bez), closed: true };
+    if (f.dash) s.dash = f.dash;
+    const items = parts.map((o) => ({ i: doc.strokes.indexOf(o), s: o })).sort((a, b) => a.i - b.i), at = items[0].i;
+    for (let k = items.length - 1; k >= 0; k--) { doc.strokes.splice(items[k].i, 1); selection.delete(items[k].s); }
+    doc.strokes.splice(at, 0, s);
+    return { s, action: { type: 'join', parts: items, s, at } };
+  }
+  function renameHier(s, v) {
+    const name = WB.cleanHierName(v);
+    if (!name || name === s.hier.name || !doc.strokes.includes(s)) return false;
+    if (!WB.live.hold([s])) { toast(tr('tLiveBusy')); return false; }
+    const before = { hier: s.hier }, after = { hier: { ...s.hier, name } };
+    retext(s, after);
+    record({ type: 'edit', s, before, after });
+    WB.live.release();
+    invalidate(); updateNav();
+    return true;
+  }
+
+  /* -- Going in and out -- */
+  /* Keep the board shown in its item (its objects, pages and view). */
+  function syncLevel() {
+    if (!nav.length) return;
+    const d = nav[nav.length - 1].item.hier.doc;
+    d.strokes = doc.strokes; d.pages = doc.pages; d.view = { x: view.x, y: view.y, zoom: view.zoom };
+  }
+  /* The whole file: the top board, with every board inside it. */
+  function rootDoc() { syncLevel(); return nav.length ? { title: doc.title, created: doc.created, strokes: nav[0].strokes, pages: nav[0].pages } : doc; }
+  const rootView = () => (nav.length ? nav[0].view : view);
+  /* Put away whatever is under way on the board shown. */
+  function leaveLevel() {
+    if (live) endStroke(true);
+    commitPending(); finishFill(); exitPlot(); closePlotPanel();
+    if (selDrag) cancelSelDrag();
+    mode = null; stopMotion();
+    clearSelection();
+  }
+  function showLevel(v) {
+    fillAnim = null; vsel = null;
+    if (v && v.zoom > 0) { motion = null; view.x = v.x; view.y = v.y; view.zoom = v.zoom; }
+    else if (doc.pages.length) fitPage(doc.pages.reduce((a, p) => (p.y < a.y ? p : a)), true);
+    else if (doc.strokes.length) fitView(true);
+    else animateView(0, 0, 1, true);
+    emptyKey = ''; pageKey = '-';             // the page buttons are placed (or put away) afresh
+    invalidate(); updateChrome();
+  }
+  function enterHier(item) {
+    if (!item || !item.hier || !doc.strokes.includes(item)) return false;
+    if (WB.live.on()) { toast(tr('tHierLive'), null, null, 5000); return false; }
+    leaveLevel();
+    syncLevel();
+    nav.push({ item, strokes: doc.strokes, pages: doc.pages, view: { x: view.x, y: view.y, zoom: view.zoom }, undo: undoStack.splice(0), redo: redoStack.splice(0) });
+    const d = item.hier.doc;
+    doc.strokes = d.strokes; doc.pages = d.pages;
+    if (item._undo) { undoStack.push(...item._undo[0]); redoStack.push(...item._undo[1]); delete item._undo; }
+    showLevel(d.view);
+    WB.loadImages(doc.strokes, doc.pages).then(invalidate);
+    autosave();                                       // (it remembers where you are)
+    return true;
+  }
+  /* Up one level. Returns the item that was left, or null at the top. */
+  function exitHier() {
+    if (!nav.length) return null;
+    leaveLevel();
+    syncLevel();
+    const f = nav.pop(), item = f.item;
+    item._undo = [undoStack.splice(0), redoStack.splice(0)];   // its history waits for the next visit
+    doc.strokes = f.strokes; doc.pages = f.pages;
+    undoStack.push(...f.undo); redoStack.push(...f.redo);
+    showLevel(f.view);
+    autosave();
+    return item;
+  }
+  function toRoot() { while (nav.length) exitHier(); }
+  /* Go to a board anywhere in the file, given the items leading to it from the top. */
+  function goTo(chain) {
+    const cur = nav.map((f) => f.item);
+    let k = 0;
+    while (k < cur.length && k < chain.length && cur[k] === chain[k]) k++;
+    while (nav.length > k) exitHier();
+    for (let i = k; i < chain.length; i++) if (!enterHier(chain[i])) break;
+  }
+  /* Every board in the file, the top one first and then level by level (as exports order them):
+     [{ key, chain (the items leading to it), names, doc, kind, depth }] */
+  function hierTree() {
+    const R = rootDoc(), out = [{ key: '', chain: [], names: [shownTitle()], doc: R, kind: R.pages.length ? 'sheet' : 'board', depth: 0 }];
+    for (let i = 0; i < out.length && out.length < 5000; i++) {
+      const e = out[i];
+      for (const s of e.doc.strokes) {
+        if (s.hier && s.tool === 'pen') out.push({ key: e.key + '/' + s.hier.id, chain: e.chain.concat(s), names: e.names.concat(s.hier.name), doc: s.hier.doc, kind: s.hier.kind, depth: e.depth + 1 });
+      }
+    }
+    return out;
+  }
+  const hasHier = () => rootDoc().strokes.some((s) => s.hier);
+
+  /* -- The navigation buttons (top right) -- */
+  const NAV_ICON = {
+    root: '<svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10v9h11v-9"/></svg>',
+    board: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M8.5 12c1.2-2.4 2.8-2.4 3.5 0s2.3 2.4 3.5 0"/></svg>',
+    sheet: '<svg viewBox="0 0 24 24"><path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4M9 12h6M9 15.5h6"/></svg>',
+  };
+  function updateNav() {
+    const bar = $('#bar-nav'), show = nav.length > 0 || doc.strokes.some((s) => s.hier);
+    if (bar.hidden === show) { bar.hidden = !show; root.classList.toggle('has-nav', show); layoutPanels(); if (!show) closePopovers(); }
+    if (!show) return;
+    const names = [shownTitle()].concat(nav.map((f) => f.item.hier.name));
+    $('#nav-up').disabled = !nav.length;
+    const was = $('#nav-name').textContent;
+    $('#nav-name').textContent = names[names.length - 1];
+    if (was !== names[names.length - 1]) layoutPanels();          // its width changed: does it still fit in the top row?
+    $('#nav-icon').innerHTML = nav.length ? NAV_ICON[nav[nav.length - 1].item.hier.kind] : NAV_ICON.root;
+    $('#nav-path').title = names.join(' / ');
+  }
+  function buildNavMenu() {
+    const m = $('#nav-menu'), cur = nav.map((f) => f.item), r = $('#bar-nav').getBoundingClientRect();
+    m.style.top = Math.round(r.bottom + 8) + 'px'; m.style.right = Math.round(innerWidth - r.right) + 'px';
+    m.textContent = '';
+    const head = document.createElement('p'); head.className = 'nav-head'; head.textContent = tr('navAll'); m.appendChild(head);
+    const row = (label, depth, kind, chain) => {
+      const b = document.createElement('button');
+      b.className = 'mi nav-mi'; b.setAttribute('role', 'menuitemradio');
+      b.style.paddingInlineStart = 10 + depth * 18 + 'px';
+      b.innerHTML = NAV_ICON[kind];
+      const t = document.createElement('span'); t.textContent = label; b.appendChild(t);
+      b.setAttribute('aria-checked', String(chain.length === cur.length && chain.every((c, i) => c === cur[i])));
+      b.addEventListener('click', () => { closePopovers(); goTo(chain); });
+      m.appendChild(b);
+    };
+    row(shownTitle(), 0, 'root', []);
+    // As a file tree: each board followed by the boards inside it.
+    (function walk(d, chain, depth) {
+      for (const s of d.strokes) if (s.hier && s.tool === 'pen') { const c = chain.concat(s); row(s.hier.name, depth, s.hier.kind, c); walk(s.hier.doc, c, depth + 1); }
+    })(rootDoc(), [], 1);
+  }
+  $('#nav-up').addEventListener('click', () => { closePopovers(); exitHier(); });
+  $('#nav-path').addEventListener('click', buildNavMenu);
+
   /* ---- Stickers ---------------------------------------------------------
      "Save as sticker" copies the selection, moved to start at 0, 0, into the sticker gallery.
      Choosing a sticker there puts a copy on the board, centred in view (shrunk to fit if it is
@@ -1592,6 +2143,7 @@
     await WB.loadImages(items);
     if (live) endStroke(true);
     const id = freshGroups(items);
+    freshHier(items);
     if (opt && opt.group && items.length > 1) for (const s of items) s.group = [id].concat(s.group || []);   // a built-in sticker comes as one group
     for (const s of items) doc.strokes.push(s);
     record({ type: 'batch', list: items.map((s) => ({ type: 'add', stroke: s })) });
@@ -1608,7 +2160,7 @@
     const items = selItems().sort((a, b) => doc.strokes.indexOf(a) - doc.strokes.indexOf(b));
     if (!items.length) return;
     const copies = items.map(cloneObject), d = 16 / view.zoom;
-    freshGroups(copies);
+    freshGroups(copies); freshHier(copies);
     translate(copies, d, d);
     for (const c of copies) doc.strokes.push(c);
     record({ type: 'batch', list: copies.map((c) => ({ type: 'add', stroke: c })) });
@@ -1757,7 +2309,7 @@
     $$('#lang-menu .mi').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.lang === cur[0])));
     titleEl.value = shownTitle();
     smSync(); syncExport(); updateChrome(); selectionChanged();
-    buildSheets();
+    buildSheets(); prepSheets(sheetMode);
     $('#btn-export').textContent = tr('export');
     if (edit) layoutEdit();
     WB.buddy.relocalize();
@@ -1826,7 +2378,7 @@
     const t = panTap;
     panTap = null;
     if (t && t.far < 8 && now - t.t < 400 && tools.tool !== 'laser') {
-      if (tools.tool === 'select') return vecSpineTap(t.x, t.y, true) || selectAt(t.x, t.y, false);
+      if (tools.tool === 'select') return vecSpineTap(t.x, t.y, true) || selectAt(t.x, t.y, false, selDouble(t.x, t.y, 'touch'));
       const z = view.zoom, wx = (t.x - view.x) / z, wy = (t.y - view.y) / z;
       if (selection.size && !doc.strokes.some((o) => WB.hit(o, wx, wy, 6 / z))) clearSelection();
       return;
@@ -1892,7 +2444,9 @@
     if (e.pointerType === 'mouse' && e.button === 2) return;
     e.preventDefault();
     if (opening) { if (!openingSaid) { openingSaid = true; toast(tr('tOpening'), null, null, 60000); } return; }   // see restoreBoard
+    if (e.wbClosedPicker) return;                             // a press beside the colour mixer only closes it (no ink)
     closePopovers(); stopMotion();
+    textClosed = !!edit;                        // (this press only finishes the text being typed: see beginTool)
     if (edit) commitText();
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
@@ -1939,6 +2493,7 @@
       const down = { x: e.clientX, y: e.clientY, t: now };
       if (n === 1) {
         tap = { t: now, max: 1, moved: false, downs: [down] };
+        if (tripleEnter(e, now)) return;
         if (doubleOnText(e, now)) return;
         if (tools.tool === 'laser' || (settings.fingerDraw && tools.tool !== 'hand')) beginTool(e, tools.tool);
         else beginPan(e.pointerId, e.clientX, e.clientY, true);
@@ -1958,7 +2513,7 @@
     else if (mode === 'pan' || mode === 'pinch') { mode = null; canvas.classList.remove('panning'); }
     if (mode) return;
     touches.clear(); tap = null;
-    if (e.button === 0 && !spaceHeld && doubleOnText(e, now)) { if (e.pointerType === 'pen') { penDown = true; lastPen = now; } return; }
+    if (e.button === 0 && !spaceHeld && (tripleEnter(e, now) || doubleOnText(e, now))) { if (e.pointerType === 'pen') { penDown = true; lastPen = now; } return; }
 
     if (e.pointerType === 'pen') {
       penDown = true; lastPen = now;
@@ -1975,7 +2530,7 @@
      holding, see "Press and hold to select"): the select tool comes up, and the pen comes back
      once nothing is selected. The second press can go straight on to drag what it picked.
      Returns true when this press is the second of such a pair (editing starts on release). */
-  let lastDown = null;
+  let lastDown = null, textClosed = false;
   function doubleOnText(e, now) {
     const p = lastDown;
     lastDown = { t: now, x: e.clientX, y: e.clientY, type: e.pointerType };
@@ -1989,7 +2544,7 @@
     }
     const txt = textUnder(e.clientX, e.clientY), graph = !txt && plotUnder(e.clientX, e.clientY);   // a graph opens for exploring instead
     const flipped = e.pointerType === 'pen' && (e.button === 5 || (e.buttons & 32));
-    const pick = !txt && !graph && settings.doubleSelect && !flipped && (e.pointerType !== 'touch' || settings.fingerDraw) && (tools.tool === 'pen' || tools.tool === 'highlighter') && objectAt(e.clientX, e.clientY, dot);
+    const pick = !txt && !graph && settings.doubleSelect && !flipped && (e.pointerType !== 'touch' || settings.fingerDraw) && (tools.tool === 'pen' || tools.tool === 'highlighter') && pickAt(e.clientX, e.clientY, dot);
     if (!txt && !graph && !pick) return false;
     lastDown = null;
     if (dot) { undoStack.pop(); doc.strokes.pop(); invalidate(); changed(); }
@@ -2021,7 +2576,7 @@
         move: !add && onSelection(e.clientX, e.clientY), moved: false, lx: e.clientX, ly: e.clientY, dx: 0, dy: 0 };
       if (selDrag.move) finishFill();
     }
-    else if (tool === 'text') { mode = 'text'; textDown = { id: e.pointerId, x: e.clientX, y: e.clientY }; }
+    else if (tool === 'text') { if (!textClosed) { mode = 'text'; textDown = { id: e.pointerId, x: e.clientX, y: e.clientY }; } }
     else {
       // Something is selected and another tool presses the board: the selection goes. A mere tap
       // only deselects (no dot is left); a real stroke is drawn as usual.
@@ -2108,10 +2663,15 @@
       mode = null;
       if (cancel) return cancelSelDrag();
       selDrag = null;
-      if (d.moved) { record({ type: 'move', items: [...selection], dx: d.dx, dy: d.dy }); WB.live.release(); showStyleBar(); }
+      if (d.moved) {
+        const items = [...selection], mv = { type: 'move', items, dx: d.dx, dy: d.dy }, ed = attachEdits(items);
+        record(ed.length ? { type: 'batch', list: [mv].concat(ed) } : mv);
+        if (ed.length) invalidate();
+        WB.live.release(); showStyleBar();
+      }
       else if (d.pick) showStyleBar();                                   // the double-tap that picked it (see doubleOnText)
       else if (d.lasso) selectLasso(d.lasso, d.add);
-      else if (d.add || !vecSpineTap(d.x, d.y, e.pointerType === 'touch')) { vsel = null; plotPointTap(d.x, d.y); selectAt(d.x, d.y, d.add); }
+      else if (d.add || !vecSpineTap(d.x, d.y, e.pointerType === 'touch')) { vsel = null; plotPointTap(d.x, d.y); selectAt(d.x, d.y, d.add, !d.add && selDouble(d.x, d.y, e.pointerType)); }
     } else if (mode === 'text' && textDown && e.pointerId === textDown.id) {
       const d = textDown;
       textDown = null; mode = null;
@@ -2187,6 +2747,7 @@
   const untitled = () => !doc.title || doc.title === 'Untitled';
   const shownTitle = () => (untitled() ? tr('untitled') : doc.title);
   function record(a) {
+    attachAdded(a);
     undoStack.push(a); redoStack.length = 0;
     if (undoStack.length > 2000) undoStack.shift();
     WB.live.touch(touchedBy(a));
@@ -2200,6 +2761,7 @@
     else if (a.type === 'move') for (const s of a.items) out.push(s);
     else if (a.type === 'edit') out.push(a.s);
     else if (a.type === 'split') out.push(a.s, ...a.pieces);
+    else if (a.type === 'join') out.push(a.s, ...a.parts.map((p) => p.s));
     else if (a.type === 'batch') for (const x of a.list) touchedBy(x, out);
     return out;
   }
@@ -2234,6 +2796,11 @@
       if (!doc.strokes.includes(a.s)) doc.strokes.splice(i < 0 ? doc.strokes.length : Math.min(i, doc.strokes.length), 0, a.s);
     }
     else if (a.type === 'move') translate(a.items, -a.dx, -a.dy);
+    else if (a.type === 'join') {                     // one line that had been several: back to the several
+      const i = doc.strokes.indexOf(a.s);
+      if (i >= 0) doc.strokes.splice(i, 1);
+      for (const it of a.parts) if (!doc.strokes.includes(it.s)) doc.strokes.splice(Math.min(it.i, doc.strokes.length), 0, it.s);
+    }
     else if (a.type === 'batch') for (let k = a.list.length - 1; k >= 0; k--) applyUndo(a.list[k]);   // several steps undone as one
     else { leaveIfReplaced(a.before); applySnapshot(a.before); }
   }
@@ -2243,6 +2810,10 @@
     else if (a.type === 'edit') retext(a.s, a.after);
     else if (a.type === 'split') { const i = doc.strokes.indexOf(a.s); if (i >= 0) doc.strokes.splice(i, 1, ...a.pieces); }
     else if (a.type === 'move') translate(a.items, a.dx, a.dy);
+    else if (a.type === 'join') {
+      for (const it of a.parts) { const i = doc.strokes.indexOf(it.s); if (i >= 0) doc.strokes.splice(i, 1); }
+      if (!doc.strokes.includes(a.s)) doc.strokes.splice(Math.min(a.at, doc.strokes.length), 0, a.s);
+    }
     else if (a.type === 'batch') for (const sub of a.list) applyRedo(sub);
     else { leaveIfReplaced(a.after); applySnapshot(a.after); }
   }
@@ -2250,6 +2821,7 @@
   function leaveIfReplaced(snap) { if (WB.live.on() && snap.strokes !== doc.strokes) stopLive(tr('tLiveLeftBoard')); }
   /* Replace the whole board (new, open, clear) as one undoable step. */
   function replaceBoard(next, message) {
+    toRoot();                                                  // (another file: from its top board)
     if (WB.live.on()) stopLive(tr('tLiveLeftBoard'));          // another board: the live one stays with the others
     if (live) endStroke(true);
     if (edit) commitText();
@@ -2268,8 +2840,9 @@
   function updateChrome() {
     $('#btn-undo').disabled = !undoStack.length;
     $('#btn-redo').disabled = !redoStack.length;
-    hint.classList.toggle('gone', !restored || doc.strokes.length > 0 || !!live || doc.pages.some((p) => p.src));
+    hint.classList.toggle('gone', !restored || doc.strokes.length > 0 || !!live || doc.pages.some((p) => p.src) || nav.length > 0);
     document.title = shownTitle() + ' – Whiteboard';
+    updateNav();
   }
 
   /* ---- Autosave (IndexedDB) ------------------------------------------ */
@@ -2309,14 +2882,9 @@
     if (opening) return;                  // the saved board isn't back yet: saving now would replace it with an empty one
     const d = await db;
     if (!d) return;
-    // Everything but the render caches (keys starting with "_").
-    const strokes = doc.strokes.map((s) => {
-      const o = {};
-      for (const k in s) if (k[0] !== '_') o[k] = s[k];
-      if (s.tool === 'image') { delete o.src; o.img = imgKey(s); }         // pictures too are stored once (below)
-      if (s.erase) o.erase = s.erase.map(plainEraser);                       // without their drawing caches
-      return o;
-    });
+    // Everything but the render caches (keys starting with "_"), the boards inside hierarchical items too.
+    const R = rootDoc(), used = new Map();
+    const { strokes, pages } = storeBoard(R.strokes, R.pages, used);
     // A PDF's page pictures (and other pictures) are large and never change, so each is stored
     // once under its own key ("img:" + a fingerprint) and the board only names it: saving an
     // 80-page PDF board after a stroke is a small write, not tens of MB.
@@ -2326,10 +2894,8 @@
     //  - "imgIndex" records when each picture was last used by any tab. Another tab may be showing
     //    a board whose pictures this one doesn't use, so a picture is only removed once no tab has
     //    used it for a week (an open tab rewrites anything missing on its next save).
-    const pages = doc.pages.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h, img: p.src ? imgKey(p) : undefined }));
-    const used = new Map();
-    for (const p of doc.pages.concat(doc.strokes.filter((s) => s.tool === 'image'))) if (p.src) used.set(imgKey(p), p.src);
-    const record = { title: doc.title, created: doc.created, view: { ...view }, strokes, pages, unsaved, room: WB.live.room() || undefined, roomColor: WB.live.on() ? WB.live.colorIndex() : undefined };
+    const record = { title: R.title, created: R.created, view: { ...rootView() }, strokes, pages, unsaved, room: WB.live.room() || undefined, roomColor: WB.live.on() ? WB.live.colorIndex() : undefined,
+      path: nav.length ? nav.map((f) => f.item.hier.id) : undefined };   // the board inside an item that is open
     try {
       const tx = d.transaction('kv', 'readwrite'), st = tx.objectStore('kv'), now = Date.now();
       tx.onabort = () => storageFailed(tx.error);
@@ -2348,6 +2914,20 @@
         st.put(record, 'board');
       };
     } catch (e) { storageFailed(e); }
+  }
+  /* A board in the form it is autosaved in: pictures named by fingerprint (their data goes in `used`). */
+  function storeBoard(strokes, pages, used) {
+    return {
+      strokes: strokes.map((s) => {
+        const o = {};
+        for (const k in s) if (k[0] !== '_') o[k] = s[k];
+        if (s.tool === 'image') { delete o.src; o.img = imgKey(s); if (s.src) used.set(o.img, s.src); }   // pictures too are stored once (below)
+        if (s.erase) o.erase = s.erase.map(plainEraser);                       // without their drawing caches
+        if (s.hier) { const d = s.hier.doc; o.hier = { ...s.hier, doc: { ...storeBoard(d.strokes, d.pages, used), view: d.view ? { ...d.view } : null } }; }
+        return o;
+      }),
+      pages: pages.map((p) => { if (p.src) used.set(imgKey(p), p.src); return { x: p.x, y: p.y, w: p.w, h: p.h, img: p.src ? imgKey(p) : undefined }; }),
+    };
   }
   /* The browser refused to store the board (usually: its storage for this site is full, which a
      big PDF can do on iPhone and iPad). Nothing was half-written, but say so, at most every few minutes. */
@@ -2406,7 +2986,7 @@
      Comparing the text (not just the size) catches a write that silently left the old file in place. */
   async function writeBoardFile(h) {
     let step = 'permission to change "' + h.name + '"';
-    const text = WB.serialize(doc, view);
+    const text = WB.serialize(rootDoc(), rootView());
     if (h.queryPermission && (await h.queryPermission({ mode: 'readwrite' })) !== 'granted' &&
         (await h.requestPermission({ mode: 'readwrite' })) !== 'granted') {
       throw Object.assign(new Error('the browser did not allow changing the file'), { name: 'NotAllowedError', step });
@@ -2445,7 +3025,7 @@
     commitPending();
     const name = safeName() + '.whtbd';
     if (!window.showSaveFilePicker) {                           // this browser has no save dialog
-      download(new Blob([WB.serialize(doc, view)], { type: 'application/json' }), name);
+      download(new Blob([WB.serialize(rootDoc(), rootView())], { type: 'application/json' }), name);
       return toast(tr('tSavedDl'));
     }
     let h;
@@ -2526,15 +3106,18 @@
     if ((doc.strokes.length || doc.pages.length) && !(await ask(tr('confirmPdf'), tr('openPdf')))) return;
     const read = await readPdfPages(buf);
     if (!read) return;
-    // Pages one under the other, centred, each starting on a step of the canvas pattern (see onGrid).
-    const maxW = Math.max(...read.map((p) => p.w));
-    let y = 0;
-    const pages = read.map((p) => { const o = { x: onGrid((maxW - p.w) / 2, 0), y, w: p.w, h: p.h, src: p.src }; y = onGrid(y + p.h + 40, 1); return o; });
+    const pages = stackPages(read);
     await WB.loadImages([], pages);
     replaceBoard({ title: name.replace(/\.pdf$/i, '').trim() || 'Untitled', created: Date.now(), strokes: [], pages, handle: null, gref: null }, '');
     saveTarget = 'gallery'; markSaved();
     toast(tr('tOpened', { t: shownTitle() }), tr('undo'), undo);
     fitPage(pages[0], true);
+  }
+  /* A PDF's pages one under the other, centred, each starting on a step of the canvas pattern (see onGrid). */
+  function stackPages(read) {
+    const maxW = Math.max(...read.map((p) => p.w));
+    let y = 0;
+    return read.map((p) => { const o = { x: onGrid((maxW - p.w) / 2, 0), y, w: p.w, h: p.h, src: p.src }; y = onGrid(y + p.h + 40, 1); return o; });
   }
   /* Pages start on a step of the canvas pattern, so the lines, grid and dots fall the same way on
      every page: a horizontal line along its top edge, a vertical one along its left. Zoomed out,
@@ -2585,22 +3168,24 @@
     svg: { mime: 'image/svg+xml', name: 'SVG image', note: 'nSvg', vector: true },
     pdf: { mime: 'application/pdf', name: 'PDF document', note: 'nPdf', vector: true },
   };
-  const exp = { format: 'png', scale: '2', bg: 'theme', pattern: false };
+  const exp = { format: 'png', scale: '2', bg: 'theme', pattern: false, hier: true, order: [], custom: false };
   const canvasColor = () => getComputedStyle(root).getPropertyValue('--canvas').trim() || '#ffffff';
 
   async function doExport() {
     commitPending();
-    const sheetPages = doc.pages.length ? doc.pages : null;      // a sheet exports exactly its pages
-    const b0 = sheetPages ? WB.pagesBounds(sheetPages) : WB.contentBounds(doc.strokes);
-    if (!b0) return toast(tr('tNothing'));
+    // Always the top board (pictures show only it; a PDF can take every board inside it too), and the whole file inside.
+    const R = rootDoc(), RV = rootView();
+    const sheetPages = R.pages.length ? R.pages : null;          // a sheet exports exactly its pages
+    const b0 = sheetPages ? WB.pagesBounds(sheetPages) : WB.contentBounds(R.strokes);
+    const sections = exp.format === 'pdf' && exp.hier && hasHier() ? pdfSections() : null;
+    if (sections ? !sections.length : !b0) return toast(tr('tNothing'));
     const F = FORMATS[exp.format], ext = F.ext || exp.format, name = safeName() + '.' + ext;
     const handle = await pickSave(name, F.name, F.mime, ext);   // ask where first, while the tap is still fresh
     if (handle === false) return;
     const btn = $('#btn-export');
     btn.disabled = true; btn.textContent = tr('exporting');
     try {
-      const pad = sheetPages ? 0 : Math.max(16, Math.max(b0.w, b0.h) * 0.04);
-      const b = { x: b0.x - pad, y: b0.y - pad, w: b0.w + 2 * pad, h: b0.h + 2 * pad };
+      const b = b0 && padded(b0, !sheetPages);
       let bg = exp.bg === 'none' ? null : exp.bg === 'white' ? '#ffffff' : canvasColor();
       if (!bg && F.opaque) bg = canvasColor();
       // The board's dots, lines or grid, when asked for, in a colour that shows on the background.
@@ -2610,11 +3195,12 @@
       // long PDF decoded at once can exceed an iPad's memory). SVG and PDF use them as they are.
       // The board rides along inside the file, so Import can give it back editable; a PDF export
       // doesn't repeat its page pictures in it (see WB.pdfPayloadDoc).
-      const payload = await WB.boardPayload(WB.serialize(exp.format === 'pdf' ? WB.pdfPayloadDoc(doc) : doc, view));
-      if (exp.format === 'svg') blob = new Blob([WB.toSVG(doc.strokes, b, bg, payload, sheetPages, pattern)], { type: F.mime });
-      else if (exp.format === 'pdf') blob = await WB.toPDF(doc.strokes, b, bg, payload, sheetPages, pattern);
+      const payload = await WB.boardPayload(WB.serialize(exp.format === 'pdf' ? WB.pdfPayloadDoc(R) : R, RV));
+      if (exp.format === 'svg') blob = new Blob([WB.toSVG(R.strokes, b, bg, payload, sheetPages, pattern)], { type: F.mime });
+      else if (sections) blob = await WB.toPDFSections(sections, bg, payload, pattern);
+      else if (exp.format === 'pdf') blob = await WB.toPDF(R.strokes, b, bg, payload, sheetPages, pattern);
       else {
-        const r = await WB.renderToCanvasAsync(doc.strokes, b, +exp.scale, bg, sheetPages, pattern);
+        const r = await WB.renderToCanvasAsync(R.strokes, b, +exp.scale, bg, sheetPages, pattern);
         shrunk = r.scale < +exp.scale;
         blob = exp.format === 'bmp' ? WB.canvasToBMP(r.canvas) : await WB.canvasToBlob(r.canvas, F.mime, 0.92);
         blob = await WB.embedPayload(blob, payload, r.canvas.width, r.canvas.height);
@@ -2627,6 +3213,79 @@
     } finally {
       btn.disabled = false; btn.textContent = tr('export');
     }
+  }
+
+  /* A drawing's box with a margin round it (a sheet's pages have none). */
+  function padded(b0, margin) {
+    const pad = margin ? Math.max(16, Math.max(b0.w, b0.h) * 0.04) : 0;
+    return { x: b0.x - pad, y: b0.y - pad, w: b0.w + 2 * pad, h: b0.h + 2 * pad };
+  }
+  /* A PDF of every board in the file, in the order set in the export window (top-down to start
+     with): each board's pages, each marked with where it sits ("Physics / Waves / Sheet 2"). An
+     empty infinite board has nothing to show and is left out. */
+  function pdfSections() {
+    const tree = hierTree(), byKey = new Map(tree.map((e) => [e.key, e])), out = [];
+    for (const key of exportOrder(tree)) {
+      const e = byKey.get(key), d = e.doc, pages = d.pages.length ? d.pages : null;
+      const b0 = pages ? WB.pagesBounds(pages) : WB.contentBounds(d.strokes);
+      if (!b0) continue;
+      out.push({ strokes: d.strokes, b: padded(b0, !pages), pages, note: e.names.join(' / '), tag: key === '' });
+    }
+    return out;
+  }
+  /* The boards' order for a PDF: top-down, unless rearranged in the export window (boards added
+     since then come at the end). */
+  function exportOrder(tree) {
+    const keys = tree.map((e) => e.key);
+    if (!exp.custom) return (exp.order = keys);
+    const kept = exp.order.filter((k) => keys.includes(k));
+    for (const k of keys) if (!kept.includes(k)) kept.push(k);
+    return (exp.order = kept);
+  }
+  function buildOrderList() {
+    const ul = $('#exp-order'), tree = hierTree(), byKey = new Map(tree.map((e) => [e.key, e]));
+    ul.textContent = '';
+    for (const key of exportOrder(tree)) {
+      const e = byKey.get(key), li = document.createElement('li');
+      li.dataset.key = key;
+      const empty = !e.doc.pages.length && !WB.contentBounds(e.doc.strokes);
+      li.classList.toggle('empty', empty);
+      li.innerHTML = '<svg class="grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/></svg>' + NAV_ICON[key ? e.kind : 'root'];
+      const t = document.createElement('span'); t.textContent = e.names.join(' / '); li.appendChild(t);
+      if (empty) { const m = document.createElement('small'); m.textContent = tr('expEmpty'); li.appendChild(m); }
+      ul.appendChild(li);
+    }
+  }
+  /* The list is rearranged by dragging (mouse, pen or finger): an entry follows the pointer and the others make room. */
+  function initOrderList() {
+    const ul = $('#exp-order');
+    let d = null;
+    ul.addEventListener('pointerdown', (e) => {
+      const li = e.target.closest('li');
+      if (!li || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      e.preventDefault();
+      try { li.setPointerCapture(e.pointerId); } catch (err) {}
+      d = { li, id: e.pointerId, y0: e.clientY };
+      li.classList.add('dragging');
+    });
+    ul.addEventListener('pointermove', (e) => {
+      if (!d || e.pointerId !== d.id) return;
+      const li = d.li, dy = e.clientY - d.y0, prev = li.previousElementSibling, next = li.nextElementSibling;
+      const at = li.offsetTop;
+      if (next && dy > next.offsetHeight / 2) ul.insertBefore(next, li);
+      else if (prev && dy < -prev.offsetHeight / 2) ul.insertBefore(li, prev);
+      d.y0 += li.offsetTop - at;                   // it moved in the list: keep it under the pointer
+      li.style.transform = `translateY(${e.clientY - d.y0}px)`;
+    });
+    const end = (e) => {
+      if (!d || e.pointerId !== d.id) return;
+      d.li.classList.remove('dragging'); d.li.style.transform = '';
+      d = null;
+      const order = $$('li', ul).map((li) => li.dataset.key);
+      if (order.join('|') !== exp.order.join('|')) { exp.order = order; exp.custom = true; }
+    };
+    ul.addEventListener('pointerup', end);
+    ul.addEventListener('pointercancel', end);
   }
 
   /* ---- Import ---------------------------------------------------------
@@ -2701,7 +3360,7 @@
   }
   $('#toast-action').addEventListener('click', () => { $('#toast').classList.remove('on'); if (toastFn) toastFn(); });
 
-  const POPS = [['#menu', '#btn-menu'], ['#zoom-menu', '#btn-zoom'], ['#dash-menu', '#btn-dash'], ['#ai-menu', '#sel-ai'], ['#people-menu', '#live-pill']];
+  const POPS = [['#menu', '#btn-menu'], ['#zoom-menu', '#btn-zoom'], ['#dash-menu', '#btn-dash'], ['#ai-menu', '#sel-ai'], ['#people-menu', '#live-pill'], ['#nav-menu', '#nav-path']];
   function closePopovers(except) {
     for (const [m, b] of POPS) if (m !== except) { $(m).classList.remove('open'); $(b).setAttribute('aria-expanded', 'false'); }
     $('#font-menu').classList.remove('open'); $('#lang-menu').classList.remove('open'); closeModelMenu();
@@ -2723,7 +3382,7 @@
     });
   }
   document.addEventListener('pointerdown', (e) => {
-    if (!e.target.closest('.menu, #btn-menu, #btn-zoom, #tb-font, #lang-btn, #sel-ai, #ai-list, #ai-model, #live-pill')) closePopovers();
+    if (!e.target.closest('.menu, #btn-menu, #btn-zoom, #tb-font, #lang-btn, #sel-ai, #ai-list, #ai-model, #live-pill, #nav-path')) closePopovers();
   }, true);
 
   function openSheet(id) { closePopovers(); closeSheets(); $(id).classList.add('open'); const f = $('[data-close]', $(id)); if (f) f.focus({ preventScroll: true }); }
@@ -2736,7 +3395,7 @@
 
   const ACTIONS = {
     new: () => replaceBoard({ title: 'Untitled', created: Date.now(), strokes: [], pages: [], handle: null }, tr('mNew')) || animateView(W / 2, H / 2, 1),
-    sheet: () => openSheet('#sheets'),
+    sheet: () => { prepSheets('new'); openSheet('#sheets'); },
     share: openShare,
     'open-link': () => { $('#open-link-input').value = ''; openSheet('#open-link'); setTimeout(() => $('#open-link-input').focus(), 50); },
     open: openBoard,
@@ -2784,6 +3443,7 @@
   ];
   const UNIT = { mm: 96 / 25.4, in: 96, px: 1 };
   $('#sheet-pdf').addEventListener('click', () => $('#pdf-input').click());
+  $('#sheet-board').addEventListener('click', () => { closeSheets(); makeHier('board', []); });
   $('#pdf-input').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     e.target.value = '';
@@ -2792,6 +3452,7 @@
     try {
       const buf = await file.arrayBuffer();
       if (!isPdfBytes(buf)) return toast(tr('tPdfFail'), null, null, 6000);
+      if (sheetMode === 'hier') { const read = await readPdfPages(buf); if (read) makeHier('sheet', stackPages(read)); return; }
       await openPdf(buf, file.name);
     } catch (err) { report(tr('tPdfFail'), 'reading "' + file.name + '"', err); }
   });
@@ -2813,6 +3474,7 @@
         btn.addEventListener('click', () => {
           closeSheets();
           const page = { x: 0, y: 0, w: Math.round(w * UNIT[unit] * 100) / 100, h: Math.round(h * UNIT[unit] * 100) / 100 };
+          if (sheetMode === 'hier') return makeHier('sheet', [page]);
           replaceBoard({ title: 'Untitled', created: Date.now(), strokes: [], pages: [page], handle: null, gref: null }, tr('tNewSheet', { t: name }));
           fitPage(page);
         });
@@ -2828,6 +3490,7 @@
   const shareSite = () => (location.protocol.startsWith('http') ? location.origin + location.pathname : 'https://citromoseper.github.io/Whiteboard/');
   async function openShare() {
     commitPending();
+    toRoot();
     let r;
     try { r = await WB.share.encode(doc); } catch (e) { return report(tr('tShareFail'), 'making the link', e); }
     const site = shareSite();
@@ -2900,6 +3563,7 @@
   });
   async function startLive(room, opt) {
     if (!WB.p2p.supported) { toast(tr('tLiveUnsupported'), null, null, 6000); return false; }
+    toRoot();                                                  // a live board is shared from its top board
     liveBlockedSaid = false;
     savedColor = opt.color != null ? opt.color : null;
     try { await WB.live.start(room, opt); }
@@ -3202,9 +3866,22 @@
   insetProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;left:var(--pad);top:var(--top);right:max(12px, env(safe-area-inset-right));bottom:var(--bottom)';
   document.body.appendChild(insetProbe);
   function usable() {
-    const r = insetProbe.getBoundingClientRect(), f = $('#bar-file').getBoundingClientRect(), v = $('#bar-view').getBoundingClientRect();
-    return { l: r.left, r: r.right, t: r.top, b: r.bottom, below: Math.max(f.bottom, v.bottom) + GAP,
-      row: { l: f.right + GAP * 2, r: v.left - GAP * 2, mid: (Math.min(f.top, v.top) + Math.max(f.bottom, v.bottom)) / 2 } };
+    const r = insetProbe.getBoundingClientRect(), f = $('#bar-file').getBoundingClientRect(), v = $('#bar-view').getBoundingClientRect(), nb = $('#bar-nav');
+    const n = nb.hidden ? null : nb.getBoundingClientRect(), inRow = !!n && nb.classList.contains('in-row');
+    return { l: r.left, r: r.right, t: r.top, b: r.bottom, below: Math.max(f.bottom, v.bottom, n && !inRow ? n.bottom : 0) + GAP,
+      row: { l: f.right + GAP * 2, r: (inRow ? n.left : v.left) - GAP * 2, mid: (Math.min(f.top, v.top) + Math.max(f.bottom, v.bottom)) / 2 } };
+  }
+  /* The hierarchy buttons: in the top row, left of the undo bar, when they fit there (clear of
+     the title and of the selection bar in the middle); otherwise just under the undo bar. */
+  function placeNav() {
+    const nb = $('#bar-nav');
+    if (nb.hidden) { root.classList.remove('nav-row'); return; }
+    const f = $('#bar-file').getBoundingClientRect(), v = $('#bar-view').getBoundingClientRect(), w = nb.offsetWidth;
+    const narrow = innerWidth <= 600, left = v.left - GAP - w;              // (on a phone the selection bar sits lower)
+    const fits = left >= f.right + GAP * 2 && (narrow || left >= innerWidth / 2 + $('#sel-bar').offsetWidth / 2 + 16);
+    nb.classList.toggle('in-row', fits); root.classList.toggle('nav-row', fits);
+    nb.style.right = fits ? Math.round(innerWidth - v.left + GAP) + 'px' : '';
+    nb.style.top = fits ? Math.round(v.top) + 'px' : '';
   }
   function orient(p, edge) {
     const up = upright(edge);
@@ -3212,6 +3889,7 @@
     p.el.dataset.edge = edge;
   }
   function layoutPanels() {
+    placeNav();
     const U = usable(), off = { left: U.l, right: U.r, top: U.below, bottom: U.b };
     let rowFree = true, inRow = false;
     for (const p of panels) {
@@ -3361,6 +4039,13 @@
     // The pattern switch only means something when the canvas has one.
     $('#exp-pattern-block').hidden = settings.grid === 'none';
     $('#exp-pattern').setAttribute('aria-checked', String(exp.pattern));
+    // Hierarchical sheets: a picture shows only the top board (say so); a PDF can take them all, in an order of your choosing.
+    const hh = hasHier(), pdf = exp.format === 'pdf';
+    $('#exp-hier-warn').hidden = !hh || pdf;
+    $('#exp-hier-block').hidden = !hh || !pdf;
+    $('#exp-hier').setAttribute('aria-checked', String(exp.hier));
+    $('#exp-order').hidden = !exp.hier;
+    if (hh && pdf && exp.hier) buildOrderList();
   }
 
   function initUI() {
@@ -3413,6 +4098,12 @@
       const v = clamp(Math.round((+ld.value || 1) * 10) / 10, 0.2, 10);
       settings.selectDelay = v; ld.value = v; saveSettings();
     });
+    const xd = $('#scratch-delay');
+    xd.value = settings.scratchDelay;
+    xd.addEventListener('change', () => {
+      const v = clamp(Math.round((+xd.value || 0.5) * 10) / 10, 0.1, 10);
+      settings.scratchDelay = v; xd.value = v; saveSettings();
+    });
     const sd = $('#snap-delay');
     sd.value = settings.snapDelay;
     sd.addEventListener('change', () => {
@@ -3426,6 +4117,8 @@
     seg('scale', () => exp.scale, (v) => { exp.scale = v; });
     syncBg = seg('bg', () => exp.bg, (v) => { exp.bg = v; });
     $('#exp-pattern').addEventListener('click', () => { exp.pattern = !exp.pattern; syncExport(); });
+    $('#exp-hier').addEventListener('click', () => { exp.hier = !exp.hier; syncExport(); });
+    initOrderList();
     syncExport();
 
     const sm = $('#smoothing'), smOut = $('#smoothing-out');
@@ -3870,6 +4563,7 @@
       return;
     }
     if ((e.key === 'Delete' || e.key === 'Backspace') && selection.size) { e.preventDefault(); if (!(vsel && deleteVecNode())) deleteSelection(); }
+    else if (k === 'z' && nav.length) { closePopovers(); exitHier(); }        // up a level (like the button at the top right)
     else if (k === 'p' || k === 'b') setTool('pen');
     else if (k === 'e') setTool('eraser');
     else if (k === 't') { e.preventDefault(); setTool('text'); }
@@ -3886,7 +4580,7 @@
 
   /* ---- Start --------------------------------------------------------- */
   WB.gallery.init({
-    serialize: () => WB.serialize(doc, view),
+    serialize: () => WB.serialize(rootDoc(), rootView()),
     title: () => shownTitle(),
     load: (text, gref) => loadText(text, null, gref),
     retitle: (label) => { doc.title = label; titleEl.value = shownTitle(); updateChrome(); autosave(); },
@@ -3948,10 +4642,19 @@
     const saved = await dbGet('board');
     if (!saved || !Array.isArray(saved.strokes)) return;
     const pages = Array.isArray(saved.pages) ? saved.pages : [];
-    const holders = pages.filter((p) => p.img).concat(saved.strokes.filter((s) => s.tool === 'image' && s.img));
+    // Pictures, on this board and on the boards inside its hierarchical items.
+    const holders = [];
+    (function find(strokes, pgs) {
+      for (const p of pgs) if (p.img) holders.push(p);
+      for (const s of strokes) {
+        if (s.tool === 'image' && s.img) holders.push(s);
+        if (s.hier && s.hier.doc) { const d = s.hier.doc; d.strokes = Array.isArray(d.strokes) ? d.strokes : []; d.pages = Array.isArray(d.pages) ? d.pages : []; find(d.strokes, d.pages); }
+      }
+    })(saved.strokes, pages);
     const srcs = await dbGetMany(holders.map((h) => h.img));
     holders.forEach((h, i) => { h._key = h.img; delete h.img; if (srcs[i]) h.src = srcs[i]; else delete h.src; });
-    saved.strokes = saved.strokes.filter((s) => s.tool !== 'image' || s.src);
+    const prune = (list) => list.filter((s) => s.tool !== 'image' || s.src).map((s) => { if (s.hier) s.hier.doc.strokes = prune(s.hier.doc.strokes); return s; });
+    saved.strokes = prune(saved.strokes);
     WB.adoptErasers(saved.strokes);                             // an older board's separate eraser strokes
     if (docRev !== rev || doc.strokes.length) return;           // a board was opened meanwhile (from a file, say): keep that
     doc.title = saved.title || 'Untitled'; doc.created = saved.created || Date.now(); doc.strokes = saved.strokes;
@@ -3962,10 +4665,14 @@
     if (saved.view && saved.view.zoom > 0) Object.assign(view, saved.view);
     titleEl.value = shownTitle();
     invalidate();
+    if (Array.isArray(saved.path) && !savedRoom) reopenPath = saved.path;
   }
+  let reopenPath = null;      // the hierarchical item that was open, as ids from the top board
   restoreBoard().catch((e) => console.error('restoring the board', e)).finally(() => {
     opening = false; restored = true;
     if (openingSaid) $('#toast').classList.remove('on');
+    for (const id of reopenPath || []) { const h = hierOf(id); if (!h || !enterHier(h)) break; }
+    reopenPath = null;
     updateChrome();
     WB.buddy.boardChanged();
   }).then(openShared);
@@ -3981,5 +4688,5 @@
     });
   }
 
-  WB.app = { doc, view, settings, tools, undo, redo, fitView, invalidate, doExport, exp, selection };
+  WB.app = { doc, view, settings, tools, undo, redo, fitView, invalidate, doExport, exp, selection, enterHier, exitHier, goTo, rootDoc, hierTree, pdfSections };
 })();

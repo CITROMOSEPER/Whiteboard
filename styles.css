@@ -924,3 +924,39 @@ button.bp-acts:hover { color: var(--ink); }
 @media (max-width: 600px) { #side.horiz .vslider { width: 120px; height: 34px; } }
 @media (max-height: 460px) { #side.horiz .vslider { height: 38px; } }
 @media (prefers-reduced-motion: reduce) { .docked-snap { transition: opacity 160ms ease !important; } }
+
+/* ---------- Hierarchical boards and sheets ---------- */
+/* Up a level, and the board shown (opens the tree of every board in the file): under the undo bar. */
+#bar-nav { right: max(12px, env(safe-area-inset-right)); top: calc(var(--top) + 56px); }
+#bar-nav[hidden] { display: none; }
+#nav-path { display: flex; align-items: center; gap: 6px; max-width: min(15rem, calc(100vw - 96px)); font-weight: 600; }
+#nav-path span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#nav-path i { display: grid; flex: none; }
+#nav-path svg, .nav-mi svg, #exp-order svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+#nav-path .chev { width: 14px; height: 14px; opacity: 0.55; }
+#nav-menu { right: max(12px, env(safe-area-inset-right)); top: calc(var(--top) + 112px); transform-origin: calc(100% - 60px) -20px; max-width: calc(100vw - 24px); max-height: calc(100vh - var(--top) - 140px); overflow-y: auto; }
+.nav-head { margin: 6px 10px 4px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--ink-2); }
+.nav-mi { justify-content: flex-start; gap: 8px; }
+.nav-mi span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-mi[aria-checked="true"]::after { content: "✓"; font-weight: 600; }
+@media (max-width: 600px) { :root.has-nav:not(.nav-row) #sel-bar { top: max(var(--selbar-top, 0px), calc(var(--top) + 112px)); } }
+
+/* The style bar: make a closed shape hierarchical; an item's name and the way in. */
+#sel-style.no-mkhier #ss-mkhier, #sel-style.no-hier .ss-hier { display: none; }
+#ss-mkhier, #ss-enter { height: 32px; }
+#ss-mkhier span, #ss-enter span { display: inline; }
+#sel-style .ss-hier { flex-wrap: nowrap; gap: 6px; }
+#ss-name { width: 11rem; height: 32px; font-size: 0.875rem; font-weight: 600; background: var(--fill); }
+
+/* Export: the order of the boards in a PDF (dragged), and the note for pictures. */
+#exp-order { list-style: none; margin: 0; padding: 4px; display: flex; flex-direction: column; gap: 3px; box-shadow: inset 0 0.5px 0 var(--hairline); max-height: 15rem; overflow-y: auto; }
+#exp-order[hidden] { display: none; }
+#exp-order li { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px 0 6px; border-radius: calc(9px * var(--sq)); corner-shape: squircle; background: var(--solid); font-size: 0.8125rem; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+#exp-order li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#exp-order li small { color: var(--ink-2); font-size: 0.6875rem; }
+#exp-order li.empty { opacity: 0.55; }
+#exp-order li .grip { opacity: 0.45; stroke-width: 2.6; }
+#exp-order li.dragging { position: relative; z-index: 1; cursor: grabbing; box-shadow: var(--shadow); background: var(--group); }
+.warn { display: flex; gap: 8px; align-items: flex-start; margin: 12px 4px 0; font-size: 0.75rem; line-height: 1.4; color: var(--ink-2); }
+.warn[hidden] { display: none; }
+.warn svg { width: 16px; height: 16px; flex: none; margin-top: 1px; fill: none; stroke: #ff9500; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

@@ -17,7 +17,7 @@ Then **Read the PNG it names** (`PNG: ...`) to see the board, **and Read every c
 
 **Why the close-ups matter.** The board is infinite and zoomable, so people often write things very small: a note while zoomed far in, a typed text at size 0.4. In the overview these are a few pixels, a "speck", and easy to miss or misread. The script groups strokes and texts that belong together (a word, a line of writing, a drawing) and lists every group with its position and its size in pixels in the overview. Every group smaller than 60 px is marked `<< SMALL` and gets its own zoomed-in close-up. Don't describe a board until you have looked at all of them. If more small groups are listed than close-ups were made (at most 12), render the rest with `--region`.
 
-The script also prints a summary: the title and dates, how many of each kind of object, snapped shapes, colours, line types, every typed text (its words, even when tiny), and the pictures. Handwriting is only strokes, so it shows up only in the pictures.
+The script also prints a summary: the title and dates, how many of each kind of object, snapped shapes, colours, line types, every typed text (its words, even when tiny), the pictures, and the hierarchical items (closed shapes holding a board of their own, listed as a tree; only the top board is drawn). Handwriting is only strokes, so it shows up only in the pictures.
 
 Options:
 - `--out FILE.png`: where to write the PNG.

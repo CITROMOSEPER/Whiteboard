@@ -154,7 +154,7 @@
     if (c.onClose) c.onClose();
   }
   document.addEventListener('pointerdown', (e) => {
-    if (cur && !pip && !el.contains(e.target) && !cur.anchor.contains(e.target)) close();
+    if (cur && !pip && !el.contains(e.target) && !cur.anchor.contains(e.target)) { close(); e.wbClosedPicker = true; }   // (the board then ignores this press)
   }, true);
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;

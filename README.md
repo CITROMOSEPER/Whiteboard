@@ -23,6 +23,7 @@ It works on computers, tablets and phones, in 14 languages, and keeps working of
 - [Study buddy](#study-buddy)
 - [Pictures](#pictures)
 - [Sheets and PDFs](#sheets-and-pdfs)
+- [Boards inside boards](#boards-inside-boards)
 - [Stickers](#stickers)
 - [Moving around](#moving-around)
 - [Your files](#your-files)
@@ -48,13 +49,13 @@ The dock at the bottom holds the tools and colours; the panel on the left sets t
 - **Snap to a shape.** Hold still for a moment at the end of a stroke and it becomes a clean line, circle, ellipse, triangle, square, rectangle or polygon. Keep holding to turn and resize it; put **another finger** down (or hold **Shift**) to snap its angle to 45° steps. A snapped shape is a [vector line](#vector-lines) you can reshape point by point afterwards.
 - **Fill a shape.** Drag a colour out of the dock and drop it inside a closed shape. A dashed outline counts as closed too. Fills work the same at any zoom.
 - **Recolour.** Drop a colour from the dock onto a line, a text or a fill to change its colour (a dashed line stays dashed).
-- **Scratch out.** Quickly scribble back and forth over something, like crossing out a mistake on paper, and it is deleted; **Undo** appears at the bottom. A few quick passes are enough, and a big closed shape can be scratched out over its middle, without touching its outline. Turn it off in **Settings → Scratch out to delete** if you shade with quick back-and-forth strokes.
+- **Scratch out.** Scribble back and forth over something, like crossing out a mistake on paper, then **hold the pen still** for a moment (half a second; change it in **Settings → Hold to scratch out**): it is deleted, and **Undo** appears at the bottom. Without the pause the scribble simply stays as ink, so shading with quick back-and-forth strokes is safe. A few passes are enough, and a big closed shape can be scratched out over its middle, without touching its outline. Turn it off in **Settings → Scratch out to delete**.
 - **Any colour.** The last swatch opens a colour mixer (also HEX, RGB and HSL), with a pipette that picks colours from the board.
 - **Stylus.** The eraser end of a stylus erases. In **Settings → Draw with finger**, turn finger drawing off to draw only with the pen; one finger then moves the board.
 
 ## Text and handwriting
 
-- **Type.** Choose the text tool and tap where the text should go. A small bar sets font, size and colour.
+- **Type.** Choose the text tool and tap where the text should go. A small bar sets font, size and colour. Tapping elsewhere finishes the text; tap again to start another.
 - **Edit a text.** Double-click or double-tap it, with any tool.
 - **Turn handwriting into text.** Select what you wrote and choose **AI → Tidy up handwriting** (see [AI: tidy up, solve, plot](#ai-tidy-up-solve-plot)): it becomes typed text, with maths typeset properly.
 
@@ -64,7 +65,7 @@ Choose the select tool (the arrow), then tap something, or drag a loop around se
 
 **Without switching tools:** with the pen or highlighter, press and keep still for a moment (1 second; change it in **Settings → Select delay**, or turn it off with **Settings → Press and hold to select**). A lasso starts: draw round what to select. A little wander while you wait is fine, and any ink it left is removed when the lasso starts. The select tool stays chosen while something is selected, and the pen comes back as soon as nothing is (tap an empty spot).
 
-**Or double-tap it:** with the pen or highlighter, double-tap something to select it (keep the pen down after the second tap to drag it straight away). The dot the first tap left is removed. Turn it off with **Settings → Double-tap to select**.
+**Or double-tap it:** with the pen or highlighter, double-tap something to select it (keep the pen down after the second tap to drag it straight away). The dot the first tap left is removed. A **group** is picked by double-tapping anywhere within it, even an empty spot between its lines (with the select tool too). Turn it off with **Settings → Double-tap to select**.
 
 - **Move:** drag inside the frame.
 - **Resize:** drag a **corner** to keep the shape, or a **side** to stretch it.
@@ -161,6 +162,20 @@ The board is normally endless. A **sheet** is a board with a fixed page size, fo
 - The page has a clear edge, and everything around it is slightly tinted. You can still draw out there, as scrap space: it stays on the board and in share links, but **exports contain only the page**. A PDF export has the page's real paper size, so it prints at the right scale.
 - **Write on a PDF:** in **New sheet…**, press **Choose PDF…** and pick a PDF: lecture slides, handouts, forms. After you confirm, it replaces the current board (undo brings it back) and becomes a sheet with one page per PDF page. Highlight, write and draw on it with every tool; the PDF itself can't be erased or moved by accident. Exporting as PDF gives you the annotated document back, page by page.
 - PDFs are read by Mozilla's pdf.js, which comes with the app and works offline. A few PDFs that rely on fonts they don't include need an internet connection the first time.
+
+## Boards inside boards
+
+Any closed shape can hold a board of its own, like a folder: a map of topics where each topic opens onto its own page of notes, or a lecture board with a sheet for each exercise.
+
+- **Make one:** select a single closed shape (a circle, a rectangle, any loop you drew, or one from **Stickers → Basic shapes**) and press **Add hierarchical…** next to Vectorize. Two or more separate lines that enclose an area together work too (their ends meet, or they cross each other): select them all and the enclosed part becomes one shape, and any ends sticking out past the crossings are trimmed off. Choose an **infinite board**, or a **sheet** of a paper size, or a **PDF** to write on, as in New sheet.
+- **On the board** the shape fills with a colour and shows its name. It behaves like a note stuck on a sheet of paper: whatever you draw or write on it **stays on it**, and moves, turns and resizes with it. A line drawn across its edge is cut there: the part on the note goes with the note, the rest stays on the board. The shape itself can't be erased or scratched out (only what is on it). The colours in its style bar change its outline; to fill it anew, drag a colour from the dock onto it (dropped inside a shape drawn on it, that shape is filled instead). Tap anywhere on it to select it with everything on it.
+- **Name it** in its style bar. Names can't contain `/ \ : * ? " < > |`, since they make up a path like a folder's.
+- **Go in:** press **Enter** in its style bar, or tap it three times. Inside is a board like any other, with its own undo history, and it can hold shapes with boards of their own, as deep as you like.
+- **Find your way:** the buttons at the top right (beside undo and redo when there is room) go **up one level**, or open a tree of **every board in the file**: tap one to go straight there. The **Z** key goes up a level too.
+- Everything is one file: saving, the gallery, share links and backups keep every board inside. Reloading the app brings you back to the board you were on.
+- **Exporting:** a picture (PNG, JPEG, WebP, BMP, SVG) shows the top board only; the export window says so. A **PDF** can include every board (**Include hierarchical sheets**): each becomes pages of its own, marked at the top with its place ("Course / Week 3 / Exercise 2"), top-level boards first. Drag the list in the export window to change the order. Every export still carries the whole file, for **Open from…**.
+- **Deleting** a shape with anything inside it asks first, since everything inside goes with it (Undo still brings it back).
+- On a [live board](#share-links), shapes with boards inside are shown and moved like anything else, but can't be opened.
 
 ## Stickers
 
@@ -336,6 +351,7 @@ On some Windows setups, Chrome's file dialogs cancel themselves on screens with 
 | Select all | `Ctrl A` |
 | Duplicate selection | `Ctrl D` |
 | Delete selection | `Delete` or `Backspace` |
+| Open a shape's board / go up a level | tap or click it three times / `Z` |
 | New board / New sheet… | `Shift N` / `Alt N` (`Option N` on a Mac) |
 | Gallery | `Ctrl G` |
 | Save (file or gallery) | `Ctrl S` |

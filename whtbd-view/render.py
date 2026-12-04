@@ -143,6 +143,19 @@ def summary(d):
             fns = '; '.join(f.get('src', '') for f in s.get('fns', []))
             out.append(f"Graph at ({s['x']},{s['y']}) {s['w']}x{s['h']}" + (f" rot {s['rot']}°" if s.get('rot') else '')
                        + f", centred on ({s.get('cx')},{s.get('cy')}), {s.get('span')} units across: {fns}")
+    # Hierarchical items: closed shapes holding a board of their own (only the top board is drawn).
+    def tree(strokes, depth):
+        for s in strokes:
+            h = s.get('hier') if isinstance(s.get('hier'), dict) else None
+            if not h:
+                continue
+            b = h.get('board') or {}
+            inner = b.get('strokes') or []
+            on = sum(1 for o in strokes if o.get('on') == h.get('id'))
+            out.append('  ' * depth + f"Hierarchical {h.get('kind')} {h.get('name')!r} (fill {h.get('fill')}, {on} object(s) on it): "
+                       + f"{len(inner)} object(s), {len(b.get('pages') or [])} page(s) inside")
+            tree(inner, depth + 1)
+    tree(st, 0)
     return '\n'.join(out)
 
 

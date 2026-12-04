@@ -239,6 +239,11 @@
      them; WB.adoptErasers hands those over to the objects they touch.) */
   let layer = null;
   WB.paint = function (c, s, path, over) {
+    if (s.hier && s.tool === 'pen' && s.points) {      // a hierarchical item: filled, outlined, named (never erased)
+      const P = WB.hierParts(s);
+      paintPlain(c, P.area); paintPlain(c, s, path, over); paintPlain(c, P.label);
+      return;
+    }
     if (!(s.erase && s.erase.length && c.canvas && s.tool !== 'eraser')) return paintPlain(c, s, path, over);
     const t = c.getTransform(), b = WB.fullBounds(s), cv = c.canvas;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -367,6 +372,127 @@
     if (s.hl) c.lineCap = 'round';
   }
 
+  /* ---- Hierarchical items --------------------------------------------------
+     A closed pen line can hold a board of its own: s.hier = { id, kind: 'board' | 'sheet', name,
+     fill, doc: { strokes, pages, view } } (an infinite board, or a sheet of set pages). On the
+     board it lies on, it is drawn filled with its colour, outlined as before, with its name at the
+     top inside it. hierParts gives those pieces as ordinary objects (a fill and a text), so every
+     export draws them exactly like the screen. They are kept until the line's path changes (every
+     change of shape drops s._path, so a new Path2D means new pieces). */
+  WB.HIER_BAD = /[\/\\:*?"<>|\u0000-\u001f\u007f]/g;
+  /* A name as it may be stored: none of / \ : * ? " < > | or control characters, not "." or "..". */
+  WB.cleanHierName = function (t) {
+    const v = String(t == null ? '' : t).replace(WB.HIER_BAD, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    return v === '.' || v === '..' ? '' : v;
+  };
+  /* The outline as a polygon (flat x, y list), following the same curve as trace(). */
+  function flatOutline(s) {
+    const pts = [];
+    let cx = 0, cy = 0;
+    WB.trace({ ...s, closed: true }, {
+      moveTo(x, y) { pts.push(x, y); cx = x; cy = y; },
+      lineTo(x, y) { pts.push(x, y); cx = x; cy = y; },
+      quadraticCurveTo(a, b, x, y) {
+        for (let i = 1; i <= 6; i++) { const t = i / 6, u = 1 - t; pts.push(u * u * cx + 2 * u * t * a + t * t * x, u * u * cy + 2 * u * t * b + t * t * y); }
+        cx = x; cy = y;
+      },
+      bezierCurveTo(a, b, c, d, x, y) {
+        for (let i = 1; i <= 8; i++) { const t = i / 8, u = 1 - t; pts.push(u * u * u * cx + 3 * u * u * t * a + 3 * u * t * t * c + t * t * t * x, u * u * u * cy + 3 * u * u * t * b + 3 * u * t * t * d + t * t * t * y); }
+        cx = x; cy = y;
+      },
+      closePath() {},
+    });
+    return pts;
+  }
+  const darkColor = (hex) => { const n = parseInt(String(hex).slice(1), 16) || 0; return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255 < 0.45; };
+  /* { area (its fill), label (its name), poly (its outline as a polygon) } */
+  WB.hierParts = function (s) {
+    const path = WB.pathOf(s), h = s.hier, c = s._hp;
+    if (c && c.path === path && c.name === h.name && c.color === h.fill && c.width === s.width) return c;
+    const poly = flatOutline(s), n = poly.length >> 1;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < poly.length; i += 2) { x0 = Math.min(x0, poly[i]); x1 = Math.max(x1, poly[i]); y0 = Math.min(y0, poly[i + 1]); y1 = Math.max(y1, poly[i + 1]); }
+    const size = Math.max(1, Math.min(28, Math.min(x1 - x0, y1 - y0) * 0.075)), mx = (x0 + x1) / 2;
+    // The name sits just inside the top edge, where the upright line through the middle enters the shape.
+    let top = Infinity;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, xa = poly[2 * i], ya = poly[2 * i + 1], xb = poly[2 * j], yb = poly[2 * j + 1];
+      if ((xa <= mx) !== (xb <= mx)) top = Math.min(top, ya + ((mx - xa) / (xb - xa)) * (yb - ya));
+    }
+    if (top === Infinity) top = y0;
+    const label = { tool: 'text', x: mx, y: top + s.width / 2 + size * 0.3, text: (h.name || '') + ' ›', font: 'sans', size,
+      color: darkColor(h.fill) ? '#ffffff' : '#000000', opacity: 0.85, width: 0 };
+    // Where the top is narrow (a point, a slanted edge), it goes down to the first place it fits across the shape.
+    const L = WB.textLayout(label), span = (y) => {
+      const xs = [];
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n, ya = poly[2 * i + 1], yb = poly[2 * j + 1];
+        if ((ya <= y) !== (yb <= y)) xs.push(poly[2 * i] + ((y - ya) / (yb - ya)) * (poly[2 * j] - poly[2 * i]));
+      }
+      return xs.length >= 2 ? [Math.min(...xs), Math.max(...xs)] : null;
+    };
+    let cx = mx;
+    for (let y = label.y, k = 0; y < y0 + (y1 - y0) * 0.6 && k < 80; y += size * 0.4, k++) {
+      const a = span(y), b = span(y + L.h);
+      if (!a || !b) continue;
+      const l = Math.max(a[0], b[0]) + s.width / 2 + size * 0.3, r = Math.min(a[1], b[1]) - s.width / 2 - size * 0.3;
+      if (r - l >= L.w) { label.y = y; cx = Math.min(Math.max(mx, l + L.w / 2), r - L.w / 2); break; }
+    }
+    label.x = cx - L.w / 2;
+    return (s._hp = { path, name: h.name, color: h.fill, width: s.width, poly, label,
+      area: { tool: 'fill', color: h.fill, opacity: 1, width: 0, rings: [poly] } });
+  };
+  /* What lies on the hierarchical items of a list: item id -> its objects in drawing order (or null if nothing does). */
+  WB.hierGroups = function (strokes) {
+    let att = null, n = 0;
+    for (const s of strokes) if (s.hier && s.tool === 'pen') (att || (att = new Map())).set(s.hier.id, []);
+    if (!att) return null;
+    for (const s of strokes) if (s.on && !s.hier && att.has(s.on)) { att.get(s.on).push(s); n++; }
+    return n ? att : null;
+  };
+  /* Paint an item with what lies on it. They are painted on a layer of their own: the item, then its
+     objects on top of it. So a highlighter on it (which slides beneath the ink already there) slides
+     beneath the writing on the item but stays above the item's own fill, like on paper. */
+  let hlA = null, hlB = null;
+  /* s may be null: only what lies on it, as one layer (painted over a fill being poured into the item). */
+  WB.paintHier = function (c, s, list, skip) {
+    const todo = list.filter((o) => !skip || !skip(o));
+    if (!todo.length || !c.canvas) { if (s) WB.paint(c, s); for (const o of todo) WB.paint(c, o); return; }
+    const t = c.getTransform(), cv = c.canvas;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const o of (s ? [s] : []).concat(todo)) {
+      const b = WB.fullBounds(o);
+      for (const [x, y] of [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]]) {
+        const px = t.a * x + t.c * y + t.e, py = t.b * x + t.d * y + t.f;
+        x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+      }
+    }
+    x0 = Math.max(0, Math.floor(x0) - 2); y0 = Math.max(0, Math.floor(y0) - 2);
+    x1 = Math.min(cv.width, Math.ceil(x1) + 2); y1 = Math.min(cv.height, Math.ceil(y1) + 2);
+    const w = x1 - x0, h = y1 - y0;
+    if (w <= 0 || h <= 0) return;
+    if (!hlA) { hlA = document.createElement('canvas'); hlB = document.createElement('canvas'); }
+    for (const L of [hlA, hlB]) if (L.width < w || L.height < h) { L.width = Math.max(L.width, w); L.height = Math.max(L.height, h); }
+    const a = hlA.getContext('2d'), b = hlB.getContext('2d');
+    for (const g of [a, b]) {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+      g.clearRect(0, 0, w, h);
+      g.setTransform(t.a, t.b, t.c, t.d, t.e - x0, t.f - y0);
+      g.lineCap = 'round'; g.lineJoin = 'round';
+    }
+    if (s) WB.paint(a, s);
+    for (const o of todo) WB.paint(b, o);
+    a.setTransform(1, 0, 0, 1, 0, 0);
+    a.globalCompositeOperation = 'source-over'; a.globalAlpha = 1;
+    a.drawImage(hlB, 0, 0, w, h, 0, 0, w, h);
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    c.drawImage(hlA, 0, 0, w, h, x0, y0, w, h);
+    c.restore();
+  };
+
   /* ---- Sheets ------------------------------------------------------------
      A board may have pages: [{ x, y, w, h, src? }], fixed areas that exports are limited to (a paper
      size, or the pages of an opened PDF, whose picture is src). Drawing outside them still works;
@@ -452,6 +578,7 @@
     if (x < b.x0 - tol || x > b.x1 + tol || y < b.y0 - tol || y > b.y1 + tol) return false;
     if (s.tool === 'text' || s.tool === 'image' || s.tool === 'plot') { const F = WB.frameOf(s), p = WB.toLocal(F, x, y); return Math.abs(p.x) <= F.w / 2 + tol && Math.abs(p.y) <= F.h / 2 + tol; }
     mctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (s.hier && s.points && mctx.isPointInPath(WB.pathOf(s), x, y)) return true;   // a hierarchical item is solid: anywhere inside it counts
     if (s.tool === 'fill') return mctx.isPointInPath(WB.pathOf(s), x, y, 'evenodd');
     mctx.lineWidth = s.width + 2 * tol; mctx.lineCap = 'round'; mctx.lineJoin = 'round';
     return mctx.isPointInStroke(WB.pathOf(s), x, y);

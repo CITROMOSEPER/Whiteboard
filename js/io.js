@@ -8,7 +8,9 @@
 
   /* ---- .whtbd -------------------------------------------------------
      Plain JSON, one stroke per line, so the file reads and diffs cleanly. */
-  WB.serialize = function (doc, view) {
+  /* opt.noPictures: leave pictures and page pictures out (share links), on the boards inside too. */
+  WB.serialize = function (doc, view, opt) {
+    const noPics = !!(opt && opt.noPictures);
     let out = '{\n' +
       '  "format": "WHTBD",\n' +
       '  "version": 1,\n' +
@@ -18,7 +20,7 @@
       `  "view": { "x": ${f(view.x)}, "y": ${f(view.y)}, "zoom": ${+view.zoom.toFixed(4)} },\n`;
     // A sheet board: the pages exports are limited to (with the picture of each page of an opened PDF).
     if (doc.pages && doc.pages.length) {
-      out += '  "pages": [\n' + doc.pages.map((p) => `    { "x": ${f(p.x)}, "y": ${f(p.y)}, "w": ${f(p.w)}, "h": ${f(p.h)}${p.src ? `, "src": ${JSON.stringify(p.src)}` : ''} }`).join(',\n') + '\n  ],\n';
+      out += '  "pages": [\n' + doc.pages.map((p) => `    { "x": ${f(p.x)}, "y": ${f(p.y)}, "w": ${f(p.w)}, "h": ${f(p.h)}${p.src && !noPics ? `, "src": ${JSON.stringify(p.src)}` : ''} }`).join(',\n') + '\n  ],\n';
     }
     // An object's erasing: [{ "width", "opacity", "smooth", "points": [[x, y], ...] }], after its other fields.
     const erasing = (s) => !(s.erase && s.erase.length) ? '' : `, "erase": [${s.erase.map((e) => {
@@ -27,7 +29,12 @@
     }).join(', ')}]`;
     // The groups it is in, outermost first: "group": [1, 4].
     const grouping = (s) => (s.group && s.group.length ? `, "group": [${s.group.join(',')}]` : '');
-    const lines = doc.strokes.map((s) => objectLine(s).replace(/ \}$/, erasing(s) + grouping(s) + ' }'));
+    // Lying on a hierarchical item (it moves with it): "on": its id.
+    const attaching = (s) => (s.on ? `, "on": ${s.on}` : '');
+    // A hierarchical item: "hier": { id, kind, name, fill, board: the board inside it, in this same form }.
+    const nesting = (s) => (s.hier && s.tool === 'pen' ? `, "hier": ${JSON.stringify(WB.hierFile(s.hier, opt))}` : '');
+    const lines = doc.strokes.filter((s) => !(noPics && s.tool === 'image'))
+      .map((s) => objectLine(s).replace(/ \}$/, erasing(s) + grouping(s) + attaching(s) + nesting(s) + ' }'));
     function objectLine(s) {
       if (s.tool === 'text') {
         return `    { "tool": "text", "x": ${f(s.x)}, "y": ${f(s.y)}, ${s.rot ? `"rot": ${f((s.rot * 180) / Math.PI)}, ` : ''}"font": "${s.font}", "size": ${+s.size.toFixed(3)}, "color": "${s.color}", "opacity": ${+s.opacity.toFixed(3)}, ${s.math ? '"math": true, ' : ''}"text": ${JSON.stringify(s.text)} }`;
@@ -67,6 +74,14 @@
     out += '  "strokes": [\n' + lines.join(',\n') + (lines.length ? '\n' : '') + '  ]\n}\n';
     return out;
   };
+  /* A hierarchical item's file form (the board inside it as a .whtbd object). */
+  WB.hierFile = function (h, opt) {
+    const d = h.doc || {}, v = d.view && d.view.zoom > 0 ? d.view : { x: 0, y: 0, zoom: 1 };
+    const board = JSON.parse(WB.serialize({ title: h.name || '', created: 0, strokes: d.strokes || [], pages: d.pages || [] }, v, opt));
+    if (!d.view) delete board.view;
+    delete board.modified;
+    return { id: h.id, kind: h.kind, name: h.name, fill: h.fill, board };
+  };
 
   WB.parse = function (text) {
     let d;
@@ -81,8 +96,9 @@
      0.01-1, text at most 20 000 characters, pictures only as image data. Anything else is dropped
      or replaced by a default, so a damaged or hand-made board can always be shown, saved and reopened.
      d is the file's JSON: points as [x, y] pairs, angles in degrees, pressure 0-100. */
-  WB.normalize = function (d) {
+  WB.normalize = function (d, depth) {
     if (!d || !Array.isArray(d.strokes)) throw new Error('eNotBoard');
+    depth = depth || 0;
     const num = (v, def) => (typeof v === 'number' && isFinite(v) ? v : def);
     const strokes = [];
     const hex = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : '#000000');
@@ -111,6 +127,23 @@
       if (er) strokes[strokes.length - 1].erase = er;
       const gr = strokes.length > before && strokes[strokes.length - 1].tool !== 'eraser' ? groupOf(s) : null;
       if (gr) strokes[strokes.length - 1].group = gr;
+      const last = strokes.length > before ? strokes[strokes.length - 1] : null;
+      if (last && last.tool !== 'eraser' && Number.isInteger(s.on) && s.on > 0 && s.on < 2 ** 31) last.on = s.on;
+      // A hierarchical item: a closed pen line with a board inside (boards nest at most 24 deep).
+      if (last && last.tool === 'pen' && !last.hl && s.hier && typeof s.hier === 'object' && depth < 24) {
+        const h = s.hier, b = h.board && typeof h.board === 'object' && Array.isArray(h.board.strokes) ? h.board : null;
+        let inner = null;
+        try { inner = b ? WB.normalize(b, depth + 1) : null; } catch (e) { inner = null; }
+        last.hier = {
+          id: Number.isInteger(h.id) && h.id > 0 && h.id < 2 ** 31 ? h.id : 1 + Math.floor(Math.random() * (2 ** 31 - 2)),
+          kind: h.kind === 'sheet' ? 'sheet' : 'board',
+          name: WB.cleanHierName(h.name) || (h.kind === 'sheet' ? 'Sheet' : 'Board'),
+          fill: /^#[0-9a-f]{6}$/i.test(h.fill) ? h.fill.toLowerCase() : '#fff1a8',
+          doc: { strokes: inner ? inner.strokes : [], pages: inner ? inner.pages : [], view: inner && b.view ? inner.view : null },
+        };
+        last.closed = true;
+        delete last.erase; delete last.press;
+      }
     }
     WB.adoptErasers(strokes);
     function readObject(s) {
@@ -267,7 +300,15 @@
     world(c);
     if (pg) { c.beginPath(); for (const p of pg) c.rect(p.x, p.y, p.w, p.h); c.clip(); }
     c.lineCap = 'round'; c.lineJoin = 'round';
+    const groups = WB.hierGroups(strokes);
     for (const s of strokes) {
+      if (groups && s.on && !s.hier && groups.has(s.on)) continue;        // painted with its item
+      const list = groups && s.hier ? groups.get(s.hier.id) : null;
+      if (list && list.length) {
+        const lent = await Promise.all(list.filter((o) => o.tool === 'image').map(borrow));
+        WB.paintHier(c, s, list); lent.forEach((x) => x.done());
+        continue;
+      }
       if (s.tool !== 'image') { WB.paint(c, s); continue; }
       const { done } = await borrow(s);
       WB.paint(c, s); done();
@@ -305,7 +346,12 @@
     world(c);
     if (pg) { c.beginPath(); for (const p of pg) c.rect(p.x, p.y, p.w, p.h); c.clip(); }
     c.lineCap = 'round'; c.lineJoin = 'round';
-    for (const s of strokes) WB.paint(c, s);
+    const groups = WB.hierGroups(strokes);
+    for (const s of strokes) {
+      if (groups && s.on && !s.hier && groups.has(s.on)) continue;
+      const list = groups && s.hier ? groups.get(s.hier.id) : null;
+      if (list && list.length) WB.paintHier(c, s, list); else WB.paint(c, s);
+    }
     if (!bg && !pattern && !(pg && pg.some((p) => p.src))) return { canvas: ink, scale };
     // Erasers cut holes in the ink layer, so the background, the pattern and a PDF's page
     // pictures go on a separate layer underneath (on a sheet, only within its pages).
@@ -388,7 +434,16 @@
     WB.paint(g, flat);
     return { tool: 'image', x: F.x, y: F.y, w: F.w, h: F.h, rot: F.rot || 0, opacity: boxed ? s.opacity : 1, src: cv.toDataURL('image/png'), width: 0 };
   };
-  const flatten = (strokes, erased) => strokes.map((s) => (s.tool === 'plot' || (s.tool === 'text' && s.math) || (erased && s.erase && s.erase.length) ? WB.rasterize(s) : s));
+  const flatten = (strokes, erased) => { const groups = WB.hierGroups(strokes); return strokes.flatMap((s) => {
+    // On a hierarchical item, a highlighter or a fill poured beneath goes beneath the item's ink, not beneath the item.
+    if (groups && s.on && groups.has(s.on) && (s.hl || (s.tool === 'fill' && s.under))) s = { ...s, _over: true };
+    if (s.hier && s.tool === 'pen' && s.points) {      // a hierarchical item: its fill, its outline, its name
+      const P = WB.hierParts(s), line = { ...s };
+      delete line.hier; delete line.erase;
+      return [P.area, line, P.label];
+    }
+    return [s.tool === 'plot' || (s.tool === 'text' && s.math) || (erased && s.erase && s.erase.length) ? WB.rasterize(s) : s];
+  }); };
 
   WB.toSVG = function (strokes, b, bg, payload, pages, pattern) {
     strokes = flatten(strokes);
@@ -410,13 +465,13 @@
           } else if (s.tool === 'fill') {
             // An "under" fill sits beneath everything drawn before it, so it goes first in the document.
             el = `<path d="${svgPath(s)}" fill="${s.color}" fill-rule="evenodd"${s.opacity < 1 ? ` fill-opacity="${f(s.opacity)}"` : ''} stroke="none"/>\n`;
-            under = !!s.under;
+            under = !!s.under && !s._over;
           } else if (WB.hasPress(s)) {
             el = `<path d="${svgPath(s, true)}" fill="${s.color}"${s.opacity < 1 ? ` fill-opacity="${f(s.opacity)}"` : ''} stroke="none"/>\n`;
           } else if (s.hl) {
             // A highlighter sits beneath what was drawn before it, like an "under" fill.
             el = `<path d="${svgPath(s)}" stroke="${s.color}" stroke-width="${f(s.width)}" stroke-linecap="square"${s.opacity < 1 ? ` stroke-opacity="${f(s.opacity)}"` : ''}/>\n`;
-            under = true;
+            under = !s._over;
           } else {
             const dash = WB.dashOf(s);
             el = `<path d="${svgPath(s)}" stroke="${s.color}" stroke-width="${f(s.width)}"${dash ? ` stroke-dasharray="${dash.map(f).join(' ')}"` : ''}${s.opacity < 1 ? ` stroke-opacity="${f(s.opacity)}"` : ''}/>\n`;
@@ -492,13 +547,12 @@
   /* pages: a sheet board's pages, each exported as its own PDF page at its true paper size
      (board units are CSS pixels, 96 per inch; PDF units are points, 72 per inch). Without pages
      the whole drawing (b) becomes one page, one unit per point as before. */
-  WB.toPDF = async function (strokes, b, bg, payload, pages, pattern) {
-    strokes = flatten(strokes, true);
-    const sheet = pages && pages.length ? pages : null;
-    const pageList = sheet || [b];
-    const k = sheet ? 0.75 : Math.min(1, 14400 / b.w, 14400 / b.h); // PDF pages max out at 14400 units
-    const bbox = `[${f(b.x)} ${f(b.y)} ${f(b.x + b.w)} ${f(b.y + b.h)}]`;
-    const rect = `${f(b.x)} ${f(b.y)} ${f(b.w)} ${f(b.h)} re`;
+  WB.toPDF = (strokes, b, bg, payload, pages, pattern) => WB.toPDFSections([{ strokes, b, pages, tag: true }], bg, payload, pattern);
+  /* Several boards in one PDF, one after the other: sections [{ strokes, b, pages, note, tag }].
+     note: a small line at the top of each of its pages (where the board sits among the others);
+     tag: its page pictures may be tagged for the hidden board (only the top board's, see pdfPayloadDoc). */
+  WB.toPDFSections = async function (sections, bg, payload, pattern) {
+    let bbox = '', rect = '';
 
     const objs = [null, null]; // 1 catalog, 2 page tree (filled in at the end)
     const add = (body) => (objs.push(body), objs.length);
@@ -531,7 +585,7 @@
         const data = fromB64(p.src.slice(23)), size = jpegSize(data);
         if (size) {
           const dims = `/Width ${size.w} /Height ${size.h} /BitsPerComponent 8 /ColorSpace /DeviceRGB`;
-          const head = enc.encode(`<< /Type /XObject /Subtype /Image ${dims} /Filter /DCTDecode /WhiteboardPage ${index} /Length ${data.length} >>\nstream\n`), tail = enc.encode('\nendstream');
+          const head = enc.encode(`<< /Type /XObject /Subtype /Image ${dims} /Filter /DCTDecode ${index >= 0 ? `/WhiteboardPage ${index} ` : ''}/Length ${data.length} >>\nstream\n`), tail = enc.encode('\nendstream');
           const out = new Uint8Array(head.length + data.length + tail.length);
           out.set(head); out.set(data, head.length); out.set(tail, head.length + data.length);
           return add(out);
@@ -548,8 +602,34 @@
     }
     const formObj = (st, cs) => streamObj(
       `/Type /XObject /Subtype /Form /BBox ${bbox} /Group << /S /Transparency /CS /${cs} /I true >> /Resources ${resources(st)}`, st.ops);
+    /* A page's note: grey text on a pale rounded label, as a picture (any script, no fonts to embed). */
+    async function noteImage(text) {
+      const q = 4, fs = 7 * q, pad = 4 * q, h = 11 * q, font = `${fs}px -apple-system, "Segoe UI", system-ui, sans-serif`;
+      const cv = document.createElement('canvas'), g0 = cv.getContext('2d');
+      g0.font = font;
+      cv.width = Math.min(4000, Math.ceil(g0.measureText(text).width + 2 * pad)); cv.height = h;
+      const g = cv.getContext('2d');
+      g.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      g.beginPath(); if (g.roundRect) g.roundRect(0, 0, cv.width, h, h / 2); else g.rect(0, 0, cv.width, h); g.fill();
+      g.font = font; g.fillStyle = '#5a5a60'; g.textBaseline = 'middle';
+      g.fillText(text, pad, h / 2 + q * 0.3);
+      const px = g.getImageData(0, 0, cv.width, h).data, m = cv.width * h, rgbBytes = new Uint8Array(m * 3), a = new Uint8Array(m);
+      for (let i = 0; i < m; i++) { rgbBytes[3 * i] = px[4 * i]; rgbBytes[3 * i + 1] = px[4 * i + 1]; rgbBytes[3 * i + 2] = px[4 * i + 2]; a[i] = px[4 * i + 3]; }
+      const dims = `/Width ${cv.width} /Height ${h} /BitsPerComponent 8`;
+      const maskId = await streamObj(`/Type /XObject /Subtype /Image ${dims} /ColorSpace /DeviceGray`, a);
+      return { id: await streamObj(`/Type /XObject /Subtype /Image ${dims} /ColorSpace /DeviceRGB /SMask ${maskId} 0 R`, rgbBytes), w: cv.width / q, h: h / q };
+    }
 
-    let cur = newStream(), has = false, n = 0, tn = 0;
+    const kids = [];
+    let n = 0, tn = 0;
+    for (const sec of sections) {
+    const strokes = flatten(sec.strokes, true), b = sec.b, pages = sec.pages;
+    const sheet = pages && pages.length ? pages : null;
+    const pageList = sheet || [b];
+    const k = sheet ? 0.75 : Math.min(1, 14400 / b.w, 14400 / b.h); // PDF pages max out at 14400 units
+    bbox = `[${f(b.x)} ${f(b.y)} ${f(b.x + b.w)} ${f(b.y + b.h)}]`;
+    rect = `${f(b.x)} ${f(b.y)} ${f(b.w)} ${f(b.h)} re`;
+    let cur = newStream(), has = false;
     for (const run of runs(strokes)) {
       if (run.kind === 'ink') {
         for (const s of run.items) {
@@ -603,9 +683,12 @@
             cur.ops += `q /${alpha(cur, s.opacity)} gs ${tm.map(f).join(' ')} cm /${name} Do Q\n`;
           } else if (s.tool === 'fill') {
             const op = `/${alpha(cur, s.opacity)} gs ${rgb(s.color)} rg ${pdfPath(s)}f*\n`;
-            cur.ops = s.under ? op + cur.ops : cur.ops + op;
+            cur.ops = s.under && !s._over ? op + cur.ops : cur.ops + op;
           } else if (WB.hasPress(s)) cur.ops += `/${alpha(cur, s.opacity)} gs ${rgb(s.color)} rg ${pdfPath(s, true)}f\n`;
-          else if (s.hl) cur.ops = `/${alpha(cur, s.opacity)} gs ${rgb(s.color)} RG ${f(s.width)} w 2 J [] 0 d ${pdfPath(s)}S 1 J\n` + cur.ops;   // beneath, like an "under" fill
+          else if (s.hl) {                         // beneath, like an "under" fill (on a hierarchical item: beneath its ink only)
+            const op = `/${alpha(cur, s.opacity)} gs ${rgb(s.color)} RG ${f(s.width)} w 2 J [] 0 d ${pdfPath(s)}S 1 J\n`;
+            cur.ops = s._over ? cur.ops + op : op + cur.ops;
+          }
           else cur.ops += `/${alpha(cur, s.opacity)} gs ${rgb(s.color)} RG ${f(s.width)} w [${(WB.dashOf(s) || []).map(f).join(' ')}] 0 d ${pdfPath(s)}S\n`;
         }
         has = true;
@@ -630,7 +713,6 @@
       inkRes = newStream(); inkRes.xo.set('Ink', formId);
       inkOps = '/Ink Do\n';
     }
-    const kids = [];
     for (const [pi, p] of pageList.entries()) {
       const st = newStream();
       for (const [n2, id] of inkRes.gs) st.gs.set(n2, id);
@@ -649,12 +731,19 @@
         if (path) ops += `q /${alpha(st, pattern.alpha)} gs ${rgb(pattern.color)} RG ${pattern.kind === 'dots' ? '2.4 w 1 J' : '1 w 0 J'} ${path}S Q\n`;
       }
       if (p.src) {
-        const id = await pageImage(p, pi);
+        const id = await pageImage(p, sec.tag ? pi : -1);
         if (id) { st.xo.set('P', id); ops += `q ${f(p.w)} 0 0 ${f(-p.h)} ${f(p.x)} ${f(p.y + p.h)} cm /P Do Q\n`; }
       }
-      const contentId = await streamObj('', ops + inkOps + 'Q\n');
+      let note = '';
+      if (sec.note) {
+        const N = await noteImage(sec.note + (pageList.length > 1 ? `  ·  ${pi + 1}/${pageList.length}` : ''));
+        st.xo.set('N', N.id);
+        note = `q ${f(N.w)} 0 0 ${f(N.h)} 6 ${f(p.h * k - 6 - N.h)} cm /N Do Q\n`;
+      }
+      const contentId = await streamObj('', ops + inkOps + 'Q\n' + note);
       kids.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(p.w * k)} ${f(p.h * k)}] /Contents ${contentId} 0 R ` +
         `/Group << /S /Transparency /CS /DeviceRGB >> /Resources ${resources(st)} >>`));
+    }
     }
     // The board itself, for Import: an uncompressed stream nothing refers to, so viewers ignore it.
     if (payload) add(`<< /Type /WhiteboardBoard /Length ${payload.length} >>\nstream\n${payload}\nendstream`);

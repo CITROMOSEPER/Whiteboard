@@ -379,6 +379,24 @@
   const graph = (fns) => [{ tool: 'plot', x: 0, y: 0, w: 480, h: 340, rot: 0, opacity: 1, width: 0, cx: 0, cy: 0, span: 16,
     fns: fns.map((src, i) => ({ src, color: WB.PLOT_COLORS[i % WB.PLOT_COLORS.length] })) }];
 
+  /* ---- Basic shapes ------------------------------------------------------------------
+     Each one closed line, so it can be filled, or made a hierarchical item, straight away. */
+  function shape(ink, kind) {
+    const K = kit(ink), W = 3;
+    const poly = (pts) => K.out.push({ tool: 'pen', color: ink, width: W, opacity: 1, points: pts.flat(), smooth: false, closed: true });
+    if (kind === 'rectangle') poly([[0, 0], [240, 0], [240, 150], [0, 150]]);
+    else if (kind === 'square') poly([[0, 0], [180, 0], [180, 180], [0, 180]]);
+    else if (kind === 'circle') K.ellipse(90, 90, 90, 90, 0, W);
+    else if (kind === 'oval') K.ellipse(120, 75, 120, 75, 0, W);
+    else if (kind === 'diamond') poly([[70, 0], [140, 100], [70, 200], [0, 100]]);
+    else if (kind === 'star') {
+      const p = [];
+      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 40 : 100; p.push([100 + r * Math.cos(a), 100 + r * Math.sin(a)]); }
+      poly(p);
+    }
+    return K.out;
+  }
+
   /* ---- The folder ---------------------------------------------------------------------- */
   const ROMAN = ['', 'I', 'II', 'III', 'IV'];
   WB.builtins = {
@@ -392,6 +410,8 @@
       const maps = (veitch) => sizes.flatMap(([r, c, dim]) => [false, true].map((conj) =>
         item((veitch ? 'veitch' : 'karnaugh') + dim + (conj ? 'c' : 'd'), `${dim} · ${tr(conj ? 'bConj' : 'bDisj')}`, () => kmap(ink, r, c, veitch, conj))));
       return [
+        { key: 'bShapes', items: [['rectangle', 'sRectangle'], ['square', 'sSquare'], ['circle', 'sCircle'], ['oval', 'bOval'], ['star', 'bStar'], ['diamond', 'bDiamond']]
+          .map(([k, l]) => item('shape-' + k, tr(l), () => shape(ink, k))) },
         { key: 'bGraphs', items: [
           item('graph0', tr('bGraphEmpty'), () => graph([])),
           item('graphSq', tr('bGraphOf', { f: 'x²' }), () => graph(['f(x) = x^2'])),

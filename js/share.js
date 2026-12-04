@@ -21,6 +21,8 @@
        u8 kind 5 maths text:     as kind 2 (the text holds $…$ maths)
        u8 kind 6 erasing:        of the object just before it: uv erasers, each: f width · u8 opacity · u8 smooth · points
        u8 kind 7 groups:         of the object just before it: uv count, each: uv group number (1, 2, ... in order of appearance)
+       u8 kind 8 hierarchical:   of the line just before it: str, its "hier" as in a .whtbd file (the board inside, without pictures)
+       u8 kind 9 lying on:       of the object just before it: uv, the id of the hierarchical item it lies on
      points = u8 (grid exponent + 8) · uv count · sv x0, y0 (in grid steps) · sv dx, dy ...
    Pictures (and the page pictures of an opened PDF) are left out: they would make links far too long. */
 (function () {
@@ -154,6 +156,8 @@
         o.u8(7); o.uv(s.group.length);
         for (const g of s.group) { if (!groupNo.has(g)) groupNo.set(g, groupNo.size + 1); o.uv(groupNo.get(g)); }
       }
+      if (s.on) { o.u8(9); o.uv(s.on); }
+      if (s.hier && s.tool === 'pen') { o.u8(8); o.str(JSON.stringify(WB.hierFile(s.hier, { noPictures: true }))); }
       if (s.erase && s.erase.length) {
         o.u8(6); o.uv(s.erase.length);
         for (const e of s.erase) {
@@ -218,9 +222,18 @@
     for (let i = 0; i < nc; i++) colors.push('#' + [r.u8(), r.u8(), r.u8()].map((v) => v.toString(16).padStart(2, '0')).join(''));
     const col = (i) => colors[i] || '#000000';
     const n = r.uv();
-    for (let i = 0; i < n || (r.n < r.b.length && (r.b[r.n] === 6 || r.b[r.n] === 7)); i++) {   // (the last object's erasing and groups come after it)
+    for (let i = 0; i < n || (r.n < r.b.length && r.b[r.n] >= 6 && r.b[r.n] <= 9); i++) {   // (the last object's erasing, groups and the rest come after it)
       const kind = r.u8();
-      if (kind === 2 || kind === 5) {
+      if (kind === 8) {
+        let h = null;
+        try { h = JSON.parse(r.str()); } catch (e) { h = null; }
+        if (strokes.length && h) strokes[strokes.length - 1].hier = h;
+        i--;
+      } else if (kind === 9) {
+        const id = r.uv();
+        if (strokes.length) strokes[strokes.length - 1].on = id;
+        i--;
+      } else if (kind === 2 || kind === 5) {
         const x = r.f(), y = r.f(), rot = r.f(), size = r.f(), font = FONTS[r.u8()] || 'sans', color = col(r.uv()), opacity = r.u8() / 255, t = r.str();
         strokes.push({ tool: 'text', x, y, rot: (rot * 180) / Math.PI, text: t, font, size, color, opacity, math: kind === 5 });
       } else if (kind === 6) {
