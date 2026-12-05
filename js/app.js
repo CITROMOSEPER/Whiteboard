@@ -3162,6 +3162,7 @@
   function loadText(text, handle, gref) {
     let d;
     try { d = WB.parse(text); } catch (e) { return toast(tr(e.message)); }
+    if (WB.adoptChats) WB.adoptChats(d.nova, d.created);       // the study buddy's chats that came in the file
     replaceBoard({ title: d.title, created: d.created, strokes: d.strokes, pages: d.pages, handle: handle || null, gref: gref || null }, '');
     saveTarget = handle ? 'file' : 'gallery'; markSaved();
     toast(tr('tOpened', { t: shownTitle() }), tr('undo'), undo);
@@ -3307,7 +3308,7 @@
       // long PDF decoded at once can exceed an iPad's memory). SVG and PDF use them as they are.
       // The board rides along inside the file, so Import can give it back editable; a PDF export
       // doesn't repeat its page pictures in it (see WB.pdfPayloadDoc).
-      const payload = await WB.boardPayload(WB.serialize(exp.format === 'pdf' ? WB.pdfPayloadDoc(R) : R, RV));
+      const payload = await WB.boardPayload(WB.serialize(exp.format === 'pdf' ? WB.pdfPayloadDoc(R) : R, RV, { noChats: true }));
       if (exp.format === 'svg') blob = new Blob([WB.toSVG(R.strokes, b, bg, payload, sheetPages, pattern)], { type: F.mime });
       else if (sections) blob = await WB.toPDFSections(sections, bg, payload, pattern);
       else if (exp.format === 'pdf') blob = await WB.toPDF(R.strokes, b, bg, payload, sheetPages, pattern);
@@ -4183,7 +4184,8 @@
     const customBtn = $('#btn-custom');
     dragToFill(customBtn, () => (palette().includes(curColor()) ? tools.custom : curColor()));
     customBtn.addEventListener('click', () => {
-      if (palette().includes(curColor()) && !WB.picker.isOpen) setColor(tools.custom);   // back to the colour it kept
+      // Like any swatch, a tap picks its colour; a tap on it while it is already picked opens the mixer.
+      if (palette().includes(curColor()) && !WB.picker.isOpen) return setColor(tools.custom);
       WB.picker.toggle({ anchor: customBtn, color: palette().includes(curColor()) ? tools.custom : curColor(),
         onChange: (c) => { tools.custom = c; setColor(c); } });
     });
@@ -4718,9 +4720,10 @@
     toast, report,
     // Shown at once when nothing on it is unsaved (and no live board or item inside is open); false otherwise.
     reloadBoard: (text, gref) => {
-      if (unsaved || WB.live.on() || nav.length) return false;
       let d;
       try { d = WB.parse(text); } catch (e) { return false; }
+      if (WB.adoptChats) WB.adoptChats(d.nova, d.created);     // its study buddy chats join at once, even if the board can't be reloaded now
+      if (unsaved || WB.live.on() || nav.length) return false;
       replaceBoard({ title: d.title, created: d.created, strokes: d.strokes, pages: d.pages, handle: null, gref }, tr('syncBoardUpdated'));
       saveTarget = 'gallery'; markSaved();
       titleEl.value = shownTitle(); updateChrome();
@@ -4738,6 +4741,7 @@
     size: () => ({ W, H }),
     boardInfo: () => ({ created: doc.created, title: shownTitle(), gallery: WB.gallery.ref ? WB.gallery.ref.name : null, file: fileHandle ? fileHandle.name : null }),
     laserColor: () => myLaserColor(),
+    chatsChanged: () => { unsaved = true; updateChrome(); autosave(); },
     pointer: buddyPointer,
     record, changed, invalidate, undo, commitPending,
     groupId: () => nextGroupId(),

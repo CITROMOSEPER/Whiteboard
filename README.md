@@ -142,7 +142,7 @@ Nova sees the board the way you do and can act on it like someone sitting next t
 - **On a live board** everyone can have their own buddy. Whatever it writes counts as yours (and reaches everyone as yours), everyone sees its pointer with its name, and the list of who's here shows it under you. It sees the whole board, others' work included, and sends a picture of it to your AI provider when you ask it something.
 - **It keeps out of the way:** it can't be put on the bars, the dock or the sliders, and it fades while you draw a stroke.
 
-Nova uses the same provider and key as the AI actions (**Settings → AI**). Each message sends a picture of your screen (with a small id tag on each thing, so Nova can name exactly what it means) and a list of what's on the board, so it costs a little more than an AI action. Chats are stored only in this browser.
+Nova uses the same provider and key as the AI actions (**Settings → AI**). Each message sends a picture of your screen (with a small id tag on each thing, so Nova can name exactly what it means) and a list of what's on the board, so it costs a little more than an AI action. Chats are kept in this browser, and a saved board also carries its own chats in its file, so wherever the board is opened (synced to another device, or sent as a file), its chats come along and can be read there, even without a key. Exported pictures and PDFs don't carry them.
 
 ## Pictures
 

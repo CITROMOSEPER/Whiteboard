@@ -18,6 +18,10 @@
       `  "created": "${new Date(doc.created).toISOString()}",\n` +
       `  "modified": "${new Date().toISOString()}",\n` +
       `  "view": { "x": ${f(view.x)}, "y": ${f(view.y)}, "zoom": ${+view.zoom.toFixed(4)} },\n`;
+    // The study buddy's chats about this board (js/buddy.js), so they go wherever the file goes.
+    // Not in exports (opt.noChats), nor in the boards inside items (created 0).
+    const nova = opt && opt.noChats ? null : WB.boardChats ? WB.boardChats(doc.created, doc.nova) : doc.nova || null;
+    if (nova) out += `  "nova": ${JSON.stringify(nova)},\n`;
     // A sheet board: the pages exports are limited to (with the picture of each page of an opened PDF).
     if (doc.pages && doc.pages.length) {
       out += '  "pages": [\n' + doc.pages.map((p) => `    { "x": ${f(p.x)}, "y": ${f(p.y)}, "w": ${f(p.w)}, "h": ${f(p.h)}${p.src && !noPics ? `, "src": ${JSON.stringify(p.src)}` : ''} }`).join(',\n') + '\n  ],\n';
@@ -227,6 +231,7 @@
       title: typeof d.title === 'string' && d.title.trim() ? d.title.slice(0, 80) : 'Untitled',
       created: isFinite(created) ? created : Date.now(),
       strokes,
+      nova: depth === 0 && d.nova && typeof d.nova === 'object' ? d.nova : undefined,   // the study buddy's chats, checked by js/buddy.js
       view: { x: num(v.x, 0), y: num(v.y, 0), zoom: Math.min(64, Math.max(0.02, num(v.zoom, 1))) },
     };
   };

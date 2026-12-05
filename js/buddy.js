@@ -15,7 +15,8 @@
    who's here. Each person can have their own.
 
    Chats are kept in this browser (IndexedDB), each belonging to the board it was started on, and
-   all are listed on every board. Opening one that belongs to another board offers to open that
+   all are listed on every board. A saved board also carries its own chats in its file (see "Chats
+   travel with their board"), so they can be read wherever the file is opened, with or without a key. Opening one that belongs to another board offers to open that
    board (from the gallery, or the file chooser for a board saved as a file). In Nova's answers,
    parts of the board are links: tapping one makes Nova's pointer circle that part (moving the
    view there first if it is off screen). */
@@ -54,7 +55,7 @@
     if (!d) return res();
     try {
       const q = d.transaction('kv').objectStore('kv').get(KEY);
-      q.onsuccess = () => { if (Array.isArray(q.result)) chats = q.result.filter((c) => c && c.id && Array.isArray(c.msgs)); res(); };
+      q.onsuccess = () => { if (Array.isArray(q.result)) chats = chats.concat(q.result.filter((c) => c && c.id && Array.isArray(c.msgs) && !chats.some((x) => x.id === c.id))); res(); };
       q.onerror = () => res();
     } catch (e) { res(); }
   }));
@@ -69,6 +70,104 @@
       try { d.transaction('kv', 'readwrite').objectStore('kv').put(chats, KEY); } catch (e) { console.error('buddy chats', e); }
     }, 300);
   }
+
+  /* ---- Chats travel with their board ------------------------------------------
+     A saved board carries its chats: "nova": { "chats": [...], "gone": { id: deleted at } } in its
+     .whtbd file (see WB.serialize). Opened or synced on another device, they join that device's list
+     (a chat that is in both keeps the newer copy). A deleted chat is remembered by id, in this browser
+     and in its board's file, so an older copy of the file doesn't bring it back. */
+  const GONE = 'wb.buddyGone';
+  let gone = {};                            // chat id -> { b: its board's created, t: when it was deleted }
+  try { gone = JSON.parse(localStorage.getItem(GONE)) || {}; } catch (e) {}
+  const saveGone = () => {
+    const ids = Object.keys(gone);
+    if (ids.length > 3000) ids.sort((a, b) => gone[a].t - gone[b].t).slice(0, ids.length - 3000).forEach((k) => delete gone[k]);
+    try { localStorage.setItem(GONE, JSON.stringify(gone)); } catch (e) {}
+  };
+  let ready = false;
+  loaded.then(() => { ready = true; });
+  /* A chat from a file, checked like everything else in one: only known fields, of the right kinds and sizes. */
+  function cleanChat(c) {
+    if (!c || typeof c !== 'object' || typeof c.id !== 'string' || !c.id || c.id.length > 64 || !Array.isArray(c.msgs)) return null;
+    const num = (v) => (typeof v === 'number' && isFinite(v) ? v : 0);
+    const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+    const name = (v) => (typeof v === 'string' && v ? v.slice(0, 255) : null);
+    const rect = (r) => {
+      if (!r || typeof r !== 'object' || ![r.x, r.y, r.w, r.h].every((v) => typeof v === 'number' && isFinite(v))) return null;
+      const o = { x: r.x, y: r.y, w: r.w, h: r.h };
+      if (Array.isArray(r.fp)) o.fp = r.fp.slice(0, 600).filter((f) => typeof f === 'string').map((f) => f.slice(0, 2000));
+      return o;
+    };
+    const msgs = [];
+    for (const m of c.msgs.slice(-400)) {
+      if (!m || (m.r !== 'u' && m.r !== 'p' && m.r !== 'e')) continue;
+      const o = { r: m.r, x: str(m.x, 20000), t: num(m.t) };
+      if (m.refs && typeof m.refs === 'object') {
+        o.refs = {};
+        for (const k of Object.keys(m.refs).slice(0, 200)) { const r = rect(m.refs[k]); if (r && k.length <= 40) o.refs[k] = r; }
+      }
+      if (typeof m.acts === 'string') o.acts = m.acts.slice(0, 500);
+      if (m.key === true) o.key = true;
+      const f = rect(m.focus); if (f) o.focus = f;
+      if (Array.isArray(m.files)) {
+        const fs = m.files.slice(0, 12).filter((x) => x && typeof x.thumb === 'string' && x.thumb.length < 400000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(x.thumb))
+          .map((x) => ({ name: str(x.name, 200), thumb: x.thumb }));
+        if (fs.length) o.files = fs;
+      }
+      msgs.push(o);
+    }
+    const b = c.board && typeof c.board === 'object' ? c.board : {};
+    return { id: c.id, title: str(c.title, 200), board: { created: num(b.created), title: str(b.title, 80), gallery: name(b.gallery), file: name(b.file) },
+      created: num(c.created), updated: num(c.updated), msgs };
+  }
+  /* A board file's chats (and deletions) join this browser's. */
+  function mergeChats(n, created) {
+    if (!n || typeof n !== 'object' || !created) return;
+    let changed = false, goneChanged = false;
+    if (n.gone && typeof n.gone === 'object') {
+      for (const id of Object.keys(n.gone).slice(0, 3000)) {
+        const t = n.gone[id];
+        if (id.length > 64 || typeof t !== 'number' || !isFinite(t) || gone[id]) continue;
+        gone[id] = { b: created, t }; goneChanged = true;
+        const c = chats.find((x) => x.id === id);
+        if (c && !(job && job.chat === c)) { chats = chats.filter((x) => x !== c); if (cur === c) cur = null; changed = true; }
+      }
+    }
+    if (Array.isArray(n.chats)) {
+      for (const raw of n.chats.slice(0, 300)) {
+        const c = cleanChat(raw);
+        if (!c || gone[c.id]) continue;
+        c.board.created = created;                 // (it belongs to the board it came in)
+        const i = chats.findIndex((x) => x.id === c.id);
+        if (i < 0) { chats.push(c); changed = true; }
+        else if (c.updated > chats[i].updated && !(job && job.chat === chats[i])) {
+          if (cur === chats[i]) cur = c;
+          chats[i] = c; changed = true;
+        }
+      }
+    }
+    if (goneChanged) saveGone();
+    if (!changed) return;
+    saveChats();
+    if (host && !cur && forBoard({ board: { created } })) cur = latestHere();
+    if (host && open) { render(); if (drawer.classList.contains('open')) renderList(); }
+  }
+  /* The board was opened (or its file read): its chats join (once this browser's own are loaded). */
+  WB.adoptChats = (n, created) => { if (n) loaded.then(() => mergeChats(n, created)); };
+  /* What a board's file carries: its chats as this browser knows them, merged with the file's own. */
+  WB.boardChats = (created, n) => {
+    if (!created) return null;
+    if (n && ready) mergeChats(n, created);
+    const mine = chats.filter((c) => c.board && c.board.created === created);
+    const list = ready ? mine : (n && Array.isArray(n.chats) ? n.chats.map(cleanChat).filter(Boolean) : []).concat(mine.filter((c) => !(n && Array.isArray(n.chats) && n.chats.some((x) => x && x.id === c.id))));
+    const g = {};
+    for (const id in gone) if (gone[id].b === created) g[id] = gone[id].t;
+    if (!ready && n && n.gone && typeof n.gone === 'object') for (const id in n.gone) if (typeof n.gone[id] === 'number') g[id] = n.gone[id];
+    if (!list.length && !Object.keys(g).length) return null;
+    return { chats: list.map((c) => ({ id: c.id, title: c.title, board: { created: c.board.created, title: c.board.title }, created: c.created, updated: c.updated, msgs: c.msgs })), gone: g };
+  };
+  /* A chat of the board on screen changed: the board has changes to save (its file carries them). */
+  const touched = (c) => { if (host && host.chatsChanged && c && forBoard(c)) host.chatsChanged(); };
 
   /* ---- Elements ------------------------------------------------------------ */
   const mascot = $('#buddy'), panel = $('#buddy-panel'), log = $('#bp-log'), input = $('#bp-input'), drawer = $('#bp-drawer');
@@ -471,7 +570,9 @@
     if (!(await host.ask(tr('bConfirmDelete'), tr('delete')))) return;
     chats = chats.filter((x) => x !== c);
     if (cur === c) cur = null;
+    if (c.board && c.board.created) { gone[c.id] = { b: c.board.created, t: Date.now() }; saveGone(); }
     saveChats(); render(); renderList();
+    touched(c);
   }
   /* A chat from the list: shown at once if it belongs to this board; otherwise its board is offered. */
   async function openChat(c) {
@@ -745,7 +846,7 @@
     if (!chat.title) chat.title = text.replace(/\s+/g, ' ').slice(0, 60);
     chat.updated = Date.now();
     if (chat.msgs.length > 400) chat.msgs.splice(0, chat.msgs.length - 400);
-    saveChats();
+    saveChats(); touched(chat);
     input.value = ''; fitInput();
     const ctrl = new AbortController();
     job = { ctrl, chat };
@@ -781,7 +882,7 @@
     const msg = { r: 'p', x: reply.text, refs: {}, t: Date.now() };
     for (const k of linkKeys(reply.text)) { const r = reply.snap.resolve(k); if (r) msg.refs[k] = track(r); }
     chat.msgs.push(msg); chat.updated = Date.now();
-    saveChats();
+    saveChats(); touched(chat);
     if (cur === chat && open) render(); else setBusy(false);
     if (!open) mascot.classList.add('news');
     // Its actions on the board, only on the board it was asked about.
