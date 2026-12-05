@@ -1124,6 +1124,9 @@
   /* The link to the landing site, under the credits in Settings. */
   const WEBSITE = { en: 'Website', hu: 'Weboldal', de: 'Website', fr: 'Site web', it: 'Sito web', es: 'Sitio web', pt: 'Site', ru: 'Сайт', uk: 'Сайт', tr: 'Web sitesi', zh: '网站', ja: 'ウェブサイト', ar: 'الموقع', hi: 'वेबसाइट' };
   for (const l in WEBSITE) if (D[l]) D[l].website = WEBSITE[l];
+  /* …and to its privacy policy. */
+  const PRIVACY = { en: 'Privacy', hu: 'Adatvédelem', de: 'Datenschutz', fr: 'Confidentialité', it: 'Privacy', es: 'Privacidad', pt: 'Privacidade', ru: 'Конфиденциальность', uk: 'Конфіденційність', tr: 'Gizlilik', zh: '隐私', ja: 'プライバシー', ar: 'الخصوصية', hi: 'गोपनीयता' };
+  for (const l in PRIVACY) if (D[l]) D[l].privacy = PRIVACY[l];
   WB.I18N = D;
   let lang = 'en';
 

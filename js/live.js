@@ -82,7 +82,10 @@
     try {
       rm = await WB.p2p.join(r, {
         ice,
-        onPeer: (id) => { send(helloMsg(), id); if (ptr) send(ptrMsg(), id); if (bptr) send(bptrMsg(), id); sendState(id); if (mine.size) send({ k: 'lock', ids: [...mine.keys()] }, id); if (myView) send({ k: 'view', id: myView }, id); host.peerJoined(); },
+        // Someone is here (perhaps reached only through others): who I am, where I point, what I hold.
+        onPeer: (id) => { send(helloMsg(), id); if (ptr) send(ptrMsg(), id); if (bptr) send(bptrMsg(), id); if (mine.size) send({ k: 'lock', ids: [...mine.keys()] }, id); if (myView) send({ k: 'view', id: myView }, id); host.peerJoined(); },
+        // A direct link to them: swap whole boards (each side has everything the room has, so links are enough).
+        onLink: (id) => sendState(id),
         onLeave: (id) => { ghosts.delete(id); colors.delete(id); names.delete(id); buddies.delete(id); host.peopleChanged(); dropLocks(id, true); host.pointer(id, null); host.pointer(id + '~b', null); host.peerLeft(); host.requestFrame(); },
         onMessage: (id, m) => { if (room === rm) handle(id, m); },
         onStatus: (s) => { if (room === rm) { st = s; host.status(st); } },

@@ -89,8 +89,9 @@
     bctx.clearRect(0, 0, base.width, base.height);
     worldTransform(bctx);
     const x0 = -view.x / view.zoom, y0 = -view.y / view.zoom, x1 = (W - view.x) / view.zoom, y1 = (H - view.y) / view.zoom;
-    const groups = WB.hierGroups(doc.strokes), skip = (s) => (fillAnim && fillAnim.s === s) || (edit && edit.s === s);
+    const groups = WB.hierGroups(doc.strokes), skip = (s) => (fillAnim && fillAnim.s === s) || (edit && edit.s === s) || (lifted && lifted.set.has(s));
     for (const s of doc.strokes) {
+      if (lifted && lifted.set.has(s)) continue;                       // being dragged: drawn on top each frame instead
       if (groups && s.on && !s.hier && groups.has(s.on)) continue;      // painted with the item it lies on
       const list = groups && s.hier ? groups.get(s.hier.id) : null;
       let b = WB.boundsOf(s);
@@ -128,9 +129,33 @@
     for (const p of seen) shctx.strokeRect(p.x, p.y, p.w, p.h);
   }
 
+  /* Dragging a selection: the board is drawn once without what is being dragged, and only the dragged
+     objects are drawn over it each frame, so a move costs as much as the selection, not the whole
+     board. (They are drawn on top while they move, and back in their place when they land.) */
+  let lifted = null;          // { set, plan: [{ s, list }] } while a selection is being dragged
+  function lift() {
+    const set = new Set(selection), groups = WB.hierGroups(doc.strokes), plan = [];
+    const items = new Map();
+    for (const s of doc.strokes) if (s.hier) items.set(s.hier.id, s);
+    for (const s of doc.strokes) {
+      if (!set.has(s)) continue;
+      if (groups && s.on && !s.hier && groups.has(s.on) && set.has(items.get(s.on))) continue;   // drawn with its item
+      const list = groups && s.hier ? (groups.get(s.hier.id) || []).filter((o) => set.has(o)) : null;
+      plan.push({ s, list });
+    }
+    lifted = { set, plan };
+    invalidate();
+  }
+  function paintLifted() {
+    worldTransform(ctx);
+    for (const { s, list } of lifted.plan) { if (list && list.length) WB.paintHier(ctx, s, list); else WB.paint(ctx, s); }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
   function frame(now) {
     raf = 0;
     const dt = clamp(now - lastFrame, 1, 64); lastFrame = now;
+    if (lifted && !(selDrag && selDrag.moved)) { lifted = null; baseDirty = true; }   // landed (or the drag was cancelled)
     stepMotion(now, dt);
     if (live) stepLive(now, dt);
 
@@ -152,6 +177,7 @@
     }
     ctx.drawImage(base, 0, 0);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (lifted) paintLifted();
     if (fillAnim) drawFillAnim(now);
     if (selection.size || (selDrag && selDrag.lasso)) drawSelection();
     if (plotActive) drawPlotActive();
@@ -1066,7 +1092,9 @@
       if (s.erase) for (const e of s.erase) { const p = e.points; for (let i = 0; i < p.length; i += 2) { p[i] += dx; p[i + 1] += dy; } delete e._path; }   // its erasing goes with it
       delete s._path; delete s._opath; delete s._b; delete s._fb;
     }
-    invalidate();
+    // Only lifted objects moved (see lift): the board beneath stays as it is.
+    if (lifted && [...items].every((s) => lifted.set.has(s))) requestFrame();
+    else invalidate();
   }
   /* Abandon a lasso or move in progress, putting moved objects back. */
   function cancelSelDrag() {
@@ -2303,6 +2331,8 @@
     WB.setLang(settings.lang || WB.systemLang());
     WB.localize();
     if (WB.sync) WB.sync.render();
+    // The privacy policy in the same language (the site has every one of the app's languages).
+    $('#privacy-link').href = 'https://citromoseper.github.io/Whiteboard-site/' + (WB.lang() === 'en' ? '' : WB.lang() + '/') + 'privacy/';
     const cur = WB.LANGS.find((l) => l[0] === WB.lang()), en = cur[0] === 'en';
     // Everything about language is shown in the active language and in English.
     $('#lang-title').textContent = $('#lbl-lang').textContent = en ? 'Language' : tr('language') + ' · Language';
@@ -2631,7 +2661,8 @@
           if (!WB.live.hold(selItems())) { selDrag = null; mode = null; toast(tr('tLiveBusy')); return; }
           hideStyleBar();
         }
-        d.moved = true; d.lx = e.clientX; d.ly = e.clientY; d.dx += dx; d.dy += dy;
+        if (!d.moved) { d.moved = true; lift(); }
+        d.lx = e.clientX; d.ly = e.clientY; d.dx += dx; d.dy += dy;
         translate(selection, dx, dy);
         WB.live.moveHeld(d.dx, d.dy);
         return;
@@ -3842,6 +3873,11 @@
   function setSizeT(t) {
     const [a, b] = SIZE[brushKind()], w = a + (b - a) * t * t;
     brush().width = w < 10 ? Math.round(w * 2) / 2 : Math.round(w);
+    // Changed while a stroke of this brush is being drawn (with the other hand, or the [ ] keys): the stroke follows.
+    if (live && mode === 'draw' && !live.snapped && (live.hl ? 'highlighter' : live.tool) === brushKind()) {
+      live.width = brush().width / view.zoom;
+      requestFrame();
+    }
   }
   function nudgeSize(dir) {
     setSizeT(clamp(sizeT() + dir * 0.04, 0, 1)); store.set('wb.tools', tools); refreshTools(); showPreview('size');
