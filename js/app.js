@@ -140,7 +140,7 @@
     bctx.clearRect(0, 0, base.width, base.height);
     worldTransform(bctx);
     const x0 = -view.x / view.zoom, y0 = -view.y / view.zoom, x1 = (W - view.x) / view.zoom, y1 = (H - view.y) / view.zoom;
-    const skip = (s) => (fillAnim && fillAnim.s === s) || (edit && edit.s === s) || (lifted && lifted.set.has(s));
+    const skip = (s) => (fillAnim && (fillAnim.s === s || fillAnim.hide === s)) || (edit && edit.s === s) || (lifted && lifted.set.has(s));
     const near = inView(x0, y0, x1, y1), { groups, boxes } = index, strokes = doc.strokes;
     for (const i of near) {
       const s = strokes[i], b = boxes[i];
@@ -915,6 +915,7 @@
     // line stays dashed), rather than a filled copy of its shape being laid over it.
     const target = objectAtWorld(wx, wy, 3 / z);
     if (target && target.hier) return pourInto(target, wx, wy, color);
+    if (target && target.tool === 'fill' && target.color !== color && !reduceMotion.matches && repour(target, wx, wy, color)) return;
     if (target) {
       if (target.color !== color) { const before = { color: target.color }; retext(target, { color }); record({ type: 'edit', s: target, before, after: { color } }); invalidate(); }
       return;
@@ -948,6 +949,23 @@
     record({ type: 'add', stroke: s });
     if (s.on) invalidate();
     requestFrame();
+  }
+  /* A colour dropped on an earlier fill: the new paint runs out from the drop point over the old one,
+     like a fresh fill, and the fill takes the colour when it has spread. False when the flood finds no
+     enclosed area around the point (the colour is then simply applied). */
+  function repour(f, wx, wy, color) {
+    const z = view.zoom, others = doc.strokes.filter((o) => o !== f), b = WB.boundsOf(f), m = 6 / z;
+    const r = { x: b.x0 - m, y: b.y0 - m, w: b.x1 - b.x0 + 2 * m, h: b.y1 - b.y0 + 2 * m };
+    const res = WB.flood(others, r, Math.min(z * dpr, Math.sqrt(16e6 / (r.w * r.h))), wx, wy);
+    if (res.status !== 'ok') return false;
+    finishFill();
+    const apply = () => {
+      if (doc.strokes.includes(f) && f.color !== color) { const before = { color: f.color }; retext(f, { color }); record({ type: 'edit', s: f, before, after: { color } }); }
+      invalidate();
+    };
+    startPour({ ...f, color, _path: undefined }, res.flow, { apply, hide: f, old: f });
+    invalidate();
+    return true;
   }
   /* Pour it: the paint runs outward from the drop point along the flow field worked out during the flood. */
   function startPour(s, fl, extra) {
@@ -1029,6 +1047,10 @@
     sctx.globalAlpha = 1; sctx.globalCompositeOperation = 'destination-in';
     sctx.imageSmoothingEnabled = true; sctx.imageSmoothingQuality = 'high';
     sctx.drawImage(a.img, f.x, f.y, f.gw * f.cw, f.gh * f.ch);
+    if (a.old) {                                 // recolouring a fill: the old colour shows where the new one hasn't reached yet
+      sctx.globalCompositeOperation = 'destination-over'; sctx.fillStyle = a.old.color; sctx.globalAlpha = a.old.opacity;
+      sctx.fill(WB.pathOf(a.old), 'evenodd'); sctx.globalAlpha = 1;
+    }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = a.s.under ? 'destination-over' : 'source-over';
     ctx.drawImage(scratch, 0, 0);
@@ -2520,6 +2542,7 @@
      with two. Touches are ignored while a pen is down or hovering (palm rejection).
      Two-finger tap undoes, three-finger tap redoes. */
   const touches = new Map();
+  let laserId = null;
   let tap = null, penDown = false, lastPen = -1e9, spaceHeld = false, cursorPos = null;
 
   canvas.addEventListener('pointerdown', (e) => {
@@ -2532,8 +2555,9 @@
     textClosed = !!edit;                        // (this press only finishes the text being typed: see beginTool)
     const typing = !!edit;
     if (edit) commitText();
-    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
-    if (typing) return;                         // a press beside the text being typed only finishes it (no ink)
+    const field = document.activeElement, named = field && field.matches && field.matches('input:not([type=range]), textarea, select, [contenteditable]');
+    if (field && field !== document.body) field.blur();
+    if (typing || named) return;                // a press beside the text being typed (or the board's name) only finishes it (no ink)
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     const now = performance.now();
     if (plotPanelFor) { closePlotPanel(); return; }          // likewise beside a graph's panel
@@ -2595,7 +2619,7 @@
     }
 
     if (mode === 'draw' && live && live.ptype === 'touch') endStroke(true);
-    else if (mode === 'pan' || mode === 'pinch') { mode = null; canvas.classList.remove('panning'); }
+    else if (mode === 'pan' || mode === 'pinch' || mode === 'laser') { mode = null; canvas.classList.remove('panning'); }
     if (mode) return;
     touches.clear(); tap = null;
     if (e.button === 0 && !spaceHeld && (tripleEnter(e, now) || doubleOnText(e, now))) { if (e.pointerType === 'pen') { penDown = true; lastPen = now; } return; }
@@ -2653,7 +2677,8 @@
 
   /* What a press on the board starts, for the active tool. */
   function beginTool(e, tool) {
-    if (tool === 'laser') { beginPan(e.pointerId, e.clientX, e.clientY); return laserAt(e.clientX, e.clientY); }
+    // The laser only points: dragging it moves the dot, never the board (two fingers or the middle button pan).
+    if (tool === 'laser') { mode = 'laser'; laserId = e.pointerId; return laserAt(e.clientX, e.clientY); }
     if (tool === 'select') {
       const add = e.ctrlKey || e.metaKey;
       mode = 'select';
@@ -2744,6 +2769,7 @@
 
     if (mode === 'draw' && live && e.pointerId === live.id) endStroke(cancel);
     else if (mode === 'pan' && e.pointerId === panId) endPan();
+    else if (mode === 'laser' && e.pointerId === laserId) { mode = null; laserId = null; }
     else if (mode === 'select' && selDrag && e.pointerId === selDrag.id) {
       const d = selDrag;
       mode = null;
@@ -3857,7 +3883,8 @@
     });
     const custom = $('.swatch.custom');
     custom.setAttribute('aria-checked', String(!inPalette));
-    custom.style.setProperty('--c', c);
+    if (!inPalette) tools.custom = c;            // the rainbow swatch keeps its colour while another one is picked
+    custom.style.setProperty('--c', tools.custom);
     $('#dock').classList.toggle('erasing', tools.tool === 'eraser');
     side.classList.toggle('hidden', !isBrush());
     side.classList.toggle('erasing', tools.tool === 'eraser');
@@ -4156,6 +4183,7 @@
     const customBtn = $('#btn-custom');
     dragToFill(customBtn, () => (palette().includes(curColor()) ? tools.custom : curColor()));
     customBtn.addEventListener('click', () => {
+      if (palette().includes(curColor()) && !WB.picker.isOpen) setColor(tools.custom);   // back to the colour it kept
       WB.picker.toggle({ anchor: customBtn, color: palette().includes(curColor()) ? tools.custom : curColor(),
         onChange: (c) => { tools.custom = c; setColor(c); } });
     });
