@@ -1390,7 +1390,7 @@ button.bp-acts:hover { color: var(--ink); }
     <!-- Credits and version. VERSION RULE (see CLAUDE.md): YYYY.MM.DD.NN, NN = that day's release count. -->
     <footer class="credits">
       <p>Nemes Dániel © 2026-now</p>
-      <p id="app-version">version: 2026.12.05.01.</p>
+      <p id="app-version">version: 2026.12.05.02.</p>
       <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a id="privacy-link" href="https://citromoseper.github.io/Whiteboard-site/privacy/" target="_blank" rel="noopener" data-i18n="privacy">Privacy</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a></p>
     </footer>
   </div>
@@ -12793,7 +12793,58 @@ button.bp-acts:hover { color: var(--ink); }
   const baseView = { x: 0, y: 0, zoom: 1 };
 
   function requestFrame() { if (!raf) raf = requestAnimationFrame(frame); }
-  function invalidate() { baseDirty = true; requestFrame(); }
+  /* invalidate: the board's content changed (redraw, and look again at where everything lies).
+     invalidateView: only the view moved (panning, zooming): what lies where is still known. */
+  function invalidate() { baseDirty = true; indexOk = false; requestFrame(); }
+  function invalidateView() { baseDirty = true; requestFrame(); }
+
+  /* ---- Where things lie: a grid index -----------------------------------
+     Drawing the board only looks at what is in view. The board is cut into square cells and each
+     object is listed in the cells its bounds touch, so a redraw asks the cells in view instead of
+     testing every object: panning across a whole semester of notes costs as much as what is on
+     screen. The index is made again (once) after any change to the board, and kept while only the
+     view moves. Hierarchical items are listed with what lies on them (drawn together). */
+  const CELL = 256;                 // board units per cell
+  let index = null, indexOk = false, stamp = 0;
+  function buildIndex() {
+    const strokes = doc.strokes, n = strokes.length, groups = WB.hierGroups(strokes);
+    const cells = new Map(), big = [], boxes = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const s = strokes[i];
+      if (groups && s.on && !s.hier && groups.has(s.on)) continue;        // painted with the item it lies on
+      const list = groups && s.hier ? groups.get(s.hier.id) : null;
+      let b = WB.boundsOf(s);
+      if (list && list.length) { const u = WB.contentBounds(list); if (u) b = { x0: Math.min(b.x0, u.x), y0: Math.min(b.y0, u.y), x1: Math.max(b.x1, u.x + u.w), y1: Math.max(b.y1, u.y + u.h) }; }
+      if (!(b.x1 >= b.x0 && b.y1 >= b.y0)) continue;                      // nothing to draw (an empty object)
+      boxes[i] = b;
+      const cx0 = Math.floor(b.x0 / CELL), cy0 = Math.floor(b.y0 / CELL), cx1 = Math.floor(b.x1 / CELL), cy1 = Math.floor(b.y1 / CELL);
+      if ((cx1 - cx0 + 1) * (cy1 - cy0 + 1) > 64) { big.push(i); continue; }   // very large: always looked at
+      for (let cx = cx0; cx <= cx1; cx++) for (let cy = cy0; cy <= cy1; cy++) {
+        const k = cx + ':' + cy, c = cells.get(k);
+        if (c) c.push(i); else cells.set(k, [i]);
+      }
+    }
+    index = { strokes, n, groups, cells, big, boxes, seen: new Uint32Array(n) };
+    indexOk = true;
+  }
+  /* The objects that may be in the board rectangle x0..x1, y0..y1, in drawing order (as indices). */
+  function inView(x0, y0, x1, y1) {
+    if (!indexOk || !index || index.strokes !== doc.strokes || index.n !== doc.strokes.length) buildIndex();
+    const { n, cells, big, boxes, seen } = index;
+    const cx0 = Math.floor(x0 / CELL), cy0 = Math.floor(y0 / CELL), cx1 = Math.floor(x1 / CELL), cy1 = Math.floor(y1 / CELL);
+    const out = [];
+    if ((cx1 - cx0 + 1) * (cy1 - cy0 + 1) > cells.size) {               // zoomed far out: every cell is in view anyway
+      for (let i = 0; i < n; i++) if (boxes[i]) out.push(i);
+      return out;
+    }
+    if (++stamp > 4e9) { stamp = 1; seen.fill(0); }
+    for (let cx = cx0; cx <= cx1; cx++) for (let cy = cy0; cy <= cy1; cy++) {
+      const c = cells.get(cx + ':' + cy);
+      if (c) for (const i of c) if (seen[i] !== stamp) { seen[i] = stamp; out.push(i); }
+    }
+    for (const i of big) if (seen[i] !== stamp) { seen[i] = stamp; out.push(i); }
+    return out.sort((a, b) => a - b);
+  }
   function worldTransform(c) {
     const k = dpr * view.zoom;
     c.setTransform(k, 0, 0, k, dpr * view.x, dpr * view.y);
@@ -12817,14 +12868,13 @@ button.bp-acts:hover { color: var(--ink); }
     bctx.clearRect(0, 0, base.width, base.height);
     worldTransform(bctx);
     const x0 = -view.x / view.zoom, y0 = -view.y / view.zoom, x1 = (W - view.x) / view.zoom, y1 = (H - view.y) / view.zoom;
-    const groups = WB.hierGroups(doc.strokes), skip = (s) => (fillAnim && fillAnim.s === s) || (edit && edit.s === s) || (lifted && lifted.set.has(s));
-    for (const s of doc.strokes) {
+    const skip = (s) => (fillAnim && fillAnim.s === s) || (edit && edit.s === s) || (lifted && lifted.set.has(s));
+    const near = inView(x0, y0, x1, y1), { groups, boxes } = index, strokes = doc.strokes;
+    for (const i of near) {
+      const s = strokes[i], b = boxes[i];
       if (lifted && lifted.set.has(s)) continue;                       // being dragged: drawn on top each frame instead
-      if (groups && s.on && !s.hier && groups.has(s.on)) continue;      // painted with the item it lies on
-      const list = groups && s.hier ? groups.get(s.hier.id) : null;
-      let b = WB.boundsOf(s);
-      if (list && list.length) { const u = WB.contentBounds(list); if (u) b = { x0: Math.min(b.x0, u.x), y0: Math.min(b.y0, u.y), x1: Math.max(b.x1, u.x + u.w), y1: Math.max(b.y1, u.y + u.h) }; }
       if (b.x1 < x0 || b.x0 > x1 || b.y1 < y0 || b.y0 > y1 || skip(s)) continue;
+      const list = groups && s.hier ? groups.get(s.hier.id) : null;
       if (list && list.length) WB.paintHier(bctx, s, list, skip); else WB.paint(bctx, s);
     }
     renderSheet(x0, y0, x1, y1);
@@ -12883,7 +12933,7 @@ button.bp-acts:hover { color: var(--ink); }
   function frame(now) {
     raf = 0;
     const dt = clamp(now - lastFrame, 1, 64); lastFrame = now;
-    if (lifted && !(selDrag && selDrag.moved)) { lifted = null; baseDirty = true; }   // landed (or the drag was cancelled)
+    if (lifted && !(selDrag && selDrag.moved)) { lifted = null; invalidate(); }   // landed (or the drag was cancelled): moved, so look again
     stepMotion(now, dt);
     if (live) stepLive(now, dt);
 
@@ -13199,7 +13249,7 @@ button.bp-acts:hover { color: var(--ink); }
     zoom = clamp(zoom, ZOOM_MIN, ZOOM_MAX);
     const k = zoom / view.zoom;
     view.x = sx - (sx - view.x) * k; view.y = sy - (sy - view.y) * k; view.zoom = zoom;
-    invalidate();
+    invalidateView();
   }
   function zoomStep(factor) {
     const target = motion && motion.type === 'spring' ? motion.z1 : view.zoom;
@@ -13683,6 +13733,7 @@ button.bp-acts:hover { color: var(--ink); }
     if (!a) return;
     fillAnim = null;
     if (a.apply) return a.apply();               // a hierarchical item filled anew (see pourInto)
+    indexOk = false;                             // (a new object on the board)
     if (!baseDirty && doc.strokes[doc.strokes.length - 1] === a.s && !a.s.on) { worldTransform(bctx); WB.paint(bctx, a.s); }
     else baseDirty = true;
   }
@@ -15127,7 +15178,7 @@ button.bp-acts:hover { color: var(--ink); }
     if (panTap) panTap.far = Math.max(panTap.far, hyp(x - panTap.x, y - panTap.y));
     panSamples.push({ x, y, t: now });
     if (panSamples.length > 10) panSamples.shift();
-    invalidate();
+    invalidateView();
   }
   function endPan() {
     mode = null; canvas.classList.remove('panning');
@@ -15172,7 +15223,7 @@ button.bp-acts:hover { color: var(--ink); }
     const zoom = clamp(view.zoom * ratio, ZOOM_MIN, ZOOM_MAX), k = zoom / view.zoom;
     view.x = cx - (pinch.cx - view.x) * k; view.y = cy - (pinch.cy - view.y) * k; view.zoom = zoom;
     Object.assign(pinch, { d, cx, cy, t: now });
-    invalidate();
+    invalidateView();
   }
 
   /* Two- and three-finger taps (undo, redo) only count when they really are two or three
@@ -15470,7 +15521,7 @@ button.bp-acts:hover { color: var(--ink); }
       return;
     }
     if (e.ctrlKey || e.metaKey || notched) zoomAt(e.clientX, e.clientY, view.zoom * Math.exp(-dy * (notched ? 0.0016 : 0.01)));
-    else { view.x -= dx; view.y -= dy; invalidate(); }
+    else { view.x -= dx; view.y -= dy; invalidateView(); }
   }, { passive: false });
   window.addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
 
