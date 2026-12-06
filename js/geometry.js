@@ -133,7 +133,46 @@
     k.closePath();
   }
   WB.traceVar = function (s, k) {
-    const { P, R } = centerline(s), m = R.length;
+    const { P, R } = centerline(s);
+    varPath(k, P, R);
+  };
+  /* Pieces i0..i1 of an open line, exactly as trace() (or traceVar(), with press) draws them, for
+     painting a line in progress bit by bit (see paintLive in js/app.js). Piece i ends at point i
+     (unsmoothed), or halfway between points i and i + 1 (smoothed; there the piece after the last
+     whole one, n - 1, is the straight bit from that halfway point to the last point). */
+  WB.tracePieces = function (s, k, i0, i1, press) {
+    const p = s.points, n = p.length >> 1, q = s.press;
+    const r = (i) => (s.width / 2) * WB.PRESS(q[i]);
+    const mid = (i) => [(p[2 * i] + p[2 * i + 2]) / 2, (p[2 * i + 1] + p[2 * i + 3]) / 2];
+    for (let i = Math.max(1, i0); i <= Math.min(i1, n - 1); i++) {
+      let a, ar, b, br, c = null, cr = 0;
+      if (!s.smooth || n < 3) { a = [p[2 * i - 2], p[2 * i - 1]]; b = [p[2 * i], p[2 * i + 1]]; if (press) { ar = r(i - 1); br = r(i); } }
+      else if (i <= n - 2) {
+        a = i === 1 ? [p[0], p[1]] : mid(i - 1); c = [p[2 * i], p[2 * i + 1]]; b = mid(i);
+        if (press) { ar = i === 1 ? r(0) : (r(i - 1) + r(i)) / 2; cr = r(i); br = (r(i) + r(i + 1)) / 2; }
+      } else {
+        a = mid(n - 2); b = [p[2 * n - 2], p[2 * n - 1]];
+        if (press) { ar = (r(n - 2) + r(n - 1)) / 2; br = r(n - 1); }
+      }
+      if (!press) {
+        k.moveTo(a[0], a[1]);
+        if (c) k.quadraticCurveTo(c[0], c[1], b[0], b[1]); else k.lineTo(b[0], b[1]);
+        continue;
+      }
+      const P = [a[0], a[1]], R = [ar];
+      if (c) {
+        const len = hyp(c[0] - a[0], c[1] - a[1]) + hyp(b[0] - c[0], b[1] - c[1]);
+        const m = Math.max(2, Math.min(8, Math.ceil(len / Math.max(1e-6, Math.min(ar, br)))));
+        for (let j = 1; j <= m; j++) {
+          const t = j / m, u = 1 - t, A = u * u, B = 2 * u * t, C = t * t;
+          P.push(A * a[0] + B * c[0] + C * b[0], A * a[1] + B * c[1] + C * b[1]); R.push(A * ar + B * cr + C * br);
+        }
+      } else { P.push(b[0], b[1]); R.push(br); }
+      varPath(k, P, R);
+    }
+  };
+  function varPath(k, P, R) {
+    const m = R.length;
     disc(k, P[0], P[1], R[0]);
     for (let i = 1; i < m; i++) {
       const x1 = P[2 * i - 2], y1 = P[2 * i - 1], x2 = P[2 * i], y2 = P[2 * i + 1], r1 = R[i - 1], r2 = R[i];

@@ -51,6 +51,7 @@ The dock at the bottom holds the tools and colours; the panel on the left sets t
 - **Recolour.** Drop a colour from the dock onto a line, a text or a fill to change its colour (a dashed line stays dashed).
 - **Scratch out.** Scribble back and forth over something, like crossing out a mistake on paper, then **hold the pen still** for a moment (half a second; change it in **Settings → Hold to scratch out**): it is deleted, and **Undo** appears at the bottom. Without the pause the scribble simply stays as ink, so shading with quick back-and-forth strokes is safe. A few passes are enough, and a big closed shape can be scratched out over its middle, without touching its outline. Turn it off in **Settings → Scratch out to delete**.
 - **Any colour.** The last swatch opens a colour mixer (also HEX, RGB and HSL), with a pipette that picks colours from the board.
+- **Ink that suits the board.** When the board turns from light to dark (the theme, or **Settings → Canvas colour**), black ink turns white so it stays readable, and white ink turns black when it goes back. Coloured ink stays as it is. **Undo** changes it back. (On a live board the ink stays as it is, since everyone has their own board colour.)
 - **Stylus.** The eraser end of a stylus erases. In **Settings → Draw with finger**, turn finger drawing off to draw only with the pen; one finger then moves the board.
 
 ## Text and handwriting
@@ -72,7 +73,8 @@ Choose the select tool (the arrow), then tap something, or drag a loop around se
 - **Turn:** drag the round knob above the frame.
 - **Two-finger tricks:** while resizing, put **another finger** on the screen and it grows from the middle instead of from the opposite side. While turning, another finger snaps the angle to 45° steps. With a mouse, hold **Alt** or **Shift** for the same.
 - **Change the style:** the bar under the selection sets the **colour**, **thickness** and **line type** of everything selected.
-- **Top bar:** **Duplicate** (copies appear slightly offset, already selected), **Save as sticker**, and **Delete**.
+- **Top bar:** **Copy**, **Duplicate** (copies appear slightly offset, already selected), **Save as sticker**, and **Delete**. Where the bar would run into the bars beside it, it shows only its icons.
+- **Copy and paste:** **Ctrl C** (or **Copy** in the top bar) puts a picture of what is selected on the clipboard, as it looks on the board, to paste into any other app (a document, a chat, an email). Pasted back into Whiteboard with **Ctrl V** (in this tab or another one), it arrives as the objects themselves, editable, under the pointer. **Ctrl X** cuts. Pasting a picture copied elsewhere places it as a picture, and pasting text makes a text object. With nothing selected, **Menu → Copy** copies a picture of the whole board (a sheet: its pages); **Menu → Paste** pastes without a keyboard.
 - **Group:** with two or more things selected, **Group** in the style bar joins them, so they are selected, moved, resized, turned, styled, copied and deleted together. Groups can hold groups. With a group selected, the same button reads **Ungroup** and takes apart only the outermost group, leaving any groups inside it. Groups are kept in files, share links, stickers and backups.
 - **Vectorize:** with lines selected, **Vectorize** in the style bar turns hand-drawn lines into [vector lines](#vector-lines). Each becomes what it would have snapped to had you held still at the end of it (a clean circle, rectangle, line, smoothed curve, and so on), left where it is. When they all are vector lines already, the same button reads **Unvectorize** and makes them plain lines again; vectorizing such a line again recognizes its shape afresh, the same way.
 - **Let go:** tap or click an empty spot and everything is deselected, whatever tool is chosen (also when one finger moves the board).
@@ -141,6 +143,7 @@ Nova sees the board the way you do and can act on it like someone sitting next t
 - **Chats are kept per board.** The button at the top left of the chat lists them: this board's first, then other boards'. Opening a chat from another board offers to open that board, from the gallery or, for a board saved as a file, from the file chooser. **+ New** starts a new chat.
 - **On a live board** everyone can have their own buddy. Whatever it writes counts as yours (and reaches everyone as yours), everyone sees its pointer with its name, and the list of who's here shows it under you. It sees the whole board, others' work included, and sends a picture of it to your AI provider when you ask it something.
 - **It keeps out of the way:** it can't be put on the bars, the dock or the sliders, and it fades while you draw a stroke.
+- **It knows the app.** Ask it how to do something ("how do I export this as a PDF?", "where do I turn off finger drawing?") and it answers with the steps, naming the buttons and menus as you see them, where they are on your screen (it knows where you docked the panels), and the shortcut if there is one.
 
 Nova uses the same provider and key as the AI actions (**Settings → AI**). Each message sends a picture of your screen (with a small id tag on each thing, so Nova can name exactly what it means) and a list of what's on the board, so it costs a little more than an AI action. Chats are kept in this browser, and a saved board also carries its own chats in its file, so wherever the board is opened (synced to another device, or sent as a file), its chats come along and can be read there, even without a key. Exported pictures and PDFs don't carry them.
 
@@ -162,6 +165,19 @@ The board is normally endless. A **sheet** is a board with a fixed page size, fo
 - The page has a clear edge, and everything around it is slightly tinted. You can still draw out there, as scrap space: it stays on the board and in share links, but **exports contain only the page**. A PDF export has the page's real paper size, so it prints at the right scale.
 - **Write on a PDF:** in **New sheet…**, press **Choose PDF…** and pick a PDF: lecture slides, handouts, forms. After you confirm, it replaces the current board (undo brings it back) and becomes a sheet with one page per PDF page. Highlight, write and draw on it with every tool; the PDF itself can't be erased or moved by accident. Exporting as PDF gives you the annotated document back, page by page.
 - PDFs are read by Mozilla's pdf.js, which comes with the app and works offline. A few PDFs that rely on fonts they don't include need an internet connection the first time.
+- **Each page has a handle** beside it: drag its grip (the up-down arrow) to move the page, with everything on it, to another place in the sheet; the pages close up behind it. A line running off a page that moves is cut at the page's edge: the part on the page goes with it, the part off it is removed. Below the grip: **delete this page** (with what is on it), and **add a page above** or **below** it; the pages below make room. Each is one undo step. The handles sit on the side of the pages with fewer panels docked (move the dock and the brush panel to the right, and they go to the left).
+- **Lock sideways scrolling:** on a sheet, the button with the left-right arrow beside undo and redo keeps the sheet centred across the screen, for a calmer, PDF-like feel: scrolling only goes up and down, and zooming still works.
+
+### LaTeX
+
+On a sheet, **Export… → LaTeX** turns your pages into a LaTeX document: the [AI](#ai-tidy-up-solve-plot) (your own key) reads each page and writes it as LaTeX, with headings, lists, equations and tables; drawings become a framed placeholder describing them. Each page of the sheet is a page of the document.
+
+- **PDF** compiles it with [YtoTech's free LaTeX service](https://github.com/YtoTech/latex-on-http) (it receives only the LaTeX text, not your handwriting or the board). The compiled pages then show **to the right of the sheet's pages**, to read side by side. They are only to read: nothing can be drawn on them, and they aren't part of the sheet's exports.
+- **.tex file** gives you the LaTeX source, to compile yourself (in Overleaf, for example). **Both** gives you the two.
+- **Only changed pages are read again.** Each page remembers its LaTeX and what was on it. Draw on a page after exporting and its LaTeX page shows faded, marked **Changed**; exporting again sends only the changed pages to the AI and reuses the rest (the document is then compiled again as a whole). Recolouring, or the ink changing with the board's colour, doesn't count as a change.
+- **The sheet travels with the file.** Like every export, the PDF and the .tex carry the board: **Open from…** gives the editable sheet back, and from the PDF its LaTeX pages beside it too. Saving the board keeps them as well.
+- The page handles move, delete and insert the LaTeX pages along with their sheet pages.
+- If the LaTeX doesn't compile (the AI wrote something LaTeX doesn't accept), the app says what went wrong and offers to save the .tex instead.
 
 ## Boards inside boards
 
@@ -218,7 +234,8 @@ The **menu** (top left) holds everything about files.
 | **Save as…** | Saves a copy as a new `.whtbd` file wherever you choose. |
 | **Open from…** | Opens a board from your device: a `.whtbd` file, or the board inside any export of one (PNG, JPEG, WebP, BMP, SVG or PDF made by Whiteboard). A file with no board inside isn't opened; the app says so. You can also drag a file onto the window. |
 | **Stickers…** | The sticker gallery. |
-| **Export…** | PNG, JPEG, WebP, BMP, SVG or PDF, at 1×, 2× or 4×, on the board's colour, white, or transparent, with or without the canvas pattern (dots, lines or grid). |
+| **Copy** / **Paste** | Copies the selection (or, with nothing selected, a picture of the board) to the clipboard; pastes (see [Selecting and changing things](#selecting-and-changing-things)). |
+| **Export…** | PNG, JPEG, WebP, BMP, SVG or PDF, at 1×, 2× or 4×, on the board's colour, white, or transparent, with or without the canvas pattern (dots, lines or grid). On a sheet, also [LaTeX](#latex). |
 | **Import…** | Brings a picture, or a PDF's pages as pictures, onto the board, as they look (exports of a board too). |
 | **Share link…** | Makes a link that opens a copy of the board (see below). |
 | **Open share link…** | Opens a link someone sent you by pasting it, handy in the installed app, which has no address bar. |
@@ -351,6 +368,7 @@ On some Windows setups, Chrome's file dialogs cancel themselves on screens with 
 | Undo / Redo | `Ctrl Z` / `Ctrl Shift Z` (or `Ctrl Y`) |
 | Select all | `Ctrl A` |
 | Duplicate selection | `Ctrl D` |
+| Copy / Cut / Paste | `Ctrl C` / `Ctrl X` / `Ctrl V` |
 | Delete selection | `Delete` or `Backspace` |
 | Open a shape's board / go up a level | tap or click it three times / `Z` |
 | New board / New sheet… | `Shift N` / `Alt N` (`Option N` on a Mac) |

@@ -607,7 +607,22 @@
     const say = k ? tr(k) : status.setup ? tr('syncSetup') : status.last ? tr('syncDone', { t: ago(status.last) }) : tr('syncOn');
     return named ? NAMES[auth.provider] + ': ' + say : say;
   }
-  const btn = (text, cls, fn) => { const b = document.createElement('button'); b.className = cls; b.textContent = text; b.addEventListener('click', fn); return b; };
+  /* The providers' marks, and the actions' icons. */
+  const ICONS = {
+    dropbox: '<svg viewBox="0 0 24 24" class="sync-logo"><path fill="#0061fe" d="M6 2.5 0.5 6 6 9.5 11.5 6zm12 0L12.5 6 18 9.5 23.5 6zM0.5 13 6 16.5 11.5 13 6 9.5zm17.5-3.5L12.5 13l5.5 3.5 5.5-3.5zM6 17.8l6 3.7 6-3.7-6-3.8z"/></svg>',
+    google: '<svg viewBox="0 0 24 24" class="sync-logo"><path fill="#0f9d58" d="M8.2 3.2 1 15.6l3.6 6.2 7.2-12.4z"/><path fill="#ffc107" d="M8.2 3.2h7.6L23 15.6h-7.4z"/><path fill="#4285f4" d="M4.6 21.8 8.3 15.6H23l-3.6 6.2z"/></svg>',
+    sync: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20.5V16h-4.5"/></svg>',
+    unlink: '<svg viewBox="0 0 24 24"><path d="M9.5 14.5 7.8 16.2a3 3 0 0 1-4.2-4.2l3.2-3.2a3 3 0 0 1 3.8-.4"/><path d="M14.5 9.5l1.7-1.7a3 3 0 0 1 4.2 4.2l-3.2 3.2a3 3 0 0 1-3.8.4"/><path d="M4 4l2 2M20 20l-2-2M9 3v2.5M15 21v-2.5"/></svg>',
+  };
+  /* A button with an icon and a label; all of a row's buttons share its width evenly. */
+  const btn = (icon, text, cls, fn) => {
+    const b = document.createElement('button');
+    b.className = 'sync-btn ' + cls;
+    b.innerHTML = ICONS[icon];
+    const t = document.createElement('span'); t.textContent = text; b.appendChild(t);
+    b.addEventListener('click', fn);
+    return b;
+  };
   function render() {
     const box = $('#sync-btns'), st = $('#sync-status');
     const g = $('#g-sync');
@@ -616,22 +631,28 @@
     box.textContent = '';
     $('#sync-note').textContent = tr(usable ? 'syncNote' : 'syncLocal');
     if (!usable) { st.textContent = ''; return; }
+    st.textContent = '';
     if (!auth) {
+      st.className = 'sync-off';
       st.textContent = tr('syncOff');
-      box.append(btn(tr('syncDropbox'), 'pill-btn', () => dropboxSignIn().catch((e) => host.report(tr('syncSignInFail'), 'Dropbox', e))),
-        btn(tr('syncDrive'), 'pill-btn', () => googleSignIn(false)));
+      box.append(btn('dropbox', tr('syncDropbox'), 'provider', () => dropboxSignIn().catch((e) => host.report(tr('syncSignInFail'), 'Dropbox', e))),
+        btn('google', tr('syncDrive'), 'provider', () => googleSignIn(false)));
       return;
     }
-    st.textContent = '';
+    // Connected: the account, with its provider's mark, then what syncing is doing.
+    st.className = 'sync-account';
+    const mark = document.createElement('span'); mark.className = 'sync-mark'; mark.innerHTML = ICONS[auth.provider];
+    const text = document.createElement('span'); text.className = 'sync-text';
     const who = document.createElement('strong');
     who.textContent = NAMES[auth.provider] + (auth.account ? ' · ' + auth.account : '');
     const line = document.createElement('span');
     line.textContent = label();
-    st.append(who, document.createElement('br'), line);
-    if (status.phase === 'error' && status.error) { const e = document.createElement('span'); e.className = 'sync-err'; e.textContent = status.error; st.append(document.createElement('br'), e); }
-    if (status.phase === 'expired') box.appendChild(btn(tr('syncReconnect'), 'pill-btn', reconnect));
-    else box.appendChild(btn(tr('syncNow'), 'pill-btn', () => syncNow()));
-    box.appendChild(btn(tr('syncDisconnect'), 'pill-btn quiet', () => disconnect()));
+    text.append(who, line);
+    if (status.phase === 'error' && status.error) { const e = document.createElement('span'); e.className = 'sync-err'; e.textContent = status.error; text.append(e); }
+    st.append(mark, text);
+    if (status.phase === 'expired') box.appendChild(btn('sync', tr('syncReconnect'), 'primary', reconnect));
+    else box.appendChild(btn('sync', tr('syncNow'), 'primary' + (status.phase === 'syncing' ? ' busy' : ''), () => syncNow()));
+    box.appendChild(btn('unlink', tr('syncDisconnect'), 'quiet', () => disconnect()));
   }
 
   /* Things to do once the app has started (a toast needs the app). */

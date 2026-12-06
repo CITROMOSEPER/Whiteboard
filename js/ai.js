@@ -48,8 +48,9 @@
   const claudeNew = (m) => /^claude-(opus-5|sonnet-5|haiku-5|fable-5|opus-4-[678]|sonnet-4-6)/.test(m);
   const claudeFallback = (m) => /^claude-(opus-5-5|opus-5$|sonnet-5-5|fable-5-[12])/.test(m);
 
-  /* Ask the model about one PNG (a data: URL). Returns the reply text. */
-  async function ask(system, prompt, png, signal) {
+  /* Ask the model about one PNG (a data: URL). Returns the reply text. plain: a reply in plain
+     text, not JSON (for LaTeX, whose backslashes JSON would mangle). */
+  async function ask(system, prompt, png, signal, plain) {
     const p = cfg.provider, key = ai.key(), model = ai.model(), data = png.split(',')[1];
     if (p === 'gemini') {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
@@ -58,7 +59,7 @@
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
           contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'image/png', data } }, { text: prompt }] }],
-          generationConfig: { responseMimeType: 'application/json' },
+          generationConfig: plain ? {} : { responseMimeType: 'application/json' },
         }),
       });
       if (!res.ok) await fail(res);
@@ -86,7 +87,7 @@
       model,
       messages: [{ role: 'system', content: system }, { role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: png } }] }],
     };
-    if (p === 'openai') body.response_format = { type: 'json_object' };
+    if (p === 'openai' && !plain) body.response_format = { type: 'json_object' };
     const headers = { 'Content-Type': 'application/json' };
     if (key) headers.Authorization = 'Bearer ' + key;
     const res = await fetch(url, { method: 'POST', signal, headers, body: JSON.stringify(body) });
@@ -251,6 +252,32 @@
   };
   ai.run = async function (task, png, signal) {
     return json(await ask(SYSTEM, PROMPTS[task], png, signal));
+  };
+
+  /* ---- A sheet's page as LaTeX (Export → LaTeX) ------------------------------------
+     One page at a time: the picture of the page in, the body of that page in LaTeX out (the app
+     writes the preamble and puts each page on a page of its own). The reply is plain text
+     between two marker lines, so nothing has to survive being a JSON string. */
+  const LATEX_SYSTEM = 'You turn a picture of one page of handwritten (and sometimes printed) notes into LaTeX. ' +
+    'Reply with the LaTeX only, between a line %%BEGIN and a line %%END, with nothing else before or after.';
+  const LATEX_PROMPT = 'The picture is one page of a sheet from a whiteboard app: notes, exercises, solutions, maths. ' +
+    'Write the LaTeX body of this one page (no preamble), keeping its content and its order from top to bottom, and its structure: ' +
+    'headings as \\section*{…} or \\subsection*{…} (never numbered), paragraphs, lists (itemize, enumerate), displayed maths (equation*, align*, gather*), ' +
+    'inline maths in $…$, tables (tabular), boxed results (\\boxed{…}). Write the text in the language it is written in; transcribe faithfully, ' +
+    'do not solve, correct, complete or add anything. Underlined or highlighted words: \\textbf{…}. ' +
+    'A drawing, diagram, graph or sketch that is not text or maths: a framed placeholder in its place, ' +
+    '\\fbox{\\parbox{0.9\\linewidth}{\\centering\\small\\itshape Figure: a short description of it}}. ' +
+    'Use only what amsmath, amssymb and xcolor provide. Never write \\documentclass, \\usepackage, \\begin{document}, \\end{document}, ' +
+    'floats (figure, table), \\includegraphics, \\newpage, \\clearpage, \\label or \\ref. ' +
+    'An empty page (nothing written on it): nothing between the marker lines.';
+  ai.latexPage = async function (png, signal) {
+    const text = String(await ask(LATEX_SYSTEM, LATEX_PROMPT, png, signal, true));
+    const a = text.indexOf('%%BEGIN'), b = text.lastIndexOf('%%END');
+    let tex = a >= 0 && b > a ? text.slice(a + 7, b) : text;
+    tex = tex.replace(/^\s*```(?:latex|tex)?\s*\n?/i, '').replace(/\n?```\s*$/, '');
+    // Whatever the model added that the page itself must not have (the app writes these around it).
+    tex = tex.replace(/\\documentclass[^\n]*|\\usepackage[^\n]*|\\begin\{document\}|\\end\{document\}|\\(?:newpage|clearpage|pagebreak)\b/g, '');
+    return tex.trim();
   };
 
   /* The selection as a picture for the model: dark ink on white (whatever colours were used, so

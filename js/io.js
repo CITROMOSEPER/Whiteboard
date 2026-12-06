@@ -24,7 +24,11 @@
     if (nova) out += `  "nova": ${JSON.stringify(nova)},\n`;
     // A sheet board: the pages exports are limited to (with the picture of each page of an opened PDF).
     if (doc.pages && doc.pages.length) {
-      out += '  "pages": [\n' + doc.pages.map((p) => `    { "x": ${f(p.x)}, "y": ${f(p.y)}, "w": ${f(p.w)}, "h": ${f(p.h)}${p.src && !noPics ? `, "src": ${JSON.stringify(p.src)}` : ''} }`).join(',\n') + '\n  ],\n';
+      // A page exported as LaTeX keeps its LaTeX ("tex"), a fingerprint of what was on it then ("fp"),
+      // and pictures of its compiled page(s) ("preview": [{ w, h, src }]), shown beside it.
+      const latex = (p) => (typeof p.tex === 'string' ? `, "tex": ${JSON.stringify(p.tex)}, "fp": ${JSON.stringify(p.fp || '')}` : '') +
+        (p.prev && p.prev.length && !noPics && !(opt && opt.noPreview) ? `, "preview": ${JSON.stringify(p.prev.map((q) => ({ w: +(+q.w).toFixed(2), h: +(+q.h).toFixed(2), src: q.src })))}` : '');
+      out += '  "pages": [\n' + doc.pages.map((p) => `    { "x": ${f(p.x)}, "y": ${f(p.y)}, "w": ${f(p.w)}, "h": ${f(p.h)}${p.src && !noPics ? `, "src": ${JSON.stringify(p.src)}` : ''}${latex(p)} }`).join(',\n') + '\n  ],\n';
     }
     // An object's erasing: [{ "width", "opacity", "smooth", "points": [[x, y], ...] }], after its other fields.
     const erasing = (s) => !(s.erase && s.erase.length) ? '' : `, "erase": [${s.erase.map((e) => {
@@ -223,6 +227,12 @@
         if (!p || !(num(p.w, 0) > 0 && num(p.h, 0) > 0) || !isFinite(p.x) || !isFinite(p.y)) continue;
         const pg = { x: +p.x, y: +p.y, w: +p.w, h: +p.h };
         if (typeof p.src === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(p.src)) pg.src = p.src;
+        if (typeof p.tex === 'string') { pg.tex = p.tex.slice(0, 200000); pg.fp = typeof p.fp === 'string' ? p.fp.slice(0, 64) : ''; }
+        if (Array.isArray(p.preview)) {
+          const prev = p.preview.slice(0, 8).filter((q) => q && num(q.w, 0) > 0 && num(q.h, 0) > 0 && typeof q.src === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(q.src))
+            .map((q) => ({ w: +q.w, h: +q.h, src: q.src }));
+          if (prev.length) pg.prev = prev;
+        }
         pages.push(pg);
       }
     }

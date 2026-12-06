@@ -177,6 +177,7 @@
     shctx.lineWidth = 1 / view.zoom;
     shctx.strokeStyle = isDark(canvasColor()) ? 'rgba(255, 255, 255, 0.28)' : 'rgba(0, 0, 0, 0.22)';
     for (const p of seen) shctx.strokeRect(p.x, p.y, p.w, p.h);
+    paintPreviews(shctx, x0, y0, x1, y1);
   }
 
   /* Dragging a selection: the board is drawn once without what is being dragged, and only the dragged
@@ -207,6 +208,8 @@
     const dt = clamp(now - lastFrame, 1, 64); lastFrame = now;
     if (lifted && !(selDrag && selDrag.moved)) { lifted = null; invalidate(); }   // landed (or the drag was cancelled): moved, so look again
     stepMotion(now, dt);
+    scrollPageDrag(now);
+    holdSheetCentre();
     if (live) stepLive(now, dt);
 
     if (fillAnim && now - fillAnim.t0 >= fillAnim.dur) finishFill();
@@ -237,9 +240,42 @@
     if (WB.live.on()) { paintGhosts(); drawHeld(); }
     if (laser.trail.length) drawLaser(now);
     if (pointers.size) drawPointers(now);
+    if (pageDrag) drawPageDrag();
     syncView();
     placePageButtons();
+    placeHandles();
   }
+
+  /* ---- Holding a sheet in the middle ------------------------------------------
+     On a sheet, the button beside undo and redo locks sideways movement, for a calmer, PDF-like
+     feel: the sheet (with its LaTeX pages beside it, if it has any) stays centred across the
+     screen, scrolling only goes up and down, and zooming still works (about the middle). */
+  const hlockBtn = $('#btn-hlock');
+  const hLocked = () => !!settings.hLock && doc.pages.length > 0;
+  function sheetSpan() {
+    let x0 = Infinity, x1 = -Infinity;
+    for (const p of doc.pages) {
+      x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x + p.w);
+      for (const r of previewRects(p)) x1 = Math.max(x1, r.x + r.w);
+    }
+    return { x0, x1 };
+  }
+  function holdSheetCentre() {
+    if (!hLocked() || !W) return;
+    const s = sheetSpan(), x = W / 2 - ((s.x0 + s.x1) / 2) * view.zoom;
+    if (Math.abs(x - view.x) > 0.01) { view.x = x; baseDirty = true; }
+    if (motion && motion.type === 'glide') motion.vx = 0;
+  }
+  function refreshHLock() {
+    const on = doc.pages.length > 0;
+    hlockBtn.hidden = $('#hlock-sep').hidden = !on;
+    hlockBtn.setAttribute('aria-pressed', String(!!settings.hLock && on));
+  }
+  hlockBtn.addEventListener('click', () => {
+    settings.hLock = !settings.hLock; saveSettings(); refreshHLock();
+    if (settings.hLock) { const s = sheetSpan(); animateView((s.x0 + s.x1) / 2, (H / 2 - view.y) / view.zoom, view.zoom); }
+    toast(tr(settings.hLock ? 'tHLockOn' : 'tHLockOff'));
+  });
 
   /* ---- Adding pages to a sheet --------------------------------------------
      A "+" button sits just above the top page and just below the bottom one. They move and scale
@@ -311,6 +347,315 @@
   pageBtns.top.addEventListener('click', () => addPage('top'));
   pageBtns.bottom.addEventListener('click', () => addPage('bottom'));
 
+  /* ---- A page's own handle ------------------------------------------------------
+     Beside each page of a sheet: a grip to drag the page (with everything on it) up or down to
+     another place in the sheet, and buttons to delete it or to put a new page above or below it.
+     The pages then close up (or make room) in their usual stack, everything on them moving along,
+     and the LaTeX pages beside them go with them. A line that runs off a page that moves is cut at
+     the page's edge: the part on the page goes with it, the part off it is removed (like a line
+     drawn across a hierarchical item's edge, but here what is off the page has nowhere to go).
+     One undo step each. The handles sit on the side of the pages with the fewest panels docked
+     beside it (the dock, the brush sliders, the study buddy), so they stay out of the way. */
+  const PAGE_GAP = 40, PREV_GAP = 160;
+  const pageTools = $('#page-tools'), handles = [];
+  let handleKey = '', pageDrag = null;
+  const sortedPages = () => doc.pages.slice().sort((a, b) => a.y - b.y);
+  function handleSide() {
+    const count = (edge) => [settings.dockEdge, settings.sideEdge].filter((e) => e === edge).length + (WB.buddy.side && WB.buddy.side() === edge ? 0.5 : 0);
+    return count('right') > count('left') ? 'left' : 'right';
+  }
+  function handleFor(i) {
+    if (handles[i]) return handles[i];
+    const el = document.createElement('div');
+    el.className = 'glass page-handle';
+    el.innerHTML =
+      '<button class="ph-grip"><svg viewBox="0 0 24 24"><path d="M12 3v18M8.5 6.5 12 3l3.5 3.5M8.5 17.5 12 21l3.5-3.5"/></svg></button>' +
+      '<button class="ph-del"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4.5A1.5 1.5 0 0 1 9.5 3h5A1.5 1.5 0 0 1 16 4.5V6M18.5 6l-.8 13a2 2 0 0 1-2 1.9H8.3a2 2 0 0 1-2-1.9L5.5 6M10 11v6M14 11v6"/></svg></button>' +
+      '<button class="ph-above"><svg viewBox="0 0 24 24"><rect x="5" y="12" width="14" height="9" rx="1.5"/><path d="M12 2.5v7M8.5 6h7"/></svg></button>' +
+      '<button class="ph-below"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="9" rx="1.5"/><path d="M12 14.5v7M8.5 18h7"/></svg></button>';
+    const [grip, del, above, below] = el.children;
+    const label = (b, k) => { b.dataset.k = k; };
+    label(grip, 'pageMove'); label(del, 'pageDelete'); label(above, 'pageAbove'); label(below, 'pageBelow');
+    del.addEventListener('click', () => { if (el._p) deletePageAt(el._p); });
+    above.addEventListener('click', () => { if (el._p) insertPage(el._p, 0); });
+    below.addEventListener('click', () => { if (el._p) insertPage(el._p, 1); });
+    grip.addEventListener('pointerdown', (e) => beginPageDrag(e, el));
+    grip.addEventListener('pointermove', movePageDrag);
+    grip.addEventListener('pointerup', endPageDrag);
+    grip.addEventListener('pointercancel', endPageDrag);
+    pageTools.appendChild(el);
+    handles[i] = el;
+    labelHandles();
+    return el;
+  }
+  function labelHandles() {
+    for (const el of handles) for (const b of el.children) { b.setAttribute('aria-label', tr(b.dataset.k)); b.title = tr(b.dataset.k); }
+  }
+  function placeHandles() {
+    const z = view.zoom, k = clamp(z, 0.8, 1), side = handleSide(), top = 64, list = [];
+    for (const p of doc.pages) {
+      const sx0 = view.x + p.x * z, sx1 = view.x + (p.x + p.w) * z, sy0 = view.y + p.y * z, sy1 = view.y + (p.y + p.h) * z;
+      if (sy1 < 0 || sy0 > H || sx1 < -60 || sx0 > W + 60 || (sy1 - sy0) < 150) continue;
+      list.push({ p, sx0, sx1, sy0, sy1 });
+    }
+    const key = list.map((q) => [q.sx0, q.sx1, q.sy0, q.sy1].map(Math.round).join(',') + (q.p.prev ? 'p' : '')).join(';') + side + k + (pageDrag ? 'd' : '') + doc.pages.length;
+    if (key === handleKey) return;
+    handleKey = key;
+    list.forEach((q, i) => {
+      const el = handleFor(i);
+      el._p = q.p;
+      el.classList.add('on');
+      const hh = el.offsetHeight || 170, hw = el.offsetWidth || 48;
+      el.classList.toggle('dragging', !!(pageDrag && pageDrag.p === q.p));
+      el.querySelector('.ph-del').disabled = el.querySelector('.ph-grip').disabled = doc.pages.length < 2;
+      // Level with the page's top, and kept in view while the page is (it slides along its side).
+      const y = Math.min(Math.max(q.sy0 + 16 * k, top), q.sy1 - (hh + 16) * k);
+      // (On the right, the gap to the page's LaTeX pages may be too narrow for it: then it goes left.)
+      const right = side === 'right' && !(q.p.prev && q.p.prev.length && PREV_GAP * z < (hw + 28) * k);
+      const x = right ? q.sx1 + 14 * k : q.sx0 - (14 + hw) * k;
+      el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) scale(${k})`;
+    });
+    for (let i = list.length; i < handles.length; i++) { handles[i].classList.remove('on'); handles[i]._p = null; }
+  }
+
+  /* Dragging a page: a picture of it follows the pointer up and down (the page itself stays put
+     until it is let go), and a line shows where it will go. */
+  function beginPageDrag(e, el) {
+    const p = el._p;
+    if (!p || doc.pages.length < 2 || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault(); e.stopPropagation();
+    commitPending(); closePopovers(); clearSelection();
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+    // The page as it is on screen now (paper, ink and all), to drag around.
+    const z = view.zoom, r = { x: view.x + p.x * z, y: view.y + p.y * z, w: p.w * z, h: p.h * z };
+    const shot = document.createElement('canvas');
+    shot.width = Math.max(1, Math.round(r.w * dpr)); shot.height = Math.max(1, Math.round(r.h * dpr));
+    const g = shot.getContext('2d');
+    g.fillStyle = canvasColor(); g.fillRect(0, 0, shot.width, shot.height);
+    g.drawImage(canvas, -r.x * dpr, -r.y * dpr);
+    pageDrag = { p, id: e.pointerId, y0: e.clientY, cy: e.clientY, dy: 0, shot, r, to: null };
+    handleKey = '';
+    requestFrame();
+  }
+  function movePageDrag(e) {
+    const d = pageDrag;
+    if (!d || e.pointerId !== d.id) return;
+    d.cy = e.clientY;
+    pageDragTarget(d);
+    requestFrame();
+  }
+  /* Where it would go: before the first page whose middle is below the pointer. */
+  function pageDragTarget(d) {
+    d.dy = d.cy - d.y0;
+    const y = (d.cy - view.y) / view.zoom, rest = sortedPages().filter((q) => q !== d.p);
+    let at = rest.findIndex((q) => q.y + q.h / 2 > y);
+    if (at < 0) at = rest.length;
+    d.to = at;
+  }
+  /* Held near the top or bottom of the screen, the board scrolls along (each frame, while it is held there). */
+  function scrollPageDrag(now) {
+    const d = pageDrag, edge = 70;
+    if (!d || d.cy == null || (d.cy > edge && d.cy < H - edge)) return;
+    const v = (d.cy < edge ? 1 : -1) * Math.min(18, 4 + (edge - Math.min(d.cy, H - d.cy)) * 0.25);
+    view.y += v; d.y0 += v;
+    pageDragTarget(d);
+    invalidateView();
+  }
+  function endPageDrag(e) {
+    const d = pageDrag;
+    if (!d || e.pointerId !== d.id) return;
+    pageDrag = null; handleKey = '';
+    requestFrame();
+    if (e.type === 'pointercancel' || d.to === null || Math.abs(d.dy) < 6) return;
+    const order = sortedPages().filter((q) => q !== d.p);
+    order.splice(d.to, 0, d.p);
+    if (order.every((q, i) => q === sortedPages()[i])) return;
+    restack(order, null, 'tPageMoved');
+  }
+  function drawPageDrag() {
+    const d = pageDrag, z = view.zoom;
+    if (!d) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const r = { x: view.x + d.p.x * z, y: view.y + d.p.y * z, w: d.p.w * z, h: d.p.h * z };
+    // Where it will land: a line in the gap.
+    if (d.to !== null) {
+      const rest = sortedPages().filter((q) => q !== d.p);
+      const ly = d.to < rest.length ? view.y + rest[d.to].y * z - (PAGE_GAP / 2) * z : view.y + (rest[rest.length - 1].y + rest[rest.length - 1].h) * z + (PAGE_GAP / 2) * z;
+      ctx.fillStyle = getComputedStyle(root).getPropertyValue('--accent').trim() || '#007aff';
+      ctx.beginPath(); WB.squircle(ctx, r.x - 12, ly - 2.5, r.w + 24, 5, 2.5); ctx.fill();
+    }
+    ctx.globalAlpha = 0.5; ctx.fillStyle = canvasColor(); ctx.fillRect(r.x, r.y, r.w, r.h);   // its old place, faded
+    ctx.globalAlpha = 0.92;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.28)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+    ctx.drawImage(d.shot, r.x, r.y + d.dy, r.w, r.h);
+    ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; ctx.globalAlpha = 1;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (d.cy < 70 || d.cy > H - 70) requestFrame();         // (keeps scrolling while held at the edge)
+  }
+  function deletePageAt(p) {
+    if (doc.pages.length < 2) return;
+    restack(sortedPages().filter((q) => q !== p), p, 'tPageDeleted');
+  }
+  function insertPage(ref, below) {
+    const fresh = { x: ref.x, y: ref.y, w: ref.w, h: ref.h, _new: true };
+    const order = sortedPages(), i = order.indexOf(ref);
+    order.splice(i + (below ? 1 : 0), 0, fresh);
+    const pages = restack(order, null, 'tPageAdded');
+    const np = pages && pages.find((q) => q._made);
+    if (np) { delete np._made; animateView(np.x + np.w / 2, np.y + np.h / 2, view.zoom); }
+  }
+  /* Lay the pages out again in this order, one under the other from where the first one starts
+     (`gone`: a page taken out), and move everything on them along. Returns the new pages. */
+  function restack(order, gone, msg) {
+    commitPending();
+    if (live) endStroke(true);
+    clearSelection();
+    const old = sortedPages(), top = old[0].y, next = [], dyOf = new Map();
+    let y = top;
+    for (const p of order) {
+      const q = { ...p, y };
+      if (p._new) { delete q._new; q._made = true; q.x = onGrid(q.x, 0); } else dyOf.set(p, y - p.y);
+      next.push(q);
+      y = onGrid(y + p.h + PAGE_GAP, 1);
+    }
+    if (gone) dyOf.set(gone, null);                    // null: what is on it goes
+    // Which page each point lies on (by where the pages are now).
+    const pageAt = (x, y) => { for (const p of old) if (x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h) return p; return null; };
+    const moving = (p) => !!p && dyOf.has(p) && dyOf.get(p) !== 0;
+    const list = [], moves = new Map(), removed = [];
+    const moveBy = (s, dy) => { if (!dy) return; if (!moves.has(dy)) moves.set(dy, []); moves.get(dy).push(s); };
+    const centre = (s) => { const b = WB.boundsOf(s); return pageAt((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); };
+    const strokes = doc.strokes.slice(), byItem = new Map();
+    for (const s of strokes) if (s.hier) byItem.set(s.hier.id, s);
+    for (const s of strokes) {
+      if (s.tool === 'eraser' || WB.live.heldByOther(s)) continue;
+      if (s.on && byItem.has(s.on)) continue;           // goes with the item it lies on (below)
+      const isLine = s.tool === 'pen' && s.points && !s.hier && s.points.length >= 4;
+      const owners = isLine ? lineRuns(s, pageAt) : null;
+      if (!isLine || owners.length === 1) {
+        const p = isLine ? owners[0].p : centre(s);
+        if (!moving(p)) continue;
+        const dy = dyOf.get(p), group = [s].concat(s.hier ? strokes.filter((o) => o.on === s.hier.id) : []);
+        if (dy === null) for (const o of group) removed.push(o);
+        else for (const o of group) moveBy(o, dy);
+        continue;
+      }
+      if (!owners.some((r) => moving(r.p))) continue;   // it crosses between pages that stay where they are
+      // Cut where it crosses a page edge: pieces on a page that stays, stay; on a page that moves, move;
+      // on the page that goes, or off every page, are removed.
+      const pieces = [];
+      for (const r of owners) {
+        if (!r.p || dyOf.get(r.p) === null) continue;
+        const c = { ...s, points: r.pts, smooth: s.smooth };
+        delete c.bez; delete c.brk; delete c.shape; delete c.id; delete c._path; delete c._opath; delete c._b; delete c._fb;
+        if (s.press) c.press = r.press; else delete c.press;
+        if (s.erase) c.erase = s.erase.map((e) => ({ ...e, points: e.points.slice(), _path: undefined }));
+        pieces.push(c);
+        moveBy(c, dyOf.has(r.p) ? dyOf.get(r.p) : 0);
+      }
+      list.push({ type: 'split', s, pieces });
+    }
+    // Apply: pieces in place of their lines, removals, then the moves; the pages last.
+    for (const a of list) { const i = doc.strokes.indexOf(a.s); if (i >= 0) doc.strokes.splice(i, 1, ...a.pieces); }
+    const items = removed.map((s) => ({ i: doc.strokes.indexOf(s), s })).filter((it) => it.i >= 0).sort((a, b) => a.i - b.i);
+    for (let k = items.length - 1; k >= 0; k--) doc.strokes.splice(items[k].i, 1);
+    if (items.length) list.push({ type: 'remove', items });
+    for (const [dy, its] of moves) { translate(its, 0, dy); list.push({ type: 'move', items: its, dx: 0, dy }); }
+    list.unshift({ type: 'pages', before: doc.pages, after: next });
+    doc.pages = next;
+    record({ type: 'batch', list });
+    invalidate();
+    toast(tr(msg), tr('undo'), undo);
+    return next;
+  }
+  /* A line as runs of points by the page they lie on (null: off every page), cut exactly at the
+     page edges (the cut point belongs to both runs, so the pieces still meet). */
+  function lineRuns(s, pageAt) {
+    const p = s.points, n = p.length >> 1, q = s.press, runs = [];
+    let cur = null;
+    for (let i = 0; i < n; i++) {
+      const x = p[2 * i], y = p[2 * i + 1], pg = pageAt(x, y);
+      if (!cur || cur.p !== pg) {
+        if (cur) {                                         // the crossing point, on the edge of whichever page is involved
+          const px = p[2 * i - 2], py = p[2 * i - 1], box = cur.p || pg;
+          const t = edgeT(px, py, x, y, box, !!cur.p), cx = px + (x - px) * t, cy = py + (y - py) * t;
+          const cp = q ? q[i - 1] + (q[i] - q[i - 1]) * t : 0;
+          cur.pts.push(cx, cy); if (q) cur.press.push(cp);
+          cur = { p: pg, pts: [cx, cy], press: q ? [cp] : null };
+        } else cur = { p: pg, pts: [], press: q ? [] : null };
+        runs.push(cur);
+      }
+      cur.pts.push(x, y); if (q) cur.press.push(q[i]);
+    }
+    // A run of a single point grazing an edge is not a piece of its own.
+    return runs.filter((r) => r.pts.length >= 4 || runs.length === 1);
+  }
+  /* Where the segment (ax, ay) → (bx, by) leaves (out) or enters the box, as a fraction along it. */
+  function edgeT(ax, ay, bx, by, b, out) {
+    let lo = 0, hi = 1;
+    const inside = (t) => { const x = ax + (bx - ax) * t, y = ay + (by - ay) * t; return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; };
+    for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (inside(m) === out) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  }
+
+  /* ---- LaTeX pages beside a sheet ------------------------------------------------
+     A sheet exported as LaTeX (see "LaTeX") keeps, on each page, its LaTeX (p.tex), a fingerprint
+     of what was on the page when it was read (p.fp), and the compiled page(s) as pictures
+     (p.prev: [{ w, h, src }]). Those show to the right of the page, to read side by side; they
+     are not part of the sheet (nothing can be drawn on them, nor are they exported). A page drawn
+     on since shows its LaTeX page faded, until the next export reads it again. */
+  function previewRects(p) {
+    if (!p.prev || !p.prev.length) return [];
+    let x = p.x + p.w + PREV_GAP;
+    return p.prev.map((q) => { const w = (q.w * p.h) / q.h, r = { x, y: p.y, w, h: p.h, q }; x += w + PAGE_GAP; return r; });
+  }
+  function onPreview(cx, cy) {
+    const z = view.zoom, x = (cx - view.x) / z, y = (cy - view.y) / z;
+    for (const p of doc.pages) for (const r of previewRects(p)) if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return true;
+    return false;
+  }
+  /* What is on a page, as a short fingerprint (positions relative to the page, so moving the page doesn't change it). */
+  function pageFingerprint(p) {
+    if (p._fpRev === docRev && p._fpN === doc.strokes.length) return p._fp;
+    // Numbers as a board file keeps them (2 decimals), so the fingerprint is the same after saving and opening again.
+    const R2 = (v) => +(+v).toFixed(2), X = (v) => (R2(v) - R2(p.x)).toFixed(2), Y = (v) => (R2(v) - R2(p.y)).toFixed(2);
+    const parts = [R2(p.w), R2(p.h), p.src ? p.src.length : 0];
+    for (const s of doc.strokes) {
+      if (s.tool === 'eraser') continue;
+      const b = WB.boundsOf(s);
+      if (!(b.x1 > p.x && b.x0 < p.x + p.w && b.y1 > p.y && b.y0 < p.y + p.h)) continue;
+      const q = s.points || (s.rings && s.rings[0]) || [s.x, s.y], n = q.length;
+      // (Not its colour: the AI reads every page in dark ink, so a recolour, or the ink changing with the board's colour, changes nothing.)
+      parts.push(s.tool, (+(s.width || 0)).toFixed(3), s.text || '', s.src ? s.src.length : '', s.w ? R2(s.w) + 'x' + R2(s.h) : '',
+        n + ':' + X(q[0]) + ',' + Y(q[1]) + ',' + X(q[n - 2]) + ',' + Y(q[n - 1]), s.erase ? s.erase.length : 0);
+    }
+    p._fp = fingerprint(parts.join('|')); p._fpRev = docRev; p._fpN = doc.strokes.length;
+    return p._fp;
+  }
+  WB.pageFingerprint = pageFingerprint;
+  function paintPreviews(c, x0, y0, x1, y1) {
+    const z = view.zoom, dark = isDark(canvasColor());
+    for (const p of doc.pages) {
+      const rs = previewRects(p);
+      if (!rs.length) continue;
+      const stale = !!p.fp && pageFingerprint(p) !== p.fp;
+      for (const r of rs) {
+        if (r.x > x1 || r.x + r.w < x0 || r.y > y1 || r.y + r.h < y0) continue;
+        const img = WB.imageOf(r.q);
+        c.fillStyle = '#ffffff'; c.globalAlpha = 1;
+        c.fillRect(r.x, r.y, r.w, r.h);
+        if (img.complete && img.naturalWidth) { c.globalAlpha = stale ? 0.35 : 1; c.drawImage(img, r.x, r.y, r.w, r.h); c.globalAlpha = 1; }
+        c.lineWidth = 1 / z; c.strokeStyle = dark ? 'rgba(255, 255, 255, 0.28)' : 'rgba(0, 0, 0, 0.22)';
+        c.strokeRect(r.x, r.y, r.w, r.h);
+        // A small tag above it: "LaTeX", or that the page was changed since.
+        const fs = 12 / z;
+        c.font = `600 ${fs}px system-ui, sans-serif`; c.textBaseline = 'bottom';
+        c.fillStyle = stale ? '#ff9500' : dark ? 'rgba(255, 255, 255, 0.6)' : 'rgba(0, 0, 0, 0.5)';
+        c.fillText(tr(stale ? 'latexStale' : 'latexTag'), r.x, r.y - 6 / z);
+      }
+    }
+  }
+
   /* On a live board: send my line in progress, and draw the others' lines in progress. */
   function paintGhosts() {
     WB.live.streamInk(live);
@@ -357,10 +702,55 @@
     ctx.drawImage(itemLayer, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
   }
+  /* The line in progress. Re-tracing and stroking the whole line every frame costs more the longer
+     it gets, until a long line drawn quickly makes frames late (the line stutters behind the pen).
+     So an ordinary pen line (fully opaque, not dashed, not a snapped shape) is painted bit by bit
+     onto its own layer: each frame adds only the new pieces, whose shape no later point changes
+     (with smoothing, each piece ends halfway to the next point). Only the short piece from there to
+     the newest point is drawn afresh each frame. The finished line is then painted whole as usual. */
+  const liveLayer = document.createElement('canvas'), llctx = liveLayer.getContext('2d');
+  let liveKey = null;                 // { L, x, y, zoom, done }: what the layer holds
+  const incremental = (L) => L.tool === 'pen' && !L.hl && !L.dash && !L.snapped && !L.morph && L.opacity >= 1 && L.points.length >= 6;
   function paintLive() {
-    worldTransform(ctx);
-    const p = new Path2D(); (WB.hasPress(live) ? WB.traceVar : WB.trace)(live, p);
-    WB.paint(ctx, live, p, true);
+    if (!incremental(live)) {
+      liveKey = null;
+      worldTransform(ctx);
+      const p = new Path2D(); (WB.hasPress(live) ? WB.traceVar : WB.trace)(live, p);
+      WB.paint(ctx, live, p, true);
+      return;
+    }
+    const L = live, k = liveKey;
+    if (liveLayer.width !== canvas.width || liveLayer.height !== canvas.height) { liveLayer.width = canvas.width; liveLayer.height = canvas.height; liveKey = null; }
+    if (!k || k.L !== L || k.x !== view.x || k.y !== view.y || k.zoom !== view.zoom) {
+      llctx.setTransform(1, 0, 0, 1, 0, 0);
+      llctx.clearRect(0, 0, liveLayer.width, liveLayer.height);
+      liveKey = { L, x: view.x, y: view.y, zoom: view.zoom, done: 0 };
+    }
+    const K = liveKey, n = L.points.length >> 1, press = WB.hasPress(L);
+    const last = L.smooth && n >= 3 ? n - 2 : n - 1;          // the last piece that will not change any more
+    worldTransform(llctx);
+    if (last > K.done) {
+      const p = new Path2D();
+      WB.tracePieces(L, p, K.done + 1, last, press);
+      paintPiece(llctx, L, p, press);
+      K.done = last;
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(liveLayer, 0, 0);
+    if (L.smooth && n >= 3) {                                  // the newest bit, to the pen
+      worldTransform(ctx);
+      const p = new Path2D();
+      WB.tracePieces(L, p, n - 1, n - 1, press);
+      paintPiece(ctx, L, p, press);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+  }
+  function paintPiece(c, L, p, press) {
+    c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    if (press) { c.fillStyle = L.color; c.fill(p, 'nonzero'); return; }
+    c.strokeStyle = L.color; c.lineWidth = L.width; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.stroke(p);
   }
 
   /* ---- Laser pointer -----------------------------------------------------
@@ -530,6 +920,7 @@
   function fitView(instant) {
     const b = doc.pages.length ? WB.pagesBounds(doc.pages) : WB.contentBounds(doc.strokes);   // a sheet fits its pages
     if (!b) return animateView(W / 2, H / 2, 1, instant);
+    if (doc.pages.length) { const s = sheetSpan(); b.w = Math.max(b.w, s.x1 - b.x); }   // (and the LaTeX pages beside them)
     const z = Math.min((W - 150) / b.w, (H - 210) / b.h, 2);
     animateView(b.x + b.w / 2, b.y + b.h / 2, Math.max(z, ZOOM_MIN), instant);
   }
@@ -730,6 +1121,15 @@
     const L = live;
     live = null; mode = null;
     requestFrame();
+    // Only a tap can be the first half of a double tap (see doubleOnText). Writing quickly starts
+    // strokes close together (π: the top bar, then both legs from it), and a real stroke followed
+    // by a press near where it began must not pick what is there.
+    if (L && lastDown && lastDown.type === L.ptype) {
+      const p = L.points, z = view.zoom;
+      let far = hyp(L.tx - p[0], L.ty - p[1]) * z;               // (with smoothing, the points lag behind the pen)
+      for (let i = 0; i < p.length && far < 6; i += 2) far = Math.max(far, hyp(p[i] - p[0], p[i + 1] - p[1]) * z);
+      if (far >= 6 || performance.now() - L.t0 > 300 || L.snapped) lastDown = null;
+    }
     if (cancel || !L) return updateChrome();
     if (L.deselect && performance.now() - L.t0 < 350) {          // the tap that deselected: not a dot
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -881,9 +1281,17 @@
     if (turns < 2) return false;
     // What it covers: the scribble passes over it often, and spans a good part of it.
     const tol = Math.max(s.width * 1.5, 8 / view.zoom), victims = [];
+    // Only what lies near the scribble is looked at (the grid index; what lies on an item comes with it),
+    // so pausing the pen on a big board doesn't hold up the line.
+    const near = new Set();
+    for (const i of inView(x0 - tol, y0 - tol, x1 + tol, y1 + tol)) {
+      const o = doc.strokes[i];
+      near.add(o);
+      if (o.hier && index.groups) for (const m of index.groups.get(o.hier.id) || []) near.add(m);
+    }
     for (let i = 0; i < doc.strokes.length; i++) {
       const o = doc.strokes[i];
-      if (o.tool === 'eraser' || o.hier || WB.live.heldByOther(o)) continue;
+      if (!near.has(o) || o.tool === 'eraser' || o.hier || WB.live.heldByOther(o)) continue;
       // On its line, or (for a closed shape) anywhere inside it: a big shape is scratched out over its middle.
       const inside = o.tool === 'pen' && !o.hl && loopLike(o), path = inside && (o.closed ? WB.pathOf(o) : closedPath(o));
       let hits = 0;
@@ -1184,6 +1592,7 @@
     const n = units(selection).length;
     $('#sel-bar').classList.toggle('on', n > 0);
     if (n) $('#sel-count').textContent = tr('selected', { n });
+    fitSelBar();
     showStyleBar();
     requestFrame();
   }
@@ -2270,6 +2679,131 @@
     toast(tr('tDuplicated'), tr('undo'), undo);
   }
 
+  /* ---- Copy and paste --------------------------------------------------------
+     Copy (Ctrl C, or Copy in the selection bar) puts a picture of the selection on the system
+     clipboard, as it looks on the board (its background included), to paste into any other app,
+     and keeps the objects themselves, so a paste back into Whiteboard (this tab or another one)
+     gives them back editable. Which of the two a paste gets: the objects, when the picture on the
+     clipboard is still the one copied here (the same size in pixels); anything else that is pasted
+     is brought in as it is: a picture, or text as a text object. With nothing selected, Copy in
+     the menu copies a picture of the whole board (a sheet: its pages). Ctrl X cuts. */
+  const CLIP = 'wb.clip';
+  let clipMem = null;                 // { t, text, w, h, sys }: also in localStorage, for other tabs
+  const clipNow = () => { try { return JSON.parse(localStorage.getItem(CLIP)) || clipMem; } catch (e) { return clipMem; } };
+  function clipSave(c) { clipMem = c; try { localStorage.setItem(CLIP, JSON.stringify(c)); } catch (e) { try { localStorage.removeItem(CLIP); } catch (err) {} } }
+  /* A PNG of these objects (or of the board), as shown, at up to twice the screen's detail. */
+  async function clipPicture(items, pages) {
+    const b0 = pages ? WB.pagesBounds(pages) : WB.contentBounds(items);
+    if (!b0) return null;
+    const b = padded(b0, !pages), scale = Math.max(0.05, Math.min(2, 4096 / Math.max(b.w, b.h)));
+    const r = await WB.renderToCanvasAsync(items, b, scale, canvasColor(), pages, null);
+    return { blob: await WB.canvasToBlob(r.canvas, 'image/png'), w: r.canvas.width, h: r.canvas.height };
+  }
+  async function systemCopy(pic) {
+    if (!navigator.clipboard || !window.ClipboardItem) return false;
+    try {
+      // (Safari wants the item made right away, inside the tap or key press: the picture follows as a promise.)
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': pic.then((p) => p.blob) })]);
+      return true;
+    } catch (e) { console.warn('clipboard', e); return false; }
+  }
+  async function copySelection(cut) {
+    commitPending();
+    const items = selItems().sort((a, b) => doc.strokes.indexOf(a) - doc.strokes.indexOf(b));
+    if (!items.length) return copyBoard();
+    const text = WB.serialize({ title: '', created: 0, strokes: items.map(cloneObject), pages: [] }, { x: 0, y: 0, zoom: 1 }, { noChats: true });
+    const pic = clipPicture(items, null);
+    const sys = await systemCopy(pic);
+    const p = await pic.catch(() => null);
+    clipSave({ t: Date.now(), text, w: p ? p.w : 0, h: p ? p.h : 0, sys });
+    if (cut) { await deleteSelection(); toast(tr('tCut'), tr('undo'), undo); }
+    else toast(tr(sys ? 'tCopied' : 'tCopiedHere', { n: units(items).length }));
+  }
+  async function copyBoard() {
+    commitPending();
+    const R = rootDoc(), pages = R.pages.length ? R.pages : null;
+    if (!pages && !WB.contentBounds(R.strokes)) return toast(tr('tNothing'));
+    const ok = await systemCopy(clipPicture(R.strokes, pages));
+    toast(tr(ok ? 'tCopiedBoard' : 'tCopyFail'));
+  }
+  /* Where pasted things go: under the pointer when it is over the board, else the middle of the screen. */
+  function pasteSpot() {
+    const z = view.zoom, at = cursorPos && cursorPos.x > 0 && cursorPos.y > 0 && cursorPos.x < W && cursorPos.y < H ? cursorPos : { x: W / 2, y: H / 2 };
+    return { x: (at.x - view.x) / z, y: (at.y - view.y) / z };
+  }
+  function pasteObjects(text) {
+    let d;
+    try { d = WB.parse(text); } catch (e) { return false; }
+    const copies = d.strokes;
+    const b = WB.contentBounds(copies);
+    if (!copies.length || !b) return false;
+    const at = pasteSpot();
+    freshGroups(copies); freshHier(copies);
+    translate(copies, at.x - (b.x + b.w / 2), at.y - (b.y + b.h / 2));
+    WB.loadImages(copies).then(() => invalidate());
+    for (const c of copies) doc.strokes.push(c);
+    record({ type: 'batch', list: copies.map((c) => ({ type: 'add', stroke: c })) });
+    setTool('select');
+    selection.clear(); for (const c of copies) selection.add(c);
+    selectionChanged(); invalidate();
+    toast(tr('tPasted'), tr('undo'), undo);
+    return true;
+  }
+  function pasteText(text) {
+    text = text.replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '').replace(/\n+$/, '').slice(0, 20000);
+    if (!text.trim()) return;
+    const at = pasteSpot(), z = view.zoom;
+    const s = { tool: 'text', x: at.x, y: at.y, text, font: tools.text.font, size: tools.text.size / z, color: tools.text.color, opacity: 1, width: 0 };
+    const L = WB.textLayout(s);
+    s.x -= L.w / 2; s.y -= L.h / 2; delete s._t;
+    doc.strokes.push(s);
+    record({ type: 'add', stroke: s });
+    setTool('select');
+    selection.clear(); selection.add(s); selectionChanged(); invalidate();
+    toast(tr('tPasted'), tr('undo'), undo);
+  }
+  async function pasteFrom(files, text) {
+    commitPending();
+    const c = clipNow(), img = files.find((f) => /^image\//.test(f.type));
+    if (c && c.text) {
+      // The picture copied here, or nothing new since a copy that only Whiteboard holds: the objects.
+      let same = false;
+      if (img && c.w) { try { const bm = await createImageBitmap(img); same = bm.width === c.w && bm.height === c.h; bm.close(); } catch (e) {} }
+      if (same || (!c.sys && !img && !text && Date.now() - c.t < 30 * 60e3)) { if (pasteObjects(c.text)) return; }
+    }
+    if (img) {
+      const pic = await WB.pictureFromFile(img);
+      if (pic) return placePicture(pic);
+    }
+    const board = files.find((f) => /\.whtbd$/i.test(f.name));
+    if (board) return openFile(board);
+    if (text) pasteText(text);
+  }
+  window.addEventListener('paste', (e) => {
+    const t = e.target;
+    if (t && (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t.isContentEditable)) return;   // typing: an ordinary paste
+    if (sheetOpen()) return;
+    const dt = e.clipboardData;
+    if (!dt) return;
+    e.preventDefault();
+    pasteFrom([...dt.files], dt.getData('text/plain'));
+  });
+  /* Paste from a button (no keyboard): asks the browser for the clipboard. */
+  async function pasteButton() {
+    if (!navigator.clipboard || !navigator.clipboard.read) { const c = clipNow(); if (c && c.text) pasteObjects(c.text); else toast(tr('tPasteKeys')); return; }
+    try {
+      const files = [];
+      let text = '';
+      for (const item of await navigator.clipboard.read()) {
+        for (const type of item.types) {
+          if (type.startsWith('image/')) files.push(new File([await item.getType(type)], 'pasted', { type }));
+          else if (type === 'text/plain') text = await (await item.getType(type)).text();
+        }
+      }
+      await pasteFrom(files, text);
+    } catch (e) { const c = clipNow(); if (c && c.text && pasteObjects(c.text)) return; toast(tr('tPasteKeys')); }
+  }
+
   /* ---- Text ----------------------------------------------------------
      While a text is being typed it lives in a borderless <textarea> laid exactly over
      its place on the board (so the keyboard, IME and caret are the platform's own).
@@ -2417,6 +2951,7 @@
     $('#btn-export').textContent = tr('export');
     if (edit) layoutEdit();
     WB.buddy.relocalize();
+    labelHandles(); invalidate();             // (the page handles, and the tags over LaTeX pages)
   }
   function initLang() {
     const menu = $('#lang-menu'), btn = $('#lang-btn');
@@ -2677,6 +3212,11 @@
 
   /* What a press on the board starts, for the active tool. */
   function beginTool(e, tool) {
+    // The LaTeX pages beside a sheet are only to read: a press there moves the board instead.
+    if (tool !== 'laser' && tool !== 'select' && tool !== 'hand' && doc.pages.length && onPreview(e.clientX, e.clientY)) {
+      if (!beginTool.said) { beginTool.said = true; toast(tr('tLatexNoDraw')); }
+      return beginPan(e.pointerId, e.clientX, e.clientY, true);
+    }
     // The laser only points: dragging it moves the dot, never the board (two fingers or the middle button pan).
     if (tool === 'laser') { mode = 'laser'; laserId = e.pointerId; return laserAt(e.clientX, e.clientY); }
     if (tool === 'select') {
@@ -2913,6 +3453,7 @@
       if (i >= 0) doc.strokes.splice(i, 1);
       for (const it of a.parts) if (!doc.strokes.includes(it.s)) doc.strokes.splice(Math.min(it.i, doc.strokes.length), 0, it.s);
     }
+    else if (a.type === 'pages') doc.pages = a.before;
     else if (a.type === 'batch') for (let k = a.list.length - 1; k >= 0; k--) applyUndo(a.list[k]);   // several steps undone as one
     else { leaveIfReplaced(a.before); applySnapshot(a.before); }
   }
@@ -2926,6 +3467,7 @@
       for (const it of a.parts) { const i = doc.strokes.indexOf(it.s); if (i >= 0) doc.strokes.splice(i, 1); }
       if (!doc.strokes.includes(a.s)) doc.strokes.splice(Math.min(a.at, doc.strokes.length), 0, a.s);
     }
+    else if (a.type === 'pages') doc.pages = a.after;
     else if (a.type === 'batch') for (const sub of a.list) applyRedo(sub);
     else { leaveIfReplaced(a.after); applySnapshot(a.after); }
   }
@@ -2947,7 +3489,10 @@
   /* unsaved: the board has changes that are in no file or gallery entry (it only lives in the
      browser's autosave). Then something that would replace it, like a share link, asks first. */
   let unsaved = false;
-  function changed() { docRev++; unsaved = true; updateChrome(); autosave(); WB.live.changed(); }
+  function changed() {
+    docRev++; unsaved = true; updateChrome(); autosave(); WB.live.changed();
+    if (doc.pages.some((p) => p.prev)) invalidateView();         // a LaTeX page beside a page drawn on may be out of date now
+  }
   const markSaved = () => { unsaved = false; autosave(); };
   function updateChrome() {
     $('#btn-undo').disabled = !undoStack.length;
@@ -2955,6 +3500,7 @@
     hint.classList.toggle('gone', !restored || doc.strokes.length > 0 || !!live || doc.pages.some((p) => p.src) || nav.length > 0);
     document.title = shownTitle() + ' – Whiteboard';
     updateNav();
+    refreshHLock();
   }
 
   /* ---- Autosave (IndexedDB) ------------------------------------------ */
@@ -3038,7 +3584,14 @@
         if (s.hier) { const d = s.hier.doc; o.hier = { ...s.hier, doc: { ...storeBoard(d.strokes, d.pages, used), view: d.view ? { ...d.view } : null } }; }
         return o;
       }),
-      pages: pages.map((p) => { if (p.src) used.set(imgKey(p), p.src); return { x: p.x, y: p.y, w: p.w, h: p.h, img: p.src ? imgKey(p) : undefined }; }),
+      pages: pages.map((p) => {
+        if (p.src) used.set(imgKey(p), p.src);
+        const o = { x: p.x, y: p.y, w: p.w, h: p.h, img: p.src ? imgKey(p) : undefined };
+        if (typeof p.tex === 'string') { o.tex = p.tex; o.fp = p.fp; }
+        // Its LaTeX pages' pictures: stored once each, like the page's own picture.
+        if (p.prev && p.prev.length) o.prev = p.prev.filter((q) => q.src).map((q) => { const k = imgKey(q); used.set(k, q.src); return { w: q.w, h: q.h, img: k }; });
+        return o;
+      }),
     };
   }
   /* The browser refused to store the board (usually: its storage for this site is full, which a
@@ -3204,7 +3757,11 @@
     const head = new TextDecoder().decode(buf.slice(0, 64)).trimStart();
     if (head.startsWith('{')) return loadText(new TextDecoder().decode(buf), handle);    // a board file
     const text = await WB.extractBoard(buf, isPdfBytes(buf) ? pdfProgress : null);
-    if (text) return loadText(text);                       // (an export is never saved over: no handle)
+    if (text) {
+      loadText(text);                                      // (an export is never saved over: no handle)
+      if (isPdfBytes(buf) && text.includes('"tex"')) await latexPagesFromPdf(buf);   // a LaTeX export: its pages beside the sheet again
+      return;
+    }
     toast(tr('tNoBoardInFile', { m: tr('mImport').replace(/…$/, '') }), null, null, 8000);
   }
   async function readPdfPages(buf) {
@@ -3280,12 +3837,14 @@
     bmp: { mime: 'image/bmp', name: 'Bitmap image', note: 'nBmp', opaque: true },
     svg: { mime: 'image/svg+xml', name: 'SVG image', note: 'nSvg', vector: true },
     pdf: { mime: 'application/pdf', name: 'PDF document', note: 'nPdf', vector: true },
+    latex: { mime: 'application/pdf', name: 'LaTeX', note: 'nLatex', vector: true, latex: true },
   };
-  const exp = { format: 'png', scale: '2', bg: 'theme', pattern: false, hier: true, order: [], custom: false };
+  const exp = { format: 'png', scale: '2', bg: 'theme', pattern: false, hier: true, order: [], custom: false, latexOut: 'pdf' };
   const canvasColor = () => getComputedStyle(root).getPropertyValue('--canvas').trim() || '#ffffff';
 
   async function doExport() {
     commitPending();
+    if (exp.format === 'latex') return exportLatex();
     // Always the top board (pictures show only it; a PDF can take every board inside it too), and the whole file inside.
     const R = rootDoc(), RV = rootView();
     const sheetPages = R.pages.length ? R.pages : null;          // a sheet exports exactly its pages
@@ -3332,6 +3891,153 @@
   function padded(b0, margin) {
     const pad = margin ? Math.max(16, Math.max(b0.w, b0.h) * 0.04) : 0;
     return { x: b0.x - pad, y: b0.y - pad, w: b0.w + 2 * pad, h: b0.h + 2 * pad };
+  }
+
+  /* ---- LaTeX -------------------------------------------------------------------
+     Export → LaTeX, on a sheet: the AI (the user's own key, js/ai.js) reads each page from a
+     picture of it and writes that page's LaTeX; the app wraps the pages in a document, one page
+     each (a page that would run over is scaled down to fit, so page n of the document is always
+     page n of the sheet). Out comes the .tex file, or a PDF compiled by YtoTech's free LaTeX
+     service (latex.ytotech.com; it receives only the LaTeX), or both.
+       Each page keeps its LaTeX and a fingerprint of what was on it (p.tex, p.fp), so exporting
+     again sends only the pages changed since to the AI; the rest is reused (the whole document
+     is compiled again: LaTeX can only do whole documents). A compiled PDF's pages show beside the
+     sheet's (p.prev, see "LaTeX pages beside a sheet").
+       Like every export, the file carries the board: the .tex in a comment at its end, the PDF
+     after its end. Opened with "Open from…", the sheet comes back with its LaTeX, and from a PDF
+     with the compiled pages beside it again. */
+  const LATEX_URL = 'https://latex.ytotech.com/builds/sync';
+  let latexBusy = false;
+  /* A page as the AI reads it: its ink dark on white (white ink on a dark board still reads), the PDF page under it, no highlighters. */
+  async function latexPicture(p) {
+    const on = (s) => { const b = WB.boundsOf(s); return b.x1 > p.x && b.x0 < p.x + p.w && b.y1 > p.y && b.y0 < p.y + p.h; };
+    const items = doc.strokes.filter((s) => s.tool !== 'eraser' && !s.hl && on(s)).map((s) => (s.tool === 'pen' || s.tool === 'text' || s.tool === 'fill')
+      ? { ...s, color: '#111111', opacity: 1, _path: s._path, _opath: s._opath, _t: s._t } : s);
+    if (!items.length && !p.src) return null;
+    const scale = Math.min(3, 1600 / Math.max(p.w, p.h));
+    const r = await WB.renderToCanvasAsync(items, { x: p.x, y: p.y, w: p.w, h: p.h }, scale, '#ffffff', [p], null);
+    return r.canvas.toDataURL('image/png');
+  }
+  /* The document around the pages: the paper size of the sheet, and fonts for the scripts in it. */
+  function latexDocument(pages) {
+    const all = pages.map((p) => p.tex || '').join('\n');
+    const cjk = /[぀-ヿ㐀-鿿가-힯]/.test(all), arabic = /[؀-ۿ]/.test(all), deva = /[ऀ-ॿ]/.test(all), cyr = /[Ѐ-ӿ]/.test(all);
+    const xe = cjk || arabic || deva;
+    const P = pages[0], pt = (v) => (v * 0.75).toFixed(1) + 'pt', margin = Math.max(28, Math.min(P.w, P.h) * 0.075);
+    const head = ['\\documentclass[11pt]{article}'];
+    if (xe) {
+      head.push('\\usepackage{fontspec}');
+      if (cjk) head.push('\\usepackage[UTF8,scheme=plain]{ctex}');
+      if (arabic) head.push('\\usepackage{polyglossia}', '\\setmainlanguage{arabic}', '\\setotherlanguage{english}', '\\newfontfamily\\arabicfont[Script=Arabic]{Amiri}');
+      if (deva) head.push('\\usepackage{polyglossia}'.repeat(arabic ? 0 : 1), '\\setmainlanguage{hindi}', '\\newfontfamily\\devanagarifont[Script=Devanagari]{Shobhika}');
+    } else {
+      head.push(cyr ? '\\usepackage[T2A,T1]{fontenc}' : '\\usepackage[T1]{fontenc}', '\\usepackage[utf8]{inputenc}');
+      if (!cyr) head.push('\\usepackage{lmodern}');
+    }
+    head.push('\\usepackage{amsmath,amssymb}', '\\usepackage{xcolor}', '\\usepackage{adjustbox}',
+      `\\usepackage[paperwidth=${pt(P.w)},paperheight=${pt(P.h)},margin=${pt(margin)}]{geometry}`,
+      '\\pagestyle{empty}', '\\setlength{\\parindent}{0pt}', '\\setlength{\\parskip}{0.5em}', '');
+    const body = pages.map((p, i) => [
+      `% ---- Whiteboard page ${i + 1} ----`,
+      '\\noindent\\begin{adjustbox}{max totalsize={\\textwidth}{\\textheight},valign=t}',
+      '\\begin{minipage}[t]{\\textwidth}',
+      (p.tex || '').trim() || '\\mbox{}',
+      '\\end{minipage}',
+      '\\end{adjustbox}',
+      '\\newpage', '',
+    ].join('\n'));
+    return { tex: head.concat(['\\begin{document}', ''], body, ['\\end{document}', '']).join('\n'), engine: xe ? 'xelatex' : 'pdflatex' };
+  }
+  /* The first error in a LaTeX log, as "! message (line n)". */
+  function texError(log) {
+    const m = /^! (.+)$/m.exec(log || ''), l = /^l\.(\d+)/m.exec(log || '');
+    return m ? m[1].trim() + (l ? ` (l. ${l[1]})` : '') : '';
+  }
+  async function compileLatex(tex, engine) {
+    const res = await fetch(LATEX_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ compiler: engine, resources: [{ main: true, content: tex }] }) });
+    if (res.ok && /pdf/.test(res.headers.get('content-type') || '')) return new Uint8Array(await res.arrayBuffer());
+    let log = '';
+    try { const j = await res.json(); log = typeof j.logs === 'string' ? j.logs : JSON.stringify(j); } catch (e) {}
+    throw new Error(texError(log) || 'HTTP ' + res.status);
+  }
+  /* The compiled PDF with the board after its end. The end (startxref, %%EOF) is repeated after
+     the board, so readers that look for it at the very end of the file still find it. */
+  function pdfWithBoard(u8, payload) {
+    const tail = new TextDecoder('latin1').decode(u8.subarray(Math.max(0, u8.length - 4096)));
+    const m = /startxref\s+(\d+)\s+%%EOF\s*$/.exec(tail);
+    if (!m) return new Blob([u8], { type: 'application/pdf' });
+    return new Blob([u8, `\n%${payload}\nstartxref\n${m[1]}\n%%EOF\n`], { type: 'application/pdf' });
+  }
+  async function exportLatex() {
+    if (latexBusy || !doc.pages.length) return;
+    if (!WB.ai.ready()) { closeSheets(); return toast(tr('tAiNoKey'), tr('aiSettingsMenu'), openAiSettings, 6000); }
+    const out = exp.latexOut, wantPdf = out !== 'tex', base = safeName();
+    const handle = await pickSave(base + (wantPdf ? '.pdf' : '.tex'), wantPdf ? 'PDF document' : 'LaTeX', wantPdf ? 'application/pdf' : 'application/x-tex', wantPdf ? 'pdf' : 'tex');
+    if (handle === false) return;
+    const btn = $('#btn-export'), pages = sortedPages();
+    latexBusy = true; btn.disabled = true;
+    let read = 0, kept = 0, tex = '';
+    try {
+      // Read the pages that are new or changed since their LaTeX was written.
+      for (let i = 0; i < pages.length; i++) {
+        const p = pages[i], fp = pageFingerprint(p);
+        if (typeof p.tex === 'string' && p.fp === fp) { kept++; continue; }
+        btn.textContent = tr('latexReading', { n: i + 1, t: pages.length });
+        const png = await latexPicture(p);
+        p.tex = png ? await WB.ai.latexPage(png) : '';
+        p.fp = fp;
+        if (png) read++; else kept++;                      // (an empty page needs no reading)
+        changed();
+      }
+      const D = latexDocument(pages);
+      tex = D.tex;
+      const payload = await WB.boardPayload(WB.serialize(rootDoc(), rootView(), { noChats: true, noPreview: true }));
+      if (!wantPdf) {
+        await writeOut(handle, new Blob([tex, `\n% ${payload}\n`], { type: 'application/x-tex' }), base + '.tex');
+      } else {
+        btn.textContent = tr('latexCompiling');
+        let pdf;
+        try { pdf = await compileLatex(tex, D.engine); }
+        catch (e) {
+          // It didn't compile (or the service is out of reach): the .tex is still worth having.
+          closeSheets();
+          const msg = e instanceof TypeError ? tr('tLatexOffline') : tr('tLatexFail', { e: String(e.message).slice(0, 160) });
+          toast(msg, tr('latexSaveTex'), () => download(new Blob([tex, `\n% ${payload}\n`], { type: 'application/x-tex' }), base + '.tex'), 15000);
+          return;
+        }
+        // Its pages, to show beside the sheet's.
+        btn.textContent = tr('latexShowing');
+        let shots = [];
+        try { shots = await WB.readPdf(pdf.slice().buffer); } catch (e) { console.warn('LaTeX pages', e); }
+        pages.forEach((p, i) => { if (shots[i]) p.prev = [{ w: shots[i].w, h: shots[i].h, src: shots[i].src }]; else delete p.prev; });
+        await WB.loadImages([], pages.flatMap((p) => p.prev || []));
+        changed(); invalidate();
+        await writeOut(handle, pdfWithBoard(pdf, payload), base + '.pdf');
+        if (out === 'both') download(new Blob([tex, `\n% ${payload}\n`], { type: 'application/x-tex' }), base + '.tex');
+      }
+      closeSheets();
+      if (wantPdf) fitView();
+      toast(tr('tLatexDone', { r: read, k: kept }), null, null, 6000);
+    } catch (e) {
+      closeSheets();
+      toast(e.status || e instanceof TypeError ? aiError(e) : tr('tExportFail'), null, null, 8000);
+      console.error('LaTeX export', e);
+    } finally {
+      latexBusy = false; btn.disabled = false; btn.textContent = tr('export');
+    }
+  }
+  /* A PDF exported as LaTeX, opened: its pages show beside the sheet again (drawn from the PDF itself). */
+  async function latexPagesFromPdf(buf) {
+    const pages = doc.pages.filter((p) => typeof p.tex === 'string').sort((a, b) => a.y - b.y);
+    if (!pages.length) return;
+    let shots = [];
+    try { shots = await WB.readPdf(buf, pdfProgress); } catch (e) { return; }
+    $('#toast').classList.remove('on');
+    pages.forEach((p, i) => { if (shots[i]) p.prev = [{ w: shots[i].w, h: shots[i].h, src: shots[i].src }]; });
+    await WB.loadImages([], pages.flatMap((p) => p.prev || []));
+    invalidate(); autosave();
+    fitView(true);
   }
   /* A PDF of every board in the file, in the order set in the export window (top-down to start
      with): each board's pages, each marked with where it sits ("Physics / Waves / Sheet 2"). An
@@ -3524,6 +4230,8 @@
     import: importFile,
     settings: () => openSheet('#settings'),
     buddy: () => WB.buddy.summon(),
+    copy: () => (selection.size ? copySelection(false) : copyBoard()),
+    paste: pasteButton,
     'zoom-in': () => zoomStep(1.5),
     'zoom-out': () => zoomStep(1 / 1.5),
     'zoom-100': () => animateView((W / 2 - view.x) / view.zoom, (H / 2 - view.y) / view.zoom, 1),
@@ -3540,6 +4248,7 @@
   $('#btn-redo').addEventListener('click', redo);
   $('#btn-export').addEventListener('click', doExport);
   $('#sel-duplicate').addEventListener('click', duplicateSelection);
+  $('#sel-copy').addEventListener('click', () => copySelection(false));
   $('#btn-sticker').addEventListener('click', () => WB.stickers.open());
   $('#sel-sticker').addEventListener('click', () => saveSticker());
 
@@ -4114,7 +4823,16 @@
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
   }
-  addEventListener('resize', () => layoutPanels());
+  addEventListener('resize', () => { layoutPanels(); fitSelBar(); });
+  /* The selection bar sits between the top bars: where its buttons with their names would run
+     into them, it shows only their icons (the names are in their tooltips). */
+  function fitSelBar() {
+    const bar = $('#sel-bar');
+    if (!bar.classList.contains('on')) return;
+    bar.classList.remove('compact');
+    const r = bar.getBoundingClientRect(), hit = (el) => { const q = el.getBoundingClientRect(); return q.width && r.left < q.right + 8 && r.right > q.left - 8 && r.top < q.bottom && r.bottom > q.top; };
+    if (hit($('#bar-file')) || hit($('#bar-view')) || (!$('#bar-nav').hidden && hit($('#bar-nav')))) bar.classList.add('compact');
+  }
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!panelDrag) layoutPanels(); }); panels.forEach((p) => ro.observe(p.el)); }
   layoutPanels();
 
@@ -4143,6 +4861,46 @@
     if (tools.text.color === hidden) tools.text.color = seen;
     if (tools.pen.color === hidden) { tools.pen.color = seen; store.set('wb.tools', tools); refreshTools(); }
     $('#canvas-color').style.setProperty('--c', settings.canvasCustom);
+    if (canvasDark !== null && canvasDark !== dark) swapInk(dark);
+    canvasDark = dark;
+  }
+  /* The board turned from light to dark (or back): black ink would vanish on the dark board (and
+     white ink on the light one), so it changes over: black (and near-black) lines, texts and fills
+     become white, and white ones black. Coloured ink stays as it is. On the board shown it is one
+     undo step; the boards inside items change with it. */
+  let canvasDark = null;
+  const lum = (hex) => { const n = parseInt(String(hex).slice(1), 16); return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255; };
+  const sat = (hex) => { const n = parseInt(String(hex).slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (Math.max(r, g, b) - Math.min(r, g, b)) / 255; };
+  function swapped(c, dark) {
+    if (typeof c !== 'string' || !/^#[0-9a-f]{6}$/i.test(c) || sat(c) > 0.12) return null;
+    if (dark && lum(c) < 0.16) return '#ffffff';
+    if (!dark && lum(c) > 0.9) return '#111111';
+    return null;
+  }
+  const inkObject = (s) => (s.tool === 'pen' && !s.hl) || s.tool === 'text' || s.tool === 'fill';
+  function swapInk(dark) {
+    if (WB.live.on()) return;                  // (on a live board the others keep their own board colour: the ink stays)
+    if (live) endStroke(true);
+    if (edit) commitText();
+    const list = [];
+    for (const s of doc.strokes) {
+      if (!inkObject(s) || WB.live.heldByOther(s)) continue;
+      const to = swapped(s.color, dark);
+      if (!to) continue;
+      list.push({ type: 'edit', s, before: { color: s.color }, after: { color: to } });
+      retext(s, { color: to });
+    }
+    // The boards inside items, and the ones above this one when an item is open: changed in place.
+    let deep = 0;
+    const walk = (strokes) => { for (const s of strokes) {
+      if (inkObject(s)) { const to = swapped(s.color, dark); if (to) { s.color = to; deep++; } }
+      if (s.hier && s.hier.doc) walk(s.hier.doc.strokes);
+    } };
+    for (const s of doc.strokes) if (s.hier && s.hier.doc) walk(s.hier.doc.strokes);
+    for (const lv of nav) walk(lv.strokes);
+    if (list.length) record({ type: 'batch', list });
+    else if (deep) changed();
+    if (list.length || deep) { invalidate(); toast(tr(dark ? 'tInkLight' : 'tInkDark'), list.length ? tr('undo') : null, list.length ? undo : null); }
   }
   function isDark(hex) {
     const n = parseInt(hex.slice(1), 16);
@@ -4150,10 +4908,16 @@
   }
   darkMq.addEventListener('change', applyTheme);
 
-  let syncBg;
+  let syncBg, syncFormat;
   function syncExport() {
-    const F = FORMATS[exp.format];
+    // LaTeX is for a sheet (the one shown): each page becomes a page of the document.
+    $('#fmt-latex').hidden = !doc.pages.length;
+    if (exp.format === 'latex' && !doc.pages.length) { exp.format = 'png'; if (syncFormat) syncFormat(); }
+    const F = FORMATS[exp.format], tex = !!F.latex;
     $('#format-note').textContent = tr(F.note);
+    $('#latex-block').hidden = !tex;
+    $('#latex-note').textContent = tr(exp.latexOut === 'tex' ? 'latexNoteTex' : 'latexNotePdf');
+    $$('#export .bg-part').forEach((el) => { el.hidden = tex; });
     $('#scale-block').hidden = !!F.vector;
     const none = $('[data-seg="bg"] [data-value="none"]');
     none.disabled = !!F.opaque;
@@ -4163,8 +4927,9 @@
     $('#exp-pattern').setAttribute('aria-checked', String(exp.pattern));
     // Hierarchical sheets: a picture shows only the top board (say so); a PDF can take them all, in an order of your choosing.
     const hh = hasHier(), pdf = exp.format === 'pdf';
-    $('#exp-hier-warn').hidden = !hh || pdf;
+    $('#exp-hier-warn').hidden = !hh || pdf || tex;
     $('#exp-hier-block').hidden = !hh || !pdf;
+    if (tex) $('#exp-pattern-block').hidden = true;
     $('#exp-hier').setAttribute('aria-checked', String(exp.hier));
     $('#exp-order').hidden = !exp.hier;
     if (hh && pdf && exp.hier) buildOrderList();
@@ -4237,7 +5002,8 @@
     seg('grid', () => settings.grid, (v) => { settings.grid = v; saveSettings(); board.dataset.grid = v; });
     seg('orient', () => settings.sheetOrient || 'portrait', (v) => { settings.sheetOrient = v; saveSettings(); buildSheets(); });
     buildSheets();
-    seg('format', () => exp.format, (v) => { exp.format = v; syncExport(); });
+    syncFormat = seg('format', () => exp.format, (v) => { exp.format = v; syncExport(); });
+    seg('latexOut', () => exp.latexOut, (v) => { exp.latexOut = v; syncExport(); });
     seg('scale', () => exp.scale, (v) => { exp.scale = v; });
     syncBg = seg('bg', () => exp.bg, (v) => { exp.bg = v; });
     $('#exp-pattern').addEventListener('click', () => { exp.pattern = !exp.pattern; syncExport(); });
@@ -4671,6 +5437,10 @@
         return selectionChanged();
       }
       if (k === 'd' && selection.size && !sheetOpen()) { e.preventDefault(); return duplicateSelection(); }
+      // Copy or cut what is selected (not while text on the page is selected, nor in the study buddy's chat: copying that text).
+      if ((k === 'c' || k === 'x') && !e.shiftKey && selection.size && !sheetOpen() && !String(window.getSelection()) && !(e.target.closest && e.target.closest('#buddy-panel'))) {
+        e.preventDefault(); return copySelection(k === 'x');
+      }
       // (Browsers keep a few for themselves in an ordinary tab, Ctrl N among them, so a new board is Shift N.)
       const act = e.shiftKey && 'milpb'.includes(k) ? null : { z: e.shiftKey ? redo : undo, y: redo, s: e.shiftKey ? saveBoardTo : saveDefault, o: openBoard, g: ACTIONS.gallery, e: ACTIONS.export,
         m: ACTIONS.stickers, i: ACTIONS.import, l: ACTIONS.share, p: ACTIONS.settings, b: () => WB.buddy.toggle(),
@@ -4786,7 +5556,7 @@
     // Pictures, on this board and on the boards inside its hierarchical items.
     const holders = [];
     (function find(strokes, pgs) {
-      for (const p of pgs) if (p.img) holders.push(p);
+      for (const p of pgs) { if (p.img) holders.push(p); if (Array.isArray(p.prev)) for (const q of p.prev) if (q && q.img) holders.push(q); }
       for (const s of strokes) {
         if (s.tool === 'image' && s.img) holders.push(s);
         if (s.hier && s.hier.doc) { const d = s.hier.doc; d.strokes = Array.isArray(d.strokes) ? d.strokes : []; d.pages = Array.isArray(d.pages) ? d.pages : []; find(d.strokes, d.pages); }
@@ -4794,6 +5564,10 @@
     })(saved.strokes, pages);
     const srcs = await dbGetMany(holders.map((h) => h.img));
     holders.forEach((h, i) => { h._key = h.img; delete h.img; if (srcs[i]) h.src = srcs[i]; else delete h.src; });
+    (function prunePrev(strokes, pgs) {                         // (a LaTeX page whose picture is gone isn't shown)
+      for (const p of pgs) if (Array.isArray(p.prev)) { p.prev = p.prev.filter((q) => q && q.src); if (!p.prev.length) delete p.prev; }
+      for (const s of strokes) if (s.hier && s.hier.doc) prunePrev(s.hier.doc.strokes, s.hier.doc.pages);
+    })(saved.strokes, pages);
     const prune = (list) => list.filter((s) => s.tool !== 'image' || s.src).map((s) => { if (s.hier) s.hier.doc.strokes = prune(s.hier.doc.strokes); return s; });
     saved.strokes = prune(saved.strokes);
     WB.adoptErasers(saved.strokes);                             // an older board's separate eraser strokes

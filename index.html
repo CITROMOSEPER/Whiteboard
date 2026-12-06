@@ -34,6 +34,7 @@
   <button class="glass page-add" id="page-add-bottom" data-i18n-label="addPageBelow" data-i18n-title="addPageBelow"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
   <button class="glass page-add page-del" id="page-del-top" data-i18n-label="deletePage" data-i18n-title="deletePage"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4.5A1.5 1.5 0 0 1 9.5 3h5A1.5 1.5 0 0 1 16 4.5V6M18.5 6l-.8 13a2 2 0 0 1-2 1.9H8.3a2 2 0 0 1-2-1.9L5.5 6M10 11v6M14 11v6"/></svg></button>
   <button class="glass page-add page-del" id="page-del-bottom" data-i18n-label="deletePage" data-i18n-title="deletePage"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4.5A1.5 1.5 0 0 1 9.5 3h5A1.5 1.5 0 0 1 16 4.5V6M18.5 6l-.8 13a2 2 0 0 1-2 1.9H8.3a2 2 0 0 1-2-1.9L5.5 6M10 11v6M14 11v6"/></svg></button>
+  <div id="page-tools"></div>
   <p id="hint" class="gone"><span data-i18n="hint1"></span><br><span data-i18n="hint2"></span><br><span data-i18n="hint3"></span></p>
 </main>
 
@@ -53,6 +54,10 @@
   </button>
   <button class="ibtn" id="btn-redo" data-i18n-label="redo" data-i18n-title="redo" data-keys="Ctrl+Shift+Z" disabled>
     <svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
+  </button>
+  <span class="sep" id="hlock-sep" hidden></span>
+  <button class="ibtn" id="btn-hlock" data-i18n-label="hLock" data-i18n-title="hLock" aria-pressed="false" hidden>
+    <svg viewBox="0 0 24 24"><path d="M3 12h18M6.5 8.5 3 12l3.5 3.5M17.5 8.5 21 12l-3.5 3.5"/><path class="lock-bar" d="M8 4v16M16 4v16"/></svg>
   </button>
   <span class="sep"></span>
   <button class="tbtn" id="btn-zoom" data-i18n-label="zoom" aria-haspopup="menu" aria-expanded="false">100%</button>
@@ -133,6 +138,10 @@
 <!-- Selection bar -->
 <div class="glass" id="sel-bar" role="status">
   <span id="sel-count"></span>
+  <button class="sel-btn" id="sel-copy" data-i18n-label="copy" data-i18n-title="copy" data-keys="Ctrl+C">
+    <svg viewBox="0 0 24 24"><rect x="8" y="3" width="13" height="15" rx="2.5"/><path d="M5 7.5v11A2.5 2.5 0 0 0 7.5 21h8.5"/><path d="M11.5 8h6M11.5 11.5h6M11.5 15h3.5"/></svg>
+    <span data-i18n="copy"></span>
+  </button>
   <button class="sel-btn" id="sel-duplicate" data-i18n-label="duplicate" data-i18n-title="duplicate">
     <svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-8A2.5 2.5 0 0 0 3 5.5v8A2.5 2.5 0 0 0 5.5 16H8"/></svg>
     <span data-i18n="duplicate"></span>
@@ -233,6 +242,9 @@
   <button class="mi" role="menuitem" data-act="open"><span data-i18n="mOpenFrom"></span><kbd>Ctrl O</kbd></button>
   <hr>
   <button class="mi" role="menuitem" data-act="stickers"><span data-i18n="mStickersMenu"></span><kbd>Ctrl M</kbd></button>
+  <hr>
+  <button class="mi" role="menuitem" data-act="copy"><span data-i18n="mCopy"></span><kbd>Ctrl C</kbd></button>
+  <button class="mi" role="menuitem" data-act="paste"><span data-i18n="mPaste"></span><kbd>Ctrl V</kbd></button>
   <hr>
   <button class="mi" role="menuitem" data-act="export"><span data-i18n="mExport"></span><kbd>Ctrl E</kbd></button>
   <button class="mi" role="menuitem" data-act="import"><span data-i18n="mImport"></span><kbd>Ctrl I</kbd></button>
@@ -421,7 +433,7 @@
     <!-- Credits and version. VERSION RULE (see CLAUDE.md): YYYY.MM.DD.NN, NN = that day's release count. -->
     <footer class="credits">
       <p>Nemes Dániel © 2026-now</p>
-      <p id="app-version">version: 2026.12.05.04.</p>
+      <p id="app-version">version: 2026.12.06.01.</p>
       <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a id="privacy-link" href="https://citromoseper.github.io/Whiteboard-site/privacy/" target="_blank" rel="noopener" data-i18n="privacy">Privacy</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a></p>
     </footer>
   </div>
@@ -468,8 +480,21 @@
         <button role="radio" data-value="bmp">BMP</button>
         <button role="radio" data-value="svg">SVG</button>
         <button role="radio" data-value="pdf">PDF</button>
+        <button role="radio" data-value="latex" id="fmt-latex">LaTeX</button>
       </div>
       <p class="note" id="format-note"></p>
+    </div>
+
+    <div id="latex-block" hidden>
+      <h3 data-i18n="latexOut"></h3>
+      <div class="group">
+        <div class="seg" data-seg="latexOut" role="radiogroup">
+          <button role="radio" data-value="pdf">PDF</button>
+          <button role="radio" data-value="tex" data-i18n="latexTex"></button>
+          <button role="radio" data-value="both" data-i18n="latexBoth"></button>
+        </div>
+        <p class="note" id="latex-note"></p>
+      </div>
     </div>
 
     <div id="scale-block">
@@ -483,8 +508,8 @@
       </div>
     </div>
 
-    <h3 data-i18n="background"></h3>
-    <div class="group">
+    <h3 data-i18n="background" class="bg-part"></h3>
+    <div class="group bg-part">
       <div class="seg" data-seg="bg" role="radiogroup">
         <button role="radio" data-value="theme" data-i18n="board"></button>
         <button role="radio" data-value="white" data-i18n="white"></button>
