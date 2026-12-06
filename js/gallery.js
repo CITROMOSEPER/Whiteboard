@@ -393,6 +393,20 @@
     host.openSheet('#gallery');
     show();
   }
+  /* Before a cloud sync: the open board, if it came from the gallery, saved over its file without
+     a word (as a renamed board becomes a new file next to it, like a save). False when it isn't there. */
+  async function quietSave() {
+    const ref = WB.gallery.ref, ext = MODES.boards.ext;
+    if (!ref) return false;
+    try { await ref.dir.getFileHandle(ref.name); } catch (e) { return false; }
+    const base = clean(host.title()), old = ref.name.slice(0, -ext.length).replace(/ \(\d+\)$/, '');
+    const name = sameName(old, base) ? ref.name : await freeName(ref.dir, base, ext);
+    const text = host.serialize(), h = await writeFile(ref.dir, name, text);
+    if ((await h.getFile()).size === 0 && text.length) throw new Error('the file is empty after writing');
+    WB.gallery.ref = { dir: ref.dir, name };
+    if (host.saved) host.saved();
+    return true;
+  }
   async function writeBoard(dir, name) {
     try {
       const text = host.serialize(), h = await writeFile(dir, name, text);
@@ -1039,7 +1053,7 @@
   // A folder dragged in goes to the collection on screen, or to the boards when none is.
   const dropFolder = (h) => { if (!$('#gallery').classList.contains('open')) setMode('boards'); return useFolder(h); };
   WB.stickers = { open: inMode('stickers', open), save: saveSticker };
-  WB.gallery = { init, open: inMode('boards', open), save: inMode('boards', save), findBoard: inMode('boards', findBoard), useFolder: dropFolder, canDrop, ref: null,
+  WB.gallery = { init, open: inMode('boards', open), save: inMode('boards', save), quietSave, findBoard: inMode('boards', findBoard), useFolder: dropFolder, canDrop, ref: null,
     /* for cloud sync (js/sync.js) */ kv: { get: kvGet, set: kvSet }, rootFor, synced,
     collections: () => Object.keys(MODES).map((m) => ({ mode: m, dir: MODES[m].dir, ext: MODES[m].ext })), /* the open board's file in the gallery: { dir, name } */ _clean: clean, _state: () => ({ kind, root: root && root.name, path: path.map((p) => p.label) }) };
 })();

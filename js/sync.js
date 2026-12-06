@@ -162,8 +162,9 @@
   /* Sign in: a window with Dropbox's page, which sends the user back to this app with a code.
      That window (or this one, after a full-page visit) trades the code for the sign-in. Installed
      on an iPhone or iPad, the app has no second window to give, so it goes there and back itself. */
-  async function dropboxSignIn() {
+  async function dropboxSignIn(quiet) {
     const popup = IOS && standalone() ? null : window.open('', 'wb-auth', 'width=560,height=720');   // opened now, while the tap still counts
+    if (quiet && !popup) return;                       // reconnecting by itself: never leave the app for Dropbox's page
     const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
     const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
     const state = b64url(crypto.getRandomValues(new Uint8Array(16)));
@@ -203,7 +204,7 @@
      Sign-in: Google's own sign-in script, in a popup. With the drive.file permission the app sees
      only the files and folders it made, so everything lives in one "Whiteboard" folder in My Drive.
      A browser-only app gets an hour-long sign-in and no way to renew it unseen, so after an hour
-     syncing pauses until the user taps "Reconnect" (Google then usually just closes its window again). */
+     it is renewed at the user's next tap anywhere in the app (see "Reconnecting by itself"). */
   const DRIVE = 'https://www.googleapis.com/drive/v3/files', UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
   const FOLDER = 'application/vnd.google-apps.folder';
   let gisP = null;
@@ -234,16 +235,16 @@
       client.requestAccessToken();
     });
   }
-  async function googleSignIn(again) {
-    if (!googleReady()) { loadGoogle().catch(() => {}); return host.toast(tr('syncTryAgain'), null, null, 5000); }
+  async function googleSignIn(again, quiet) {
+    if (!googleReady()) { loadGoogle().catch(() => {}); if (!quiet) host.toast(tr('syncTryAgain'), null, null, 5000); return; }
     let r;
     try { r = await googleToken(again && auth ? auth.account : ''); }
-    catch (e) { if (!e.cancelled) host.report(tr('syncSignInFail'), 'Google Drive', e); return; }
+    catch (e) { if (!e.cancelled && !quiet) host.report(tr('syncSignInFail'), 'Google Drive', e); return; }
     const before = auth && auth.provider === 'google' ? auth : null;
     auth = { provider: 'google', access: r.access_token, exp: Date.now() + Number(r.expires_in) * 1000, account: before ? before.account : '', rootId: before ? before.rootId : '' };
     try { auth.account = await google_.account(); } catch (e) {}
     await saveAuth();
-    expiredSaid = false;
+    expiredSaid = false; reTries = 0;
     if (before) { setStatus({ phase: 'idle' }); syncNow(); } else connected();
   }
   const google_ = {
@@ -542,6 +543,8 @@
         again = false;
         if (!navigator.onLine) { setStatus({ phase: 'offline' }); break; }
         setStatus({ phase: 'syncing' });
+        // The board on screen, if it is a gallery board with changes, is saved first, so they go too.
+        if (host && host.beforeSync) try { await host.beforeSync(); } catch (e) { console.error('saving before sync', e); }
         try {
           let setup = false;
           const P = PROVIDERS[auth.provider];
@@ -555,7 +558,7 @@
         } catch (e) {
           // Something here moved while the gallery was being read (a rename, say): simply read it again.
           if (e.name === 'NotFoundError' && rounds < 2) { again = true; continue; }
-          if (e.expired) { setStatus({ phase: 'expired' }); sayExpired(); }
+          if (e.expired) { setStatus({ phase: 'expired' }); armReconnect(); }
           else { console.error('sync', e); setStatus({ phase: 'error', error: (e && e.message) || String(e) }); }
           break;
         }
@@ -569,6 +572,38 @@
     host.toast(tr('syncExpired', { p: NAMES[auth.provider] }), tr('syncReconnect'), reconnect, 20000);
   }
   function reconnect() { if (auth && auth.provider === 'google') googleSignIn(true); else dropboxSignIn().catch((e) => host.report(tr('syncSignInFail'), 'Dropbox', e)); }
+  /* ---- Reconnecting by itself -------------------------------------------------------------
+     A sign-in that ran out (Google's after an hour; a test app's after some hours) is renewed
+     without asking: at the user's next tap anywhere in the app (a sign-in window may only open
+     from a tap), the provider's window opens and, as the app was allowed before, closes again by
+     itself. A few tries at most, minutes apart; after that syncing stays paused, and Settings and
+     the cloud beside the board's name offer Reconnect. Installed on an iPhone or iPad, Dropbox's
+     page would take over the whole app, so there it asks as before. */
+  let armed = null, reTries = 0, reTimer = 0;
+  function armReconnect() {
+    if (!auth || armed || !host) return;
+    if (auth.provider === 'dropbox' && IOS && standalone()) return sayExpired();
+    if (reTries >= 3) return;
+    if (auth.provider === 'google') loadGoogle().catch(() => {});
+    const go = () => {
+      if (!auth || status.phase !== 'expired') return disarm();
+      if (auth.provider === 'google' && !googleReady()) return;        // not loaded yet: the next tap
+      disarm(); reTries++;
+      if (auth.provider === 'google') googleSignIn(true, true);
+      else dropboxSignIn(true).catch(() => {});
+      clearTimeout(reTimer);
+      reTimer = setTimeout(() => { if (auth && status.phase === 'expired') armReconnect(); }, 4 * 60e3);
+    };
+    armed = go;
+    document.addEventListener('pointerup', go, true);
+    document.addEventListener('keyup', go, true);
+  }
+  function disarm() {
+    if (!armed) return;
+    document.removeEventListener('pointerup', armed, true);
+    document.removeEventListener('keyup', armed, true);
+    armed = null;
+  }
   /* Something in the gallery changed on this device: sync a moment later (several changes, one sync). */
   function touch() {
     if (!auth) return;
@@ -576,7 +611,7 @@
     touchTimer = setTimeout(() => { if (status.phase !== 'expired') syncNow(); }, 2500);
   }
   function connected() {
-    expiredSaid = false;
+    expiredSaid = false; reTries = 0; disarm();
     host.toast(tr('syncConnected', { p: NAMES[auth.provider] }), null, null, 5000);
     setStatus({ phase: 'idle', last: 0 });
     syncNow();
@@ -624,7 +659,34 @@
     b.addEventListener('click', fn);
     return b;
   };
+  /* The cloud beside the board's name, on a gallery board while syncing is on: a tick when it is
+     in step, turning arrows while syncing, a plain cloud while its changes wait for the next sync,
+     and an exclamation mark while syncing is paused. A tap syncs now (or reconnects). */
+  const CLOUD = '<path class="sc-cloud" d="M7 18.5h10.5a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.5 9.2 4.7 4.7 0 0 0 7 18.5z"/>';
+  const CLOUD_MARKS = {
+    done: '<path d="m9.6 13.9 1.8 1.8 3.2-3.4"/>',
+    syncing: '<g class="sc-spin"><path d="M14.6 13.2a2.6 2.6 0 1 1-.8-1.9"/><path d="M14 10v1.6h-1.6"/></g>',
+    waiting: '',
+    paused: '<path d="M12 11.6v2.3M12 16.1h.01"/>',
+  };
+  function renderCloud() {
+    const el = $('#sync-cloud');
+    if (!el) return;
+    const show = !!auth && usable && !!WB.gallery && !!WB.gallery.ref && !(host && host.offGallery && host.offGallery());
+    el.hidden = true;
+    if (!show) return;
+    // Only where it fits: the board's name keeps its width, and the bar stays clear of the undo bar.
+    const title = $('#doc-title'), w0 = title.offsetWidth;
+    el.hidden = false;
+    const f = $('#bar-file').getBoundingClientRect(), v = $('#bar-view').getBoundingClientRect();
+    if (title.offsetWidth < w0 - 1 || (f.right + 8 > v.left && f.bottom > v.top && v.bottom > f.top)) { el.hidden = true; return; }
+    const ph = status.phase;
+    const state = ph === 'syncing' ? 'syncing' : ph === 'expired' || ph === 'error' || ph === 'offline' ? 'paused' : host && host.unsaved && host.unsaved() ? 'waiting' : 'done';
+    if (el.dataset.state !== state) { el.dataset.state = state; el.innerHTML = '<svg viewBox="0 0 24 24">' + CLOUD + CLOUD_MARKS[state] + '</svg>'; }
+    el.title = label(true); el.setAttribute('aria-label', label(true));
+  }
   function render() {
+    renderCloud();
     const box = $('#sync-btns'), st = $('#sync-status');
     const g = $('#g-sync');
     if (g) g.textContent = label(true);
@@ -665,6 +727,10 @@
     const fns = readyFns; readyFns = null;
     fns.forEach((f) => f());
     render();
+    const cloud = $('#sync-cloud');
+    if (cloud) cloud.addEventListener('click', () => { if (status.phase === 'expired') reconnect(); else syncNow(); });
+    window.addEventListener('resize', renderCloud);
+    if (window.ResizeObserver) { const ro = new ResizeObserver(() => renderCloud()); ['#bar-file', '#bar-view'].forEach((s) => ro.observe($(s))); }
     const settings = $('#settings');
     // Settings opened: show the current state, and have Google's sign-in ready for a tap.
     new MutationObserver(() => { if (settings.classList.contains('open')) { render(); if (usable) loadGoogle().catch(() => {}); } }).observe(settings, { attributes: true, attributeFilter: ['class'] });
@@ -673,7 +739,9 @@
       if (e.key !== 'wb.syncPing') return;
       const was = auth;
       await loadAuth();
-      if (auth && !was) connected(); else render();
+      if (auth && !was) connected();
+      else if (auth && status.phase === 'expired') { expiredSaid = false; reTries = 0; disarm(); setStatus({ phase: 'idle' }); syncNow(); }   // reconnected in the sign-in window
+      else render();
     });
     if (authWindow) return;                            // the sign-in popup itself: it only hands over and closes
     started.then(() => {
@@ -688,5 +756,5 @@
   }
   const started = (async () => { if (usable && WB.gallery) { if (!(await dropboxReturn())) await loadAuth(); else if (!auth) await loadAuth(); } })().catch((e) => console.error('sync start', e));
 
-  WB.sync = { init, touch, syncNow, label, render, on: () => !!auth, _test: { PROVIDERS, loadAuth, status: () => status } };
+  WB.sync = { init, touch, syncNow, label, render, renderCloud, on: () => !!auth, _test: { PROVIDERS, loadAuth, status: () => status } };
 })();

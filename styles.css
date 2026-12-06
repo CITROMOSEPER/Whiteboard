@@ -126,6 +126,16 @@ button { border: 0; background: none; padding: 0; cursor: pointer; }
   user-select: text; -webkit-user-select: text; text-overflow: ellipsis;
 }
 #doc-title:hover { background: var(--fill); }
+/* Cloud sync's state, beside the board's name (js/sync.js, renderCloud). */
+.sync-cloud { flex: none; width: 28px; height: 32px; display: grid; place-items: center; margin-left: 2px; color: var(--ink-2); border-radius: calc(8px * var(--sq)); corner-shape: squircle; }
+.sync-cloud[hidden] { display: none; }
+.sync-cloud:hover { background: var(--fill); }
+.sync-cloud svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.sync-cloud[data-state="done"] { color: var(--accent); }
+.sync-cloud[data-state="paused"] { opacity: 0.6; }
+.sync-cloud .sc-spin { transform-box: view-box; transform-origin: 12px 13.2px; animation: sc-spin 0.9s linear infinite; }
+@keyframes sc-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sync-cloud .sc-spin { animation-duration: 2.4s; } }
 /* The live board badge: a green dot and how many are here (or "Live" while alone). */
 .live-pill { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; margin-right: 2px; border-radius: 15px; corner-shape: round; background: var(--fill); font-weight: 600; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 .live-pill[hidden] { display: none; }

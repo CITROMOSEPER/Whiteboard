@@ -3613,11 +3613,12 @@
     docRev++; unsaved = true; updateChrome(); autosave(); WB.live.changed();
     if (doc.pages.some((p) => p.prev)) invalidateView();         // a LaTeX page beside a page drawn on may be out of date now
   }
-  const markSaved = () => { unsaved = false; autosave(); };
+  const markSaved = () => { unsaved = false; autosave(); if (WB.sync) WB.sync.renderCloud(); };
   function updateChrome() {
     $('#btn-undo').disabled = !undoStack.length;
     $('#btn-redo').disabled = !redoStack.length;
     document.title = shownTitle() + ' – Whiteboard';
+    if (WB.sync) WB.sync.renderCloud();
     updateNav();
     refreshHLock();
   }
@@ -6217,6 +6218,13 @@
       return true;
     },
     loadBoard: (text, gref) => loadText(text, null, gref),
+    unsaved: () => unsaved,
+    offGallery: () => !!fileHandle && saveTarget === 'file',           // a board kept in a device file
+    // Before each sync: a gallery board with changes is saved (not in the middle of a stroke or of typing).
+    beforeSync: async () => {
+      if (!unsaved || !WB.gallery.ref || (fileHandle && saveTarget === 'file') || live || edit || opening) return;
+      await WB.gallery.quietSave();
+    },
   });
   initUI();
   initStyleBar();
