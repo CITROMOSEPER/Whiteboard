@@ -262,14 +262,17 @@
     'Reply with the LaTeX only, between a line %%BEGIN and a line %%END, with nothing else before or after.';
   const LATEX_PROMPT = 'The picture is one page of a sheet from a whiteboard app: notes, exercises, solutions, maths, drawings. ' +
     'Write the LaTeX body of this one page (no preamble), keeping its content, its order from top to bottom, its structure and its layout.\n' +
-    'Structure: headings as \\section*{…} or \\subsection*{…} (never numbered), paragraphs, lists (itemize, enumerate), ' +
+    'Structure: paragraphs, lists (itemize, enumerate), ' +
     'inline maths in $…$, tables (tabular), boxed results (\\boxed{…}).\n' +
-    'Layout: put every row where it is on the page. The measurements after the picture come from the page itself: trust them over your impression of the picture. ' +
-    'A row that is centred goes in a center environment (a centred title: {\\centering\\Large … \\par}; centred displayed maths: equation* or gather*). ' +
-    'A row at the left edge stays at the left edge: displayed maths there as \\noindent$\\displaystyle …$ on a line of its own (never equation*, align* or \\[…\\], which centre it). ' +
-    'An indented row gets \\hspace*{…\\linewidth} before it (the fraction given); a row at the right edge \\hfill before it. ' +
-    'Keep the empty space: empty space above a row of more than about 3% of the page height becomes \\vspace{…\\textheight} (that fraction, roughly; leave out the first one).\n' +
-    'Drawings (sketches, diagrams, graphs, plots, geometric figures): redraw each as vector graphics in TikZ, in its place and at its size: ' +
+    'Layout, one to one: the measurements after the picture come from the page itself: trust them over your impression of the picture. ' +
+    'Write the page as its rows, in order, each as \\wbgap{G} then \\wbrow{H}{…} with that row\'s gap G and height H exactly as measured (in cm, e.g. \\wbgap{1.2cm}\\wbrow{0.9cm}{…}): ' +
+    'these place each row exactly where it was. Several rows that belong together (the lines of a list or a table) may share one \\wbrow spanning them, then its height runs from the top of the first to the bottom of the last and the gaps between them are inside it. ' +
+    'Inside a row: centred: {\\centering … \\par}; at the left edge: nothing before it; indented: \\hspace*{…cm} before it; at the right edge: \\hfill before it. ' +
+    'Displayed maths stays where it is: \\noindent$\\displaystyle …$ (never equation*, align*, gather* or \\[…\\], which add space and centre it); centred maths inside {\\centering … \\par}. ' +
+    'Size: writing keeps its size: a line of letters as {\\fontsize{S}{1.2S}\\selectfont …} with the size S measured for it (the size of maths follows the letters around it; for a row of maths alone, choose S so its letters are as tall as the written ones). ' +
+    'Headings are written that way too, bold if they were underlined, never \\section.\n' +
+    'Colour: writing and drawing in colour keep it, by the colour names given (wbFF3B30 and so on, already defined): \\textcolor{wbFF3B30}{…} (also around maths), and in TikZ \\draw[wbFF3B30] or \\node[text=wbFF3B30]. Plain ink is black: no colour for it.\n' +
+    'Drawings (sketches, diagrams, graphs, plots, geometric figures): redraw each as vector graphics in TikZ, in its place and at its size, as the whole content of its row (\\wbrow{H}{…}, nothing before the picture): ' +
     '\\noindent\\begin{tikzpicture}[x=1cm,y=1cm] \\useasboundingbox (0,0) rectangle (W,H); with the W and H measured for it, then the drawing, in the coordinates of its strokes as measured. ' +
     'Draw it clean, the way it was meant, not the wobble of the hand: a straight line straight, a round shape as a circle or an ellipse, arrows with -{Stealth}, ' +
     'axes as arrows with their labels, a curve that is the graph of a function as \\draw[domain=…,samples=100,smooth] plot (\\x,{…}); scaled and shifted to where and how big it was drawn ' +

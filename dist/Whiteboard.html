@@ -1460,7 +1460,7 @@ button.bp-acts:hover { color: var(--ink); }
     <!-- Credits and version. VERSION RULE (see CLAUDE.md): YYYY.MM.DD.NN, NN = that day's release count. -->
     <footer class="credits">
       <p>Nemes Dániel © 2026-now</p>
-      <p id="app-version">version: 2026.12.06.02.</p>
+      <p id="app-version">version: 2026.12.06.03.</p>
       <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a id="privacy-link" href="https://citromoseper.github.io/Whiteboard-site/privacy/" target="_blank" rel="noopener" data-i18n="privacy">Privacy</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a></p>
     </footer>
   </div>
@@ -6124,14 +6124,17 @@ button.bp-acts:hover { color: var(--ink); }
     'Reply with the LaTeX only, between a line %%BEGIN and a line %%END, with nothing else before or after.';
   const LATEX_PROMPT = 'The picture is one page of a sheet from a whiteboard app: notes, exercises, solutions, maths, drawings. ' +
     'Write the LaTeX body of this one page (no preamble), keeping its content, its order from top to bottom, its structure and its layout.\n' +
-    'Structure: headings as \\section*{…} or \\subsection*{…} (never numbered), paragraphs, lists (itemize, enumerate), ' +
+    'Structure: paragraphs, lists (itemize, enumerate), ' +
     'inline maths in $…$, tables (tabular), boxed results (\\boxed{…}).\n' +
-    'Layout: put every row where it is on the page. The measurements after the picture come from the page itself: trust them over your impression of the picture. ' +
-    'A row that is centred goes in a center environment (a centred title: {\\centering\\Large … \\par}; centred displayed maths: equation* or gather*). ' +
-    'A row at the left edge stays at the left edge: displayed maths there as \\noindent$\\displaystyle …$ on a line of its own (never equation*, align* or \\[…\\], which centre it). ' +
-    'An indented row gets \\hspace*{…\\linewidth} before it (the fraction given); a row at the right edge \\hfill before it. ' +
-    'Keep the empty space: empty space above a row of more than about 3% of the page height becomes \\vspace{…\\textheight} (that fraction, roughly; leave out the first one).\n' +
-    'Drawings (sketches, diagrams, graphs, plots, geometric figures): redraw each as vector graphics in TikZ, in its place and at its size: ' +
+    'Layout, one to one: the measurements after the picture come from the page itself: trust them over your impression of the picture. ' +
+    'Write the page as its rows, in order, each as \\wbgap{G} then \\wbrow{H}{…} with that row\'s gap G and height H exactly as measured (in cm, e.g. \\wbgap{1.2cm}\\wbrow{0.9cm}{…}): ' +
+    'these place each row exactly where it was. Several rows that belong together (the lines of a list or a table) may share one \\wbrow spanning them, then its height runs from the top of the first to the bottom of the last and the gaps between them are inside it. ' +
+    'Inside a row: centred: {\\centering … \\par}; at the left edge: nothing before it; indented: \\hspace*{…cm} before it; at the right edge: \\hfill before it. ' +
+    'Displayed maths stays where it is: \\noindent$\\displaystyle …$ (never equation*, align*, gather* or \\[…\\], which add space and centre it); centred maths inside {\\centering … \\par}. ' +
+    'Size: writing keeps its size: a line of letters as {\\fontsize{S}{1.2S}\\selectfont …} with the size S measured for it (the size of maths follows the letters around it; for a row of maths alone, choose S so its letters are as tall as the written ones). ' +
+    'Headings are written that way too, bold if they were underlined, never \\section.\n' +
+    'Colour: writing and drawing in colour keep it, by the colour names given (wbFF3B30 and so on, already defined): \\textcolor{wbFF3B30}{…} (also around maths), and in TikZ \\draw[wbFF3B30] or \\node[text=wbFF3B30]. Plain ink is black: no colour for it.\n' +
+    'Drawings (sketches, diagrams, graphs, plots, geometric figures): redraw each as vector graphics in TikZ, in its place and at its size, as the whole content of its row (\\wbrow{H}{…}, nothing before the picture): ' +
     '\\noindent\\begin{tikzpicture}[x=1cm,y=1cm] \\useasboundingbox (0,0) rectangle (W,H); with the W and H measured for it, then the drawing, in the coordinates of its strokes as measured. ' +
     'Draw it clean, the way it was meant, not the wobble of the hand: a straight line straight, a round shape as a circle or an ellipse, arrows with -{Stealth}, ' +
     'axes as arrows with their labels, a curve that is the graph of a function as \\draw[domain=…,samples=100,smooth] plot (\\x,{…}); scaled and shifted to where and how big it was drawn ' +
@@ -12258,7 +12261,7 @@ UNDO. The arrows at the top right, Ctrl Z / Ctrl Shift Z (Ctrl Y), two-finger ta
 TEXT. Text tool, tap where it goes; a small bar sets font, size, colour. Double-tap a text to edit it. Maths: LaTeX between $ signs.
 AI (needs the user's own key, Settings → AI: Gemini (free tier), OpenAI, Claude, or any OpenAI-compatible server; the key stays in this browser). Select handwriting → AI in the selection bar → "Tidy up handwriting" (typed text with typeset maths), "Solve, showing the steps" (checked on the device: ✓ or ⚠), "Plot as a graph". Graphs: double-tap to explore (drag, zoom); "Functions" edits them.
 SHEETS. Menu → New sheet… (Alt N): A, B and North American paper sizes, slides, upright or sideways; or "Choose PDF…" to write on a PDF (each PDF page becomes a page). "+" above the top page and below the bottom page adds pages; a bin appears beside it while that end page is empty. Beside every page there is a handle: the grip (up-down arrow) drags the page with everything on it to another place in the sheet (lines running off the page are cut at its edge, the part off it is removed), then delete this page, add a page above, add a page below. The handles sit on the side with fewer panels docked. The left-right arrow button beside undo/redo locks sideways scrolling so the sheet stays centred (zoom still works); with LaTeX pages beside the sheet it opens a menu: centre the sheet, the LaTeX pages, or both, or unlock. Outside the pages is tinted scrap space, never exported.
-LATEX EXPORT (sheets only). Export… → LaTeX: the AI reads each page and writes LaTeX. Choose ".tex file" (the LaTeX source) or "PDF" (compiled by the free YtoTech LaTeX service, which receives only the LaTeX text). The compiled pages then show to the right of each sheet page, to compare side by side; they can be drawn on (notes), but only the sheet's own pages are read for LaTeX. The AI keeps the layout (centred or left, indents, empty space) and redraws drawings as TikZ vector graphics. A page changed since shows its LaTeX page faded with "Changed"; exporting again re-reads only the changed pages (the rest is reused), then compiles it all. Opening that PDF (or .tex) with "Open from…" gives back the editable sheet with its LaTeX pages beside it. The page handles move, delete and insert the LaTeX pages along with their sheet pages.
+LATEX EXPORT (sheets only). Export… → LaTeX: the AI reads each page and writes LaTeX. Choose ".tex file" (the LaTeX source) or "PDF" (compiled by the free YtoTech LaTeX service, which receives only the LaTeX text). The compiled pages then show to the right of each sheet page, to compare side by side; they can be drawn on (notes), but only the sheet's own pages are read for LaTeX. The AI keeps the layout one to one (each row at its measured place and size), keeps coloured ink's colours, and redraws drawings as TikZ vector graphics. A page changed since shows its LaTeX page faded with "Changed"; exporting again re-reads only the changed pages (the rest is reused), then compiles it all. Opening that PDF (or .tex) with "Open from…" gives back the editable sheet with its LaTeX pages beside it. The page handles move, delete and insert the LaTeX pages along with their sheet pages.
 BOARDS INSIDE BOARDS. Select one closed shape → "Add hierarchical…" → an infinite board, a sheet or a PDF. What is drawn on it stays on it. Enter it with "Enter" in its style bar or three taps; Z goes up a level.
 FILES (the menu, top left). New board (Shift N), New sheet… (Alt N), Gallery (Ctrl G: the app's own file browser, folders, backups), Save to gallery / Save to "file" (Ctrl S), Save as… (Ctrl Shift S, a .whtbd file), Open from… (Ctrl O: a .whtbd file or any export of one), Stickers… (Ctrl M), Copy, Paste, Export… (Ctrl E), Import… (Ctrl I: a picture or PDF pages as pictures), Share link… (Ctrl L), Open share link… (Shift L), Study buddy (Ctrl B), Settings… (Ctrl P).
 EXPORT. Menu → Export… (Ctrl E): PNG, JPEG, WebP, BMP, SVG, PDF or (on a sheet) LaTeX; scale 1×, 2×, 4×; background: the board's colour, white or transparent; with or without the canvas pattern. A sheet exports exactly its pages (a PDF at the real paper size). A PDF can include every board inside boards ("Include hierarchical sheets", order by dragging). Every export carries the editable board inside: "Open from…" gives it back; "Import…" only places it as a picture.
@@ -13871,7 +13874,8 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
       const b = WB.boundsOf(s);
       if (!(b.x1 > p.x && b.x0 < p.x + p.w && b.y1 > p.y && b.y0 < p.y + p.h)) continue;
       const q = s.points || (s.rings && s.rings[0]) || [s.x, s.y], n = q.length;
-      // (Not its colour: the AI reads every page in dark ink, so a recolour, or the ink changing with the board's colour, changes nothing.)
+      // (Plain ink's colour doesn't count: black, white or grey is black in the document, so the ink changing with the board's colour changes nothing.)
+      if (texColour(s.color)) parts.push(texColour(s.color));
       parts.push(s.tool, (+(s.width || 0)).toFixed(3), s.text || '', s.src ? s.src.length : '', s.w ? R2(s.w) + 'x' + R2(s.h) : '',
         n + ':' + X(q[0]) + ',' + Y(q[1]) + ',' + X(q[n - 2]) + ',' + Y(q[n - 1]), s.erase ? s.erase.length : 0);
     }
@@ -13879,7 +13883,7 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     return p._fp;
   }
   WB.pageFingerprint = pageFingerprint;
-  /* On a dark board the LaTeX pages show dark too (light text on black), so the ink drawn on
+  /* On a dark board the LaTeX pages show dark too (light text on black, colours kept), so the ink drawn on
      them, which is light there (see "Ink that suits the board"), shows. Made once per picture. */
   const inverted = new WeakMap();
   function invertedOf(img) {
@@ -13891,7 +13895,11 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     g.drawImage(img, 0, 0);
     try {
       const d = g.getImageData(0, 0, cv.width, cv.height), a = d.data;
-      for (let i = 0; i < a.length; i += 4) { a[i] = 255 - a[i]; a[i + 1] = 255 - a[i + 1]; a[i + 2] = 255 - a[i + 2]; }
+      // Lightness turned over, hue and saturation kept: black ↔ white, and red stays red.
+      for (let i = 0; i < a.length; i += 4) {
+        const r = a[i], g = a[i + 1], b = a[i + 2], k = 255 - Math.max(r, g, b) - Math.min(r, g, b);
+        a[i] = r + k; a[i + 1] = g + k; a[i + 2] = b + k;
+      }
       g.putImageData(d, 0, 0);
     } catch (e) { return img; }
     inverted.set(img, cv);
@@ -17211,11 +17219,20 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
      with the compiled pages beside it again. */
   const LATEX_URL = 'https://latex.ytotech.com/builds/sync';
   let latexBusy = false;
-  /* A page as the AI reads it: its ink dark on white (white ink on a dark board still reads), the PDF page under it, no highlighters. */
+  /* An ink's colour for LaTeX: null for black, white or grey (plain ink: it is black in the
+     document, whatever the board's colour), else its hex in capitals ("FF3B30"). */
+  function texColour(c) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(c || ''));
+    if (!m) return null;
+    const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    return (Math.max(r, g, b) - Math.min(r, g, b)) / 255 < 0.18 ? null : m[1].toUpperCase();
+  }
+  /* A page as the AI reads it: on white, plain ink dark (white ink on a dark board still reads),
+     coloured ink in its colour, the PDF page under it, no highlighters. */
   async function latexPicture(p) {
     const on = (s) => { const b = WB.boundsOf(s); return b.x1 > p.x && b.x0 < p.x + p.w && b.y1 > p.y && b.y0 < p.y + p.h; };
     const items = doc.strokes.filter((s) => s.tool !== 'eraser' && !s.hl && on(s)).map((s) => (s.tool === 'pen' || s.tool === 'text' || s.tool === 'fill')
-      ? { ...s, color: '#111111', opacity: 1, _path: s._path, _opath: s._opath, _t: s._t } : s);
+      ? { ...s, color: texColour(s.color) ? s.color : '#111111', opacity: 1, _path: s._path, _opath: s._opath, _t: s._t } : s);
     if (!items.length && !p.src) return null;
     const scale = Math.min(3, 1600 / Math.max(p.w, p.h));
     const r = await WB.renderToCanvasAsync(items, { x: p.x, y: p.y, w: p.w, h: p.h }, scale, '#ffffff', [p], null);
@@ -17249,15 +17266,19 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
       } else rows.push({ x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, list: [b.s] });
     }
     const hs = rows.map((r) => r.y1 - r.y0).sort((a, b) => a - b), med = hs[hs.length >> 1];
-    const out = [`The text area (inside the margins) runs from ${Math.round(m / p.w * 1000) / 10}% to ${Math.round((1 - m / p.w) * 1000) / 10}% of the page's width and is ${f(tw * CM)} cm wide. Rows of ink, top to bottom:`];
-    let prev = p.y + m * 0.6;
+    const out = [`The text area (inside the margins) is ${f(tw * CM)} cm wide and ${f((p.h - 2 * m) * CM)} cm tall. Rows of ink, top to bottom (gap: the empty space above the row, from the top of the text area for the first):`];
+    let prev = p.y + m;
     rows.forEach((r, i) => {
       const a = (r.x0 - L) / tw, z = (L + tw - r.x1) / tw, c = ((r.x0 + r.x1) / 2 - L) / tw, h = r.y1 - r.y0;
-      const sits = a < 0.06 ? 'at the left edge' : z < 0.06 && a > 0.3 ? 'at the right edge' : Math.abs(c - 0.5) < 0.16 ? 'centred' : `indented by ${pc(a)} of the text width`;
+      const sits = a < 0.06 ? 'at the left edge' : z < 0.06 && a > 0.3 ? 'at the right edge' : Math.abs(c - 0.5) < 0.16 ? 'centred' : `indented by ${f(a * tw * CM)} cm`;
       const drawing = r.list.some((s) => s.tool === 'image' || s.tool === 'fill' || s.hier) || (h > 0.08 * p.h && (rows.length === 1 || h > 3 * med));
-      out.push(`Row ${i + 1}: from ${pc((r.y0 - p.y) / p.h)} to ${pc((r.y1 - p.y) / p.h)} of the page's height (empty space above it: ${pc(Math.max(0, r.y0 - prev) / p.h)}), across ${pc(Math.max(0, a))}–${pc(Math.min(1, 1 - z))} of the text width, ${sits}.` +
+      const cols = [...new Set(r.list.map((s) => texColour(s.color)).filter(Boolean))];
+      // (A line of handwriting is about as tall as the font size that matches it, a little less in capitals.)
+      out.push(`Row ${i + 1}: gap ${f(Math.max(0, r.y0 - prev) * CM)} cm, height ${f(h * CM)} cm, across ${pc(Math.max(0, a))}–${pc(Math.min(1, 1 - z))} of the text width, ${sits}.` +
+        (drawing ? '' : ` If it is one line of letters: about ${Math.round(h * 0.75 / 0.8)}pt.`) +
+        (cols.length ? ` Colours in it: ${cols.map((k) => 'wb' + k).join(', ')}${r.list.some((s) => !texColour(s.color) && s.tool !== 'image') ? ' and plain black' : ''}.` : '') +
         (drawing ? ` A drawing: W = ${f((r.x1 - L) * CM)}, H = ${f(h * CM)} (cm; x from the text area's left edge, y up from the drawing's bottom). Its parts:` : ''));
-      prev = r.y1;
+      prev = Math.max(prev, r.y1);
       if (!drawing) return;
       const X = (v) => f((clamp(v, p.x, p.x + p.w) - L) * CM), Y = (v) => f((r.y1 - clamp(v, p.y, p.y + p.h)) * CM), lines = [];   // (clipped to the page)
       // Simplify the strokes, more and more until they are a reasonable amount to read.
@@ -17266,13 +17287,13 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
         let n = 0;
         for (const s of r.list) {
           const b = WB.boundsOf(s);
-          if (s.tool === 'text') lines.push(`text "${String(s.text || '').slice(0, 200)}" centred at (${X((b.x0 + b.x1) / 2)},${Y((b.y0 + b.y1) / 2)})`);
+          if (s.tool === 'text') lines.push(`text ${texColour(s.color) ? `in wb${texColour(s.color)} ` : ''}"${String(s.text || '').slice(0, 200)}" centred at (${X((b.x0 + b.x1) / 2)},${Y((b.y0 + b.y1) / 2)})`);
           else if (s.points && s.points.length >= 2) {
             const pairs = [];
             for (let j = 0; j < s.points.length; j += 2) pairs.push([s.points[j], s.points[j + 1]]);
             const kept = pairs.length > 2 ? WB.rdp(pairs, eps) : pairs;
             n += kept.length;
-            lines.push((s.closed ? 'closed stroke ' : 'stroke ') + kept.map((q) => `(${X(q[0])},${Y(q[1])})`).join(' '));
+            lines.push((s.closed ? 'closed stroke ' : 'stroke ') + (texColour(s.color) ? `in wb${texColour(s.color)} ` : '') + kept.map((q) => `(${X(q[0])},${Y(q[1])})`).join(' '));
           } else lines.push(`${s.tool === 'image' ? 'a picture' : 'a filled shape'} from (${X(b.x0)},${Y(b.y1)}) to (${X(b.x1)},${Y(b.y0)})`);
         }
         if (n < 900) break;
@@ -17281,7 +17302,7 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     });
     return out.join('\n');
   }
-  const LATEX_V = 'v2:';                // (pages read by an older version of the reader are read again, see exportLatex)
+  const LATEX_V = 'v3:';                // (pages read by an older version of the reader are read again, see exportLatex)
   /* The document around the pages: the paper size of the sheet, and fonts for the scripts in it. */
   function latexDocument(pages) {
     const all = pages.map((p) => p.tex || '').join('\n');
@@ -17300,7 +17321,13 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     }
     head.push('\\usepackage{amsmath,amssymb}', '\\usepackage{xcolor}', '\\usepackage{adjustbox}', '\\usepackage{tikz}', '\\usetikzlibrary{arrows.meta,calc}',
       `\\usepackage[paperwidth=${pt(P.w)},paperheight=${pt(P.h)},margin=${pt(margin)}]{geometry}`,
-      '\\pagestyle{empty}', '\\setlength{\\parindent}{0pt}', '\\setlength{\\parskip}{0.5em}', '');
+      '\\pagestyle{empty}', '\\setlength{\\parindent}{0pt}', '\\setlength{\\parskip}{0pt}',
+      // A row of the page at its measured height, and the empty space between rows, exactly (see latexLayout).
+      '\\newcommand{\\wbgap}[1]{\\par\\vspace*{#1}\\nointerlineskip}',
+      '\\newcommand{\\wbrow}[2]{\\par\\nointerlineskip\\noindent\\parbox[b][#1][c]{\\linewidth}{#2}\\par\\nointerlineskip}');
+    // The ink's colours, by the names the AI was given (wbFF3B30).
+    for (const k of new Set(all.match(/\bwb[0-9A-F]{6}\b/g) || [])) head.push(`\\definecolor{${k}}{HTML}{${k.slice(2)}}`);
+    head.push('');
     const body = pages.map((p, i) => [
       `% ---- Whiteboard page ${i + 1} ----`,
       '\\noindent\\begin{adjustbox}{max totalsize={\\textwidth}{\\textheight},valign=t}',

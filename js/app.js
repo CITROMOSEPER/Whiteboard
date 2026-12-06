@@ -651,7 +651,8 @@
       const b = WB.boundsOf(s);
       if (!(b.x1 > p.x && b.x0 < p.x + p.w && b.y1 > p.y && b.y0 < p.y + p.h)) continue;
       const q = s.points || (s.rings && s.rings[0]) || [s.x, s.y], n = q.length;
-      // (Not its colour: the AI reads every page in dark ink, so a recolour, or the ink changing with the board's colour, changes nothing.)
+      // (Plain ink's colour doesn't count: black, white or grey is black in the document, so the ink changing with the board's colour changes nothing.)
+      if (texColour(s.color)) parts.push(texColour(s.color));
       parts.push(s.tool, (+(s.width || 0)).toFixed(3), s.text || '', s.src ? s.src.length : '', s.w ? R2(s.w) + 'x' + R2(s.h) : '',
         n + ':' + X(q[0]) + ',' + Y(q[1]) + ',' + X(q[n - 2]) + ',' + Y(q[n - 1]), s.erase ? s.erase.length : 0);
     }
@@ -659,7 +660,7 @@
     return p._fp;
   }
   WB.pageFingerprint = pageFingerprint;
-  /* On a dark board the LaTeX pages show dark too (light text on black), so the ink drawn on
+  /* On a dark board the LaTeX pages show dark too (light text on black, colours kept), so the ink drawn on
      them, which is light there (see "Ink that suits the board"), shows. Made once per picture. */
   const inverted = new WeakMap();
   function invertedOf(img) {
@@ -671,7 +672,11 @@
     g.drawImage(img, 0, 0);
     try {
       const d = g.getImageData(0, 0, cv.width, cv.height), a = d.data;
-      for (let i = 0; i < a.length; i += 4) { a[i] = 255 - a[i]; a[i + 1] = 255 - a[i + 1]; a[i + 2] = 255 - a[i + 2]; }
+      // Lightness turned over, hue and saturation kept: black ↔ white, and red stays red.
+      for (let i = 0; i < a.length; i += 4) {
+        const r = a[i], g = a[i + 1], b = a[i + 2], k = 255 - Math.max(r, g, b) - Math.min(r, g, b);
+        a[i] = r + k; a[i + 1] = g + k; a[i + 2] = b + k;
+      }
       g.putImageData(d, 0, 0);
     } catch (e) { return img; }
     inverted.set(img, cv);
@@ -3991,11 +3996,20 @@
      with the compiled pages beside it again. */
   const LATEX_URL = 'https://latex.ytotech.com/builds/sync';
   let latexBusy = false;
-  /* A page as the AI reads it: its ink dark on white (white ink on a dark board still reads), the PDF page under it, no highlighters. */
+  /* An ink's colour for LaTeX: null for black, white or grey (plain ink: it is black in the
+     document, whatever the board's colour), else its hex in capitals ("FF3B30"). */
+  function texColour(c) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(c || ''));
+    if (!m) return null;
+    const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    return (Math.max(r, g, b) - Math.min(r, g, b)) / 255 < 0.18 ? null : m[1].toUpperCase();
+  }
+  /* A page as the AI reads it: on white, plain ink dark (white ink on a dark board still reads),
+     coloured ink in its colour, the PDF page under it, no highlighters. */
   async function latexPicture(p) {
     const on = (s) => { const b = WB.boundsOf(s); return b.x1 > p.x && b.x0 < p.x + p.w && b.y1 > p.y && b.y0 < p.y + p.h; };
     const items = doc.strokes.filter((s) => s.tool !== 'eraser' && !s.hl && on(s)).map((s) => (s.tool === 'pen' || s.tool === 'text' || s.tool === 'fill')
-      ? { ...s, color: '#111111', opacity: 1, _path: s._path, _opath: s._opath, _t: s._t } : s);
+      ? { ...s, color: texColour(s.color) ? s.color : '#111111', opacity: 1, _path: s._path, _opath: s._opath, _t: s._t } : s);
     if (!items.length && !p.src) return null;
     const scale = Math.min(3, 1600 / Math.max(p.w, p.h));
     const r = await WB.renderToCanvasAsync(items, { x: p.x, y: p.y, w: p.w, h: p.h }, scale, '#ffffff', [p], null);
@@ -4029,15 +4043,19 @@
       } else rows.push({ x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, list: [b.s] });
     }
     const hs = rows.map((r) => r.y1 - r.y0).sort((a, b) => a - b), med = hs[hs.length >> 1];
-    const out = [`The text area (inside the margins) runs from ${Math.round(m / p.w * 1000) / 10}% to ${Math.round((1 - m / p.w) * 1000) / 10}% of the page's width and is ${f(tw * CM)} cm wide. Rows of ink, top to bottom:`];
-    let prev = p.y + m * 0.6;
+    const out = [`The text area (inside the margins) is ${f(tw * CM)} cm wide and ${f((p.h - 2 * m) * CM)} cm tall. Rows of ink, top to bottom (gap: the empty space above the row, from the top of the text area for the first):`];
+    let prev = p.y + m;
     rows.forEach((r, i) => {
       const a = (r.x0 - L) / tw, z = (L + tw - r.x1) / tw, c = ((r.x0 + r.x1) / 2 - L) / tw, h = r.y1 - r.y0;
-      const sits = a < 0.06 ? 'at the left edge' : z < 0.06 && a > 0.3 ? 'at the right edge' : Math.abs(c - 0.5) < 0.16 ? 'centred' : `indented by ${pc(a)} of the text width`;
+      const sits = a < 0.06 ? 'at the left edge' : z < 0.06 && a > 0.3 ? 'at the right edge' : Math.abs(c - 0.5) < 0.16 ? 'centred' : `indented by ${f(a * tw * CM)} cm`;
       const drawing = r.list.some((s) => s.tool === 'image' || s.tool === 'fill' || s.hier) || (h > 0.08 * p.h && (rows.length === 1 || h > 3 * med));
-      out.push(`Row ${i + 1}: from ${pc((r.y0 - p.y) / p.h)} to ${pc((r.y1 - p.y) / p.h)} of the page's height (empty space above it: ${pc(Math.max(0, r.y0 - prev) / p.h)}), across ${pc(Math.max(0, a))}–${pc(Math.min(1, 1 - z))} of the text width, ${sits}.` +
+      const cols = [...new Set(r.list.map((s) => texColour(s.color)).filter(Boolean))];
+      // (A line of handwriting is about as tall as the font size that matches it, a little less in capitals.)
+      out.push(`Row ${i + 1}: gap ${f(Math.max(0, r.y0 - prev) * CM)} cm, height ${f(h * CM)} cm, across ${pc(Math.max(0, a))}–${pc(Math.min(1, 1 - z))} of the text width, ${sits}.` +
+        (drawing ? '' : ` If it is one line of letters: about ${Math.round(h * 0.75 / 0.8)}pt.`) +
+        (cols.length ? ` Colours in it: ${cols.map((k) => 'wb' + k).join(', ')}${r.list.some((s) => !texColour(s.color) && s.tool !== 'image') ? ' and plain black' : ''}.` : '') +
         (drawing ? ` A drawing: W = ${f((r.x1 - L) * CM)}, H = ${f(h * CM)} (cm; x from the text area's left edge, y up from the drawing's bottom). Its parts:` : ''));
-      prev = r.y1;
+      prev = Math.max(prev, r.y1);
       if (!drawing) return;
       const X = (v) => f((clamp(v, p.x, p.x + p.w) - L) * CM), Y = (v) => f((r.y1 - clamp(v, p.y, p.y + p.h)) * CM), lines = [];   // (clipped to the page)
       // Simplify the strokes, more and more until they are a reasonable amount to read.
@@ -4046,13 +4064,13 @@
         let n = 0;
         for (const s of r.list) {
           const b = WB.boundsOf(s);
-          if (s.tool === 'text') lines.push(`text "${String(s.text || '').slice(0, 200)}" centred at (${X((b.x0 + b.x1) / 2)},${Y((b.y0 + b.y1) / 2)})`);
+          if (s.tool === 'text') lines.push(`text ${texColour(s.color) ? `in wb${texColour(s.color)} ` : ''}"${String(s.text || '').slice(0, 200)}" centred at (${X((b.x0 + b.x1) / 2)},${Y((b.y0 + b.y1) / 2)})`);
           else if (s.points && s.points.length >= 2) {
             const pairs = [];
             for (let j = 0; j < s.points.length; j += 2) pairs.push([s.points[j], s.points[j + 1]]);
             const kept = pairs.length > 2 ? WB.rdp(pairs, eps) : pairs;
             n += kept.length;
-            lines.push((s.closed ? 'closed stroke ' : 'stroke ') + kept.map((q) => `(${X(q[0])},${Y(q[1])})`).join(' '));
+            lines.push((s.closed ? 'closed stroke ' : 'stroke ') + (texColour(s.color) ? `in wb${texColour(s.color)} ` : '') + kept.map((q) => `(${X(q[0])},${Y(q[1])})`).join(' '));
           } else lines.push(`${s.tool === 'image' ? 'a picture' : 'a filled shape'} from (${X(b.x0)},${Y(b.y1)}) to (${X(b.x1)},${Y(b.y0)})`);
         }
         if (n < 900) break;
@@ -4061,7 +4079,7 @@
     });
     return out.join('\n');
   }
-  const LATEX_V = 'v2:';                // (pages read by an older version of the reader are read again, see exportLatex)
+  const LATEX_V = 'v3:';                // (pages read by an older version of the reader are read again, see exportLatex)
   /* The document around the pages: the paper size of the sheet, and fonts for the scripts in it. */
   function latexDocument(pages) {
     const all = pages.map((p) => p.tex || '').join('\n');
@@ -4080,7 +4098,13 @@
     }
     head.push('\\usepackage{amsmath,amssymb}', '\\usepackage{xcolor}', '\\usepackage{adjustbox}', '\\usepackage{tikz}', '\\usetikzlibrary{arrows.meta,calc}',
       `\\usepackage[paperwidth=${pt(P.w)},paperheight=${pt(P.h)},margin=${pt(margin)}]{geometry}`,
-      '\\pagestyle{empty}', '\\setlength{\\parindent}{0pt}', '\\setlength{\\parskip}{0.5em}', '');
+      '\\pagestyle{empty}', '\\setlength{\\parindent}{0pt}', '\\setlength{\\parskip}{0pt}',
+      // A row of the page at its measured height, and the empty space between rows, exactly (see latexLayout).
+      '\\newcommand{\\wbgap}[1]{\\par\\vspace*{#1}\\nointerlineskip}',
+      '\\newcommand{\\wbrow}[2]{\\par\\nointerlineskip\\noindent\\parbox[b][#1][c]{\\linewidth}{#2}\\par\\nointerlineskip}');
+    // The ink's colours, by the names the AI was given (wbFF3B30).
+    for (const k of new Set(all.match(/\bwb[0-9A-F]{6}\b/g) || [])) head.push(`\\definecolor{${k}}{HTML}{${k.slice(2)}}`);
+    head.push('');
     const body = pages.map((p, i) => [
       `% ---- Whiteboard page ${i + 1} ----`,
       '\\noindent\\begin{adjustbox}{max totalsize={\\textwidth}{\\textheight},valign=t}',
