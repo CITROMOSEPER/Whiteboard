@@ -6,7 +6,13 @@ Tutorials and an overview: **https://citromoseper.github.io/Whiteboard-site/**
 
 A fast, free whiteboard for pen, touch and mouse that runs in your browser. Nothing to download, no account. It borrows the best ideas from Procreate (shapes that snap clean, colours you drag into a shape to fill it) and wraps them in a calm, glass-style interface.
 
-**New: a study buddy.** Nova sits in the corner of the board and chats with you about what's on it: it points things out with its own laser pointer, writes hints and steps beside your work, and draws arrows, circles and graphs. See [Study buddy](#study-buddy).
+**New:**
+- **LaTeX export.** A sheet becomes a LaTeX document, one to one: your writing typeset where you wrote it and as big, graphs redrawn like a textbook's (straight axes, the exact curve of the function written beside them), circles as circles, pictures as themselves, colours kept. The compiled pages show beside the sheet's, and only changed pages are read again. See [LaTeX](#latex).
+- **Pages you can rearrange.** Every page of a sheet has a handle: drag it to move the page with everything on it, or delete it, or add a page above or below. A button beside undo locks sideways scrolling, for a calmer, PDF-like feel. See [Sheets and PDFs](#sheets-and-pdfs).
+- **Copy and paste.** Ctrl C puts a picture of the selection on the clipboard for any other app, and pasting it back into Whiteboard gives the objects themselves. Double-tap an empty spot to paste there. See [Selecting and changing things](#selecting-and-changing-things).
+- **Ink that suits the board.** Turn the board dark and black ink turns white, so it stays readable (and back again). See [Drawing](#drawing).
+
+**A study buddy.** Nova sits in the corner of the board and chats with you about what's on it: it points things out with its own laser pointer, writes hints and steps beside your work, and draws arrows, circles and graphs. See [Study buddy](#study-buddy).
 
 **AI for handwriting.** Select what you wrote and tidy it into typed text with proper maths, solve an equation with the steps shown, or turn a function into a graph you can explore. It uses your own API key, which [never leaves your device](#your-api-key-is-safe).
 
