@@ -663,24 +663,47 @@
   /* On a dark board the LaTeX pages show dark too (light text on black, colours kept), so the ink drawn on
      them, which is light there (see "Ink that suits the board"), shows. Made once per picture. */
   const inverted = new WeakMap();
-  function invertedOf(img) {
-    let cv = inverted.get(img);
-    if (cv) return cv;
-    cv = document.createElement('canvas');
+  /* keep: where the page's pictures are (corner lists, as fractions of the page): they stay as they
+     are, a photo shown inverted would look wrong. */
+  function invertedOf(img, keep) {
+    const key = keep.map((q) => q.map((v) => v.toFixed(3)).join(',')).join(';'), had = inverted.get(img);
+    if (had && had.key === key) return had.cv;
+    const cv = document.createElement('canvas');
     cv.width = img.naturalWidth; cv.height = img.naturalHeight;
     const g = cv.getContext('2d');
     g.drawImage(img, 0, 0);
     try {
       const d = g.getImageData(0, 0, cv.width, cv.height), a = d.data;
+      let m = null;
+      if (keep.length) {
+        const mc = document.createElement('canvas'); mc.width = cv.width; mc.height = cv.height;
+        const mg = mc.getContext('2d');
+        mg.fillStyle = '#000';
+        for (const q of keep) { mg.beginPath(); for (let i = 0; i < q.length; i += 2) mg.lineTo(q[i] * cv.width, q[i + 1] * cv.height); mg.fill(); }
+        m = mg.getImageData(0, 0, cv.width, cv.height).data;
+      }
       // Lightness turned over, hue and saturation kept: black ↔ white, and red stays red.
       for (let i = 0; i < a.length; i += 4) {
+        if (m && m[i + 3] > 127) continue;
         const r = a[i], g = a[i + 1], b = a[i + 2], k = 255 - Math.max(r, g, b) - Math.min(r, g, b);
         a[i] = r + k; a[i + 1] = g + k; a[i + 2] = b + k;
       }
       g.putImageData(d, 0, 0);
     } catch (e) { return img; }
-    inverted.set(img, cv);
+    inverted.set(img, { key, cv });
     return cv;
+  }
+  /* Where a page's pictures (and graphs) are, as corner lists in fractions of the page (see invertedOf). */
+  function picturesOn(p) {
+    const out = [];
+    for (const s of doc.strokes) {
+      if (s.tool !== 'image' && s.tool !== 'plot') continue;
+      const b = WB.boundsOf(s);
+      if (!(b.x1 > p.x && b.x0 < p.x + p.w && b.y1 > p.y && b.y0 < p.y + p.h)) continue;
+      const c = WB.corners(s);
+      out.push(c.map((v, i) => (i % 2 ? (v - p.y) / p.h : (v - p.x) / p.w)));
+    }
+    return out;
   }
   function paintPreviews(c, x0, y0, x1, y1) {
     const z = view.zoom, dark = isDark(canvasColor());
@@ -693,7 +716,7 @@
         const img = WB.imageOf(r.q);
         c.fillStyle = dark ? '#000000' : '#ffffff'; c.globalAlpha = 1;
         c.fillRect(r.x, r.y, r.w, r.h);
-        if (img.complete && img.naturalWidth) { c.globalAlpha = stale ? 0.35 : 1; c.drawImage(dark ? invertedOf(img) : img, r.x, r.y, r.w, r.h); c.globalAlpha = 1; }
+        if (img.complete && img.naturalWidth) { c.globalAlpha = stale ? 0.35 : 1; c.drawImage(dark ? invertedOf(img, picturesOn(p)) : img, r.x, r.y, r.w, r.h); c.globalAlpha = 1; }
         c.lineWidth = 1 / z; c.strokeStyle = dark ? 'rgba(255, 255, 255, 0.28)' : 'rgba(0, 0, 0, 0.22)';
         c.strokeRect(r.x, r.y, r.w, r.h);
         // A small tag above it: "LaTeX", or that the page was changed since.
@@ -4082,7 +4105,7 @@
     };
     const big = (it) => {
       const w = it.x1 - it.x0, h = it.y1 - it.y0;
-      return it.s.tool === 'image' || it.s.tool === 'fill' || !!it.s.hier || h > 3 * letter || (w > 3 * letter && h > 1.8 * letter);
+      return it.s.tool === 'image' || it.s.tool === 'plot' || it.s.tool === 'fill' || !!it.s.hier || h > 3 * letter || (w > 3 * letter && h > 1.8 * letter);
     };
     const blocks = cluster(items);
     for (const b of blocks) {
@@ -4240,7 +4263,16 @@
     const thin = (P, k) => { if (P.length <= k) return P; const out = []; for (let i = 0; i < k; i++) out.push(P[Math.round((i * (P.length - 1)) / (k - 1))]); return out; };
     const one = (s) => {
       const b = WB.boundsOf(s);
-      if (s.tool === 'image' || s.hier) return `\\draw[gray] ${pt([b.x0, b.y0])} rectangle ${pt([b.x1, b.y1])};`;
+      // A picture goes in as itself (an image file next to the .tex, see latexAsset), at its place,
+      // size and turn; a graph or a hierarchical item, as a picture of it.
+      if (s.tool === 'image' || s.tool === 'plot' || s.hier) {
+        const a = latexAsset(s), op = (s.opacity ?? 1) < 0.99 ? `,opacity=${(+s.opacity).toFixed(2)}` : '';
+        if (a.turned) {
+          const deg = -((s.rot || 0) * 180) / Math.PI;
+          return `\\node[inner sep=0${Math.abs(deg) > 0.01 ? `,rotate=${deg.toFixed(2)}` : ''}${op}] at ${pt([s.x + s.w / 2, s.y + s.h / 2])} {\\includegraphics[width=${f(Math.abs(s.w) * LCM)}cm,height=${f(Math.abs(s.h) * LCM)}cm]{${a.name}}};`;
+        }
+        return `\\node[inner sep=0${op}] at ${pt([(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2])} {\\includegraphics[width=${f((b.x1 - b.x0) * LCM)}cm,height=${f((b.y1 - b.y0) * LCM)}cm]{${a.name}}};`;
+      }
       if (s.tool === 'fill' && s.rings && s.rings[0]) {
         const P = WB.rdp(pairs(s.rings[0]), Math.max(b.x1 - b.x0, b.y1 - b.y0) * 0.004);
         return `\\fill[${style(s, true)}] ${P.map(pt).join(' -- ')} -- cycle;`;
@@ -4321,6 +4353,69 @@
         return `\\node[inner sep=0] at ${pt([(bx.x0 + bx.x1) / 2, (bx.y0 + bx.y1) / 2])} {\\adjustbox{totalheight=${f(h * LCM)}cm,max width=${f(Math.max(w * 1.6, h) * LCM)}cm}{${col ? `\\textcolor{${col}}{${line}}` : line}}};`;
       },
     };
+  }
+  /* The image file a picture (or a graph, or a hierarchical item) is in the LaTeX: { name, turned
+     (placed with its own turn), data() → base64 }. A picture as it is (its PNG or JPEG), named after
+     its content, so the same picture is the same file every time; anything else (an erased-on
+     picture too) as a PNG of it as drawn. */
+  function latexAsset(s) {
+    const m = s.tool === 'image' && !s.erase && /^data:image\/(png|jpe?g);base64,/i.exec(s.src || '');
+    if (m) return { name: `wbimg-${fingerprint(s.src)}.${/png/i.test(m[1]) ? 'png' : 'jpg'}`, turned: true, data: async () => s.src.slice(s.src.indexOf(',') + 1) };
+    const key = JSON.stringify(s, (k, v) => (k[0] === '_' ? undefined : v));
+    return {
+      name: `wbobj-${fingerprint(key)}.png`, turned: false,
+      data: async () => {
+        const b = WB.boundsOf(s), w = Math.max(1, b.x1 - b.x0), h = Math.max(1, b.y1 - b.y0);
+        const r = await WB.renderToCanvasAsync([s], { x: b.x0, y: b.y0, w, h }, Math.min(4, 2400 / Math.max(w, h)), null, null, null);
+        const u = r.canvas.toDataURL('image/png');
+        return u.slice(u.indexOf(',') + 1);
+      },
+    };
+  }
+  /* The image files a document needs, from the sheet's objects: [{ name, data (base64) }]. */
+  async function latexAssets(tex) {
+    const want = new Set(tex.match(/wb(?:img|obj)-[a-z0-9]+\.(?:png|jpg)/g) || []), out = [];
+    for (const s of doc.strokes) {
+      if (!want.size) break;
+      if (s.tool !== 'image' && s.tool !== 'plot' && !s.hier) continue;
+      const a = latexAsset(s);
+      if (want.delete(a.name)) out.push({ name: a.name, data: await a.data() });
+    }
+    return out;
+  }
+  const hasLatexPictures = () => doc.strokes.some((s) => (s.tool === 'image' || s.tool === 'plot' || s.hier) && doc.pages.some((p) => {
+    const b = WB.boundsOf(s); return b.x1 > p.x && b.x0 < p.x + p.w && b.y1 > p.y && b.y0 < p.y + p.h;
+  }));
+  /* A .zip of these files, stored as they are (no compression: pictures are compressed already). */
+  const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function zipOf(files) {
+    const enc = new TextEncoder(), parts = [], dir = [];
+    let off = 0;
+    for (const f of files) {
+      const name = enc.encode(f.name), data = f.data;
+      let c = 0xffffffff;
+      for (let i = 0; i < data.length; i++) c = CRC_T[(c ^ data[i]) & 255] ^ (c >>> 8);
+      const crc = (c ^ 0xffffffff) >>> 0;
+      const head = new DataView(new ArrayBuffer(30));
+      head.setUint32(0, 0x04034b50, true); head.setUint16(4, 20, true); head.setUint16(6, 0x0800, true);
+      head.setUint32(14, crc, true); head.setUint32(18, data.length, true); head.setUint32(22, data.length, true); head.setUint16(26, name.length, true);
+      const cd = new DataView(new ArrayBuffer(46));
+      cd.setUint32(0, 0x02014b50, true); cd.setUint16(4, 20, true); cd.setUint16(6, 20, true); cd.setUint16(8, 0x0800, true);
+      cd.setUint32(16, crc, true); cd.setUint32(20, data.length, true); cd.setUint32(24, data.length, true); cd.setUint16(28, name.length, true); cd.setUint32(42, off, true);
+      parts.push(new Uint8Array(head.buffer), name, data);
+      dir.push(new Uint8Array(cd.buffer), name);
+      off += 30 + name.length + data.length;
+    }
+    const size = dir.reduce((a, d) => a + d.length, 0), end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, size, true); end.setUint32(16, off, true);
+    return new Blob([...parts, ...dir, new Uint8Array(end.buffer)], { type: 'application/zip' });
+  }
+  const b64bytes = (b) => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+  /* The LaTeX to save: the .tex alone, or (with pictures) a .zip of it and its image files, as Overleaf takes it. */
+  async function latexSource(tex, payload, base, assets) {
+    const text = tex + `\n% ${payload}\n`;
+    if (!assets.length) return { blob: new Blob([text], { type: 'application/x-tex' }), name: base + '.tex' };
+    return { blob: zipOf([{ name: base + '.tex', data: new TextEncoder().encode(text) }, ...assets.map((a) => ({ name: a.name, data: b64bytes(a.data) }))]), name: base + '.zip' };
   }
   /* A hand-drawn curve (P: board points) as the graph of one of these functions, the way it was
      drawn: the function stretched, shifted and scaled (v = A·f(k·u + φ) + c, with u, v measured
@@ -4424,7 +4519,7 @@
     }
     return false;
   }
-  const LATEX_V = 'v10:';                // (pages read by an older version of the reader are read again, see exportLatex)
+  const LATEX_V = 'v11:';                // (pages read by an older version of the reader are read again, see exportLatex)
   /* The document around the pages: the paper size of the sheet, and fonts for the scripts in it. */
   function latexDocument(pages) {
     const all = pages.map((p) => p.tex || '').join('\n');
@@ -4441,7 +4536,7 @@
       head.push(cyr ? '\\usepackage[T2A,T1]{fontenc}' : '\\usepackage[T1]{fontenc}', '\\usepackage[utf8]{inputenc}');
       if (!cyr) head.push('\\usepackage{lmodern}');
     }
-    head.push('\\usepackage{amsmath,amssymb}', '\\usepackage{xcolor}', '\\usepackage{adjustbox}', '\\usepackage{tikz}', '\\usetikzlibrary{arrows.meta,calc}',
+    head.push('\\usepackage{amsmath,amssymb}', '\\usepackage{xcolor}', '\\usepackage{adjustbox}', '\\usepackage{graphicx}', '\\usepackage{tikz}', '\\usetikzlibrary{arrows.meta,calc}',
       `\\usepackage[paperwidth=${pt(P.w)},paperheight=${pt(P.h)},margin=${pt(margin)}]{geometry}`,
       '\\pagestyle{empty}', '\\setlength{\\parindent}{0pt}', '\\setlength{\\parskip}{0pt}',
       // A row of the page at its measured height, and the empty space between rows, exactly (see latexLayout).
@@ -4466,9 +4561,10 @@
     const m = /^! (.+)$/m.exec(log || ''), l = /^l\.(\d+)/m.exec(log || '');
     return m ? m[1].trim() + (l ? ` (l. ${l[1]})` : '') : '';
   }
-  async function compileLatex(tex, engine) {
+  /* assets: the image files it needs ([{ name, data (base64) }], see latexAssets), sent along with it. */
+  async function compileLatex(tex, engine, assets) {
     const res = await fetch(LATEX_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ compiler: engine, resources: [{ main: true, content: tex }] }) });
+      body: JSON.stringify({ compiler: engine, resources: [{ main: true, content: tex }].concat((assets || []).map((a) => ({ path: a.name, file: a.data }))) }) });
     if (res.ok && /pdf/.test(res.headers.get('content-type') || '')) return new Uint8Array(await res.arrayBuffer());
     let log = '';
     try { const j = await res.json(); log = typeof j.logs === 'string' ? j.logs : JSON.stringify(j); } catch (e) {}
@@ -4487,8 +4583,10 @@
   async function exportLatex() {
     if (latexBusy || !doc.pages.length) return;
     if (!WB.ai.ready()) { closeSheets(); return toast(tr('tAiNoKey'), tr('aiSettingsMenu'), openAiSettings, 6000); }
-    const out = exp.latexOut, wantPdf = out !== 'tex', base = safeName();
-    const handle = await pickSave(base + (wantPdf ? '.pdf' : '.tex'), wantPdf ? 'PDF document' : 'LaTeX', wantPdf ? 'application/pdf' : 'application/x-tex', wantPdf ? 'pdf' : 'tex');
+    const out = exp.latexOut, wantPdf = out !== 'tex', base = safeName(), zip = !wantPdf && hasLatexPictures();
+    // (With pictures, the LaTeX source is a .zip: the .tex and the pictures' files.)
+    const handle = await pickSave(base + (wantPdf ? '.pdf' : zip ? '.zip' : '.tex'), wantPdf ? 'PDF document' : zip ? 'ZIP archive' : 'LaTeX',
+      wantPdf ? 'application/pdf' : zip ? 'application/zip' : 'application/x-tex', wantPdf ? 'pdf' : zip ? 'zip' : 'tex');
     if (handle === false) return;
     const btn = $('#btn-export'), pages = sortedPages();
     latexBusy = true; btn.disabled = true;
@@ -4510,18 +4608,21 @@
       const D = latexDocument(pages);
       tex = D.tex;
       const payload = await WB.boardPayload(WB.serialize(rootDoc(), rootView(), { noChats: true, noPreview: true }));
+      let assets = await latexAssets(tex);
       if (!wantPdf) {
-        await writeOut(handle, new Blob([tex, `\n% ${payload}\n`], { type: 'application/x-tex' }), base + '.tex');
+        const src = await latexSource(tex, payload, base, assets);
+        await writeOut(handle, src.blob, src.name);
       } else {
         btn.textContent = tr('latexCompiling');
         let pdf;
         try {
           // A snippet the AI wrote that LaTeX can't take is drawn as written instead, and it is compiled again.
           for (let tries = 0; ; tries++) {
-            try { pdf = await compileLatex(tex, D.engine); break; }
+            try { pdf = await compileLatex(tex, D.engine, assets); break; }
             catch (e) {
               if (tries >= 8 || !e.line || !latexMend(tex, e.line, pages)) throw e;
               tex = latexDocument(pages).tex;
+              assets = await latexAssets(tex);
               changed();
             }
           }
@@ -4529,7 +4630,8 @@
           // It didn't compile (or the service is out of reach): the .tex is still worth having.
           closeSheets();
           const msg = e instanceof TypeError ? tr('tLatexOffline') : tr('tLatexFail', { e: String(e.message).slice(0, 160) });
-          toast(msg, tr('latexSaveTex'), () => download(new Blob([tex, `\n% ${payload}\n`], { type: 'application/x-tex' }), base + '.tex'), 15000);
+          const src = await latexSource(tex, payload, base, assets);
+          toast(msg, tr('latexSaveTex'), () => download(src.blob, src.name), 15000);
           return;
         }
         // Its pages, to show beside the sheet's.
@@ -4540,7 +4642,7 @@
         await WB.loadImages([], pages.flatMap((p) => p.prev || []));
         changed(); invalidate();
         await writeOut(handle, pdfWithBoard(pdf, payload), base + '.pdf');
-        if (out === 'both') download(new Blob([tex, `\n% ${payload}\n`], { type: 'application/x-tex' }), base + '.tex');
+        if (out === 'both') { const src = await latexSource(tex, payload, base, assets); download(src.blob, src.name); }
       }
       closeSheets();
       if (wantPdf) fitView();

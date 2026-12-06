@@ -1580,7 +1580,7 @@
     "copy": "Copy", "mCopy": "Copy", "mPaste": "Paste", "tCopied": "Copied: paste it into any app, or back here", "tCopiedHere": "Copied: paste it here with Ctrl V", "tCut": "Cut",
     "tCopiedBoard": "A picture of the board is on the clipboard", "tCopyFail": "This browser doesn't allow copying here", "tPasted": "Pasted", "tPasteKeys": "Press Ctrl V (Cmd V on a Mac) to paste",
     "nLatex": "AI (your own key) reads each page and writes it as LaTeX. Pages that haven't changed since the last time are reused.", "latexOut": "Output", "latexTex": ".tex file", "latexBoth": "Both",
-    "latexNotePdf": "The PDF is compiled by the free YtoTech LaTeX service, which receives only the LaTeX text. Its pages then show beside the sheet.",
+    "latexNotePdf": "The PDF is compiled by the free YtoTech LaTeX service, which receives only the LaTeX text and the pictures on the sheet. Its pages then show beside the sheet.",
     "latexNoteTex": "The LaTeX source, to compile yourself (in Overleaf, for example). Open from… brings the sheet back from it.",
     "latexReading": "Reading page {n} of {t}…", "latexCompiling": "Compiling…", "latexShowing": "Laying out the pages…",
     "tLatexOffline": "The LaTeX service couldn't be reached", "tLatexFail": "LaTeX couldn't compile it: {e}", "latexSaveTex": "Save .tex", "tLatexDone": "LaTeX ready: {r} page(s) read, {k} reused"});
@@ -1591,7 +1591,7 @@
     "copy": "Másolás", "mCopy": "Másolás", "mPaste": "Beillesztés", "tCopied": "Másolva: beillesztheted bármelyik alkalmazásba, vagy ide vissza", "tCopiedHere": "Másolva: illeszd be itt Ctrl V-vel", "tCut": "Kivágva",
     "tCopiedBoard": "A tábla képe a vágólapon van", "tCopyFail": "Ez a böngésző itt nem engedi a másolást", "tPasted": "Beillesztve", "tPasteKeys": "Beillesztés: Ctrl V (Macen Cmd V)",
     "nLatex": "Az MI (a saját kulcsoddal) elolvassa az oldalakat, és LaTeX-be írja őket. A legutóbbi óta nem változott oldalakat újra felhasználja.", "latexOut": "Kimenet", "latexTex": ".tex fájl", "latexBoth": "Mindkettő",
-    "latexNotePdf": "A PDF-et a YtoTech ingyenes LaTeX-szolgáltatása fordítja le, amely csak a LaTeX-szöveget kapja meg. Az oldalai ezután a lap mellett jelennek meg.",
+    "latexNotePdf": "A PDF-et a YtoTech ingyenes LaTeX-szolgáltatása fordítja le, amely csak a LaTeX-szöveget és a lapon lévő képeket kapja meg. Az oldalai ezután a lap mellett jelennek meg.",
     "latexNoteTex": "A LaTeX-forrás, hogy magad fordítsd le (például az Overleafben). A Megnyitás… visszaadja belőle a lapot.",
     "latexReading": "{n}. oldal olvasása ({t})…", "latexCompiling": "Fordítás…", "latexShowing": "Az oldalak elrendezése…",
     "tLatexOffline": "A LaTeX-szolgáltatás nem érhető el", "tLatexFail": "A LaTeX nem tudta lefordítani: {e}", "latexSaveTex": ".tex mentése", "tLatexDone": "LaTeX kész: {r} oldal beolvasva, {k} újrahasznosítva"});
@@ -1602,7 +1602,7 @@
     "copy": "Kopieren", "mCopy": "Kopieren", "mPaste": "Einfügen", "tCopied": "Kopiert: in jede App einfügen oder hier zurück", "tCopiedHere": "Kopiert: hier mit Strg V einfügen", "tCut": "Ausgeschnitten",
     "tCopiedBoard": "Ein Bild der Tafel ist in der Zwischenablage", "tCopyFail": "Dieser Browser erlaubt hier kein Kopieren", "tPasted": "Eingefügt", "tPasteKeys": "Zum Einfügen Strg V drücken (Mac: Cmd V)",
     "nLatex": "Die KI (dein eigener Schlüssel) liest jede Seite und schreibt sie als LaTeX. Seiten, die sich seit dem letzten Mal nicht geändert haben, werden wiederverwendet.", "latexOut": "Ausgabe", "latexTex": ".tex-Datei", "latexBoth": "Beides",
-    "latexNotePdf": "Das PDF wird vom kostenlosen LaTeX-Dienst von YtoTech erstellt, der nur den LaTeX-Text erhält. Seine Seiten erscheinen dann neben dem Blatt.",
+    "latexNotePdf": "Das PDF wird vom kostenlosen LaTeX-Dienst von YtoTech erstellt, der nur den LaTeX-Text und die Bilder auf dem Blatt erhält. Seine Seiten erscheinen dann neben dem Blatt.",
     "latexNoteTex": "Der LaTeX-Quelltext zum selbst Kompilieren (zum Beispiel in Overleaf). Öffnen von… holt das Blatt daraus zurück.",
     "latexReading": "Seite {n} von {t} wird gelesen…", "latexCompiling": "Wird kompiliert…", "latexShowing": "Seiten werden angeordnet…",
     "tLatexOffline": "Der LaTeX-Dienst ist nicht erreichbar", "tLatexFail": "LaTeX konnte es nicht kompilieren: {e}", "latexSaveTex": ".tex speichern", "tLatexDone": "LaTeX fertig: {r} Seite(n) gelesen, {k} wiederverwendet"});
@@ -1613,7 +1613,7 @@
     "copy": "Copier", "mCopy": "Copier", "mPaste": "Coller", "tCopied": "Copié : collez-le dans n’importe quelle app, ou ici", "tCopiedHere": "Copié : collez-le ici avec Ctrl V", "tCut": "Coupé",
     "tCopiedBoard": "Une image du tableau est dans le presse-papiers", "tCopyFail": "Ce navigateur n’autorise pas la copie ici", "tPasted": "Collé", "tPasteKeys": "Appuyez sur Ctrl V (Cmd V sur Mac) pour coller",
     "nLatex": "L’IA (votre propre clé) lit chaque page et l’écrit en LaTeX. Les pages inchangées depuis la dernière fois sont réutilisées.", "latexOut": "Sortie", "latexTex": "Fichier .tex", "latexBoth": "Les deux",
-    "latexNotePdf": "Le PDF est compilé par le service LaTeX gratuit de YtoTech, qui ne reçoit que le texte LaTeX. Ses pages s’affichent ensuite à côté de la feuille.",
+    "latexNotePdf": "Le PDF est compilé par le service LaTeX gratuit de YtoTech, qui ne reçoit que le texte LaTeX et les images de la feuille. Ses pages s’affichent ensuite à côté de la feuille.",
     "latexNoteTex": "La source LaTeX, à compiler vous-même (dans Overleaf, par exemple). Ouvrir depuis… en restaure la feuille.",
     "latexReading": "Lecture de la page {n} sur {t}…", "latexCompiling": "Compilation…", "latexShowing": "Mise en place des pages…",
     "tLatexOffline": "Le service LaTeX est injoignable", "tLatexFail": "LaTeX n’a pas pu le compiler : {e}", "latexSaveTex": "Enregistrer le .tex", "tLatexDone": "LaTeX prêt : {r} page(s) lue(s), {k} réutilisée(s)"});
@@ -1624,7 +1624,7 @@
     "copy": "Copia", "mCopy": "Copia", "mPaste": "Incolla", "tCopied": "Copiato: incollalo in qualsiasi app, o di nuovo qui", "tCopiedHere": "Copiato: incollalo qui con Ctrl V", "tCut": "Tagliato",
     "tCopiedBoard": "Un’immagine della lavagna è negli appunti", "tCopyFail": "Questo browser non consente di copiare qui", "tPasted": "Incollato", "tPasteKeys": "Premi Ctrl V (Cmd V su Mac) per incollare",
     "nLatex": "L’IA (la tua chiave) legge ogni pagina e la scrive in LaTeX. Le pagine non cambiate dall’ultima volta vengono riutilizzate.", "latexOut": "Uscita", "latexTex": "File .tex", "latexBoth": "Entrambi",
-    "latexNotePdf": "Il PDF è compilato dal servizio LaTeX gratuito di YtoTech, che riceve solo il testo LaTeX. Le sue pagine appaiono poi accanto al foglio.",
+    "latexNotePdf": "Il PDF è compilato dal servizio LaTeX gratuito di YtoTech, che riceve solo il testo LaTeX e le immagini sul foglio. Le sue pagine appaiono poi accanto al foglio.",
     "latexNoteTex": "Il sorgente LaTeX, da compilare tu (in Overleaf, per esempio). Apri da… ne riporta il foglio.",
     "latexReading": "Lettura della pagina {n} di {t}…", "latexCompiling": "Compilazione…", "latexShowing": "Disposizione delle pagine…",
     "tLatexOffline": "Il servizio LaTeX non è raggiungibile", "tLatexFail": "LaTeX non è riuscito a compilarlo: {e}", "latexSaveTex": "Salva .tex", "tLatexDone": "LaTeX pronto: {r} pagine lette, {k} riutilizzate"});
@@ -1635,7 +1635,7 @@
     "copy": "Copiar", "mCopy": "Copiar", "mPaste": "Pegar", "tCopied": "Copiado: pégalo en cualquier app o aquí de nuevo", "tCopiedHere": "Copiado: pégalo aquí con Ctrl V", "tCut": "Cortado",
     "tCopiedBoard": "Hay una imagen de la pizarra en el portapapeles", "tCopyFail": "Este navegador no permite copiar aquí", "tPasted": "Pegado", "tPasteKeys": "Pulsa Ctrl V (Cmd V en Mac) para pegar",
     "nLatex": "La IA (tu propia clave) lee cada página y la escribe en LaTeX. Las páginas sin cambios desde la última vez se reutilizan.", "latexOut": "Salida", "latexTex": "Archivo .tex", "latexBoth": "Ambos",
-    "latexNotePdf": "El PDF lo compila el servicio LaTeX gratuito de YtoTech, que solo recibe el texto LaTeX. Después sus páginas aparecen junto a la hoja.",
+    "latexNotePdf": "El PDF lo compila el servicio LaTeX gratuito de YtoTech, que solo recibe el texto LaTeX y las imágenes de la hoja. Después sus páginas aparecen junto a la hoja.",
     "latexNoteTex": "El código LaTeX, para compilarlo tú (en Overleaf, por ejemplo). Abrir desde… recupera la hoja a partir de él.",
     "latexReading": "Leyendo la página {n} de {t}…", "latexCompiling": "Compilando…", "latexShowing": "Colocando las páginas…",
     "tLatexOffline": "No se pudo contactar con el servicio LaTeX", "tLatexFail": "LaTeX no pudo compilarlo: {e}", "latexSaveTex": "Guardar .tex", "tLatexDone": "LaTeX listo: {r} página(s) leída(s), {k} reutilizada(s)"});
@@ -1646,7 +1646,7 @@
     "copy": "Copiar", "mCopy": "Copiar", "mPaste": "Colar", "tCopied": "Copiado: cole em qualquer app ou aqui de novo", "tCopiedHere": "Copiado: cole aqui com Ctrl V", "tCut": "Recortado",
     "tCopiedBoard": "Uma imagem do quadro está na área de transferência", "tCopyFail": "Este navegador não permite copiar aqui", "tPasted": "Colado", "tPasteKeys": "Pressione Ctrl V (Cmd V no Mac) para colar",
     "nLatex": "A IA (sua própria chave) lê cada página e a escreve em LaTeX. Páginas sem alterações desde a última vez são reaproveitadas.", "latexOut": "Saída", "latexTex": "Arquivo .tex", "latexBoth": "Ambos",
-    "latexNotePdf": "O PDF é compilado pelo serviço LaTeX gratuito da YtoTech, que recebe apenas o texto LaTeX. Depois, suas páginas aparecem ao lado da folha.",
+    "latexNotePdf": "O PDF é compilado pelo serviço LaTeX gratuito da YtoTech, que recebe apenas o texto LaTeX e as imagens da folha. Depois, suas páginas aparecem ao lado da folha.",
     "latexNoteTex": "O código LaTeX, para você compilar (no Overleaf, por exemplo). Abrir de… traz a folha de volta a partir dele.",
     "latexReading": "Lendo a página {n} de {t}…", "latexCompiling": "Compilando…", "latexShowing": "Organizando as páginas…",
     "tLatexOffline": "Não foi possível acessar o serviço LaTeX", "tLatexFail": "O LaTeX não conseguiu compilar: {e}", "latexSaveTex": "Salvar .tex", "tLatexDone": "LaTeX pronto: {r} página(s) lida(s), {k} reaproveitada(s)"});
@@ -1657,7 +1657,7 @@
     "copy": "Копировать", "mCopy": "Копировать", "mPaste": "Вставить", "tCopied": "Скопировано: вставьте в любое приложение или обратно сюда", "tCopiedHere": "Скопировано: вставьте сюда через Ctrl V", "tCut": "Вырезано",
     "tCopiedBoard": "Изображение доски в буфере обмена", "tCopyFail": "Этот браузер не разрешает копирование здесь", "tPasted": "Вставлено", "tPasteKeys": "Нажмите Ctrl V (Cmd V на Mac), чтобы вставить",
     "nLatex": "ИИ (ваш собственный ключ) читает каждую страницу и записывает её в LaTeX. Страницы, не изменившиеся с прошлого раза, используются повторно.", "latexOut": "Результат", "latexTex": "Файл .tex", "latexBoth": "Оба",
-    "latexNotePdf": "PDF собирает бесплатный сервис LaTeX от YtoTech, который получает только текст LaTeX. Затем его страницы показываются рядом с листом.",
+    "latexNotePdf": "PDF собирает бесплатный сервис LaTeX от YtoTech, который получает только текст LaTeX и изображения с листа. Затем его страницы показываются рядом с листом.",
     "latexNoteTex": "Исходник LaTeX, чтобы собрать его самостоятельно (например, в Overleaf). «Открыть из…» вернёт из него лист.",
     "latexReading": "Чтение страницы {n} из {t}…", "latexCompiling": "Сборка…", "latexShowing": "Раскладка страниц…",
     "tLatexOffline": "Сервис LaTeX недоступен", "tLatexFail": "LaTeX не смог это собрать: {e}", "latexSaveTex": "Сохранить .tex", "tLatexDone": "LaTeX готов: прочитано страниц: {r}, повторно использовано: {k}"});
@@ -1668,7 +1668,7 @@
     "copy": "Копіювати", "mCopy": "Копіювати", "mPaste": "Вставити", "tCopied": "Скопійовано: вставте в будь-який застосунок або назад сюди", "tCopiedHere": "Скопійовано: вставте сюди через Ctrl V", "tCut": "Вирізано",
     "tCopiedBoard": "Зображення дошки в буфері обміну", "tCopyFail": "Цей браузер не дозволяє копіювати тут", "tPasted": "Вставлено", "tPasteKeys": "Натисніть Ctrl V (Cmd V на Mac), щоб вставити",
     "nLatex": "ШІ (ваш власний ключ) читає кожну сторінку й записує її в LaTeX. Сторінки, що не змінилися з минулого разу, використовуються повторно.", "latexOut": "Результат", "latexTex": "Файл .tex", "latexBoth": "Обидва",
-    "latexNotePdf": "PDF збирає безкоштовний сервіс LaTeX від YtoTech, який отримує лише текст LaTeX. Потім його сторінки показуються поруч з аркушем.",
+    "latexNotePdf": "PDF збирає безкоштовний сервіс LaTeX від YtoTech, який отримує лише текст LaTeX і зображення з аркуша. Потім його сторінки показуються поруч з аркушем.",
     "latexNoteTex": "Вихідний код LaTeX, щоб зібрати його самостійно (наприклад, в Overleaf). «Відкрити з…» поверне з нього аркуш.",
     "latexReading": "Читання сторінки {n} з {t}…", "latexCompiling": "Збирання…", "latexShowing": "Розкладання сторінок…",
     "tLatexOffline": "Сервіс LaTeX недоступний", "tLatexFail": "LaTeX не зміг це зібрати: {e}", "latexSaveTex": "Зберегти .tex", "tLatexDone": "LaTeX готовий: прочитано сторінок: {r}, повторно використано: {k}"});
@@ -1679,7 +1679,7 @@
     "copy": "Kopyala", "mCopy": "Kopyala", "mPaste": "Yapıştır", "tCopied": "Kopyalandı: herhangi bir uygulamaya veya buraya yapıştırın", "tCopiedHere": "Kopyalandı: buraya Ctrl V ile yapıştırın", "tCut": "Kesildi",
     "tCopiedBoard": "Tahtanın bir resmi panoda", "tCopyFail": "Bu tarayıcı burada kopyalamaya izin vermiyor", "tPasted": "Yapıştırıldı", "tPasteKeys": "Yapıştırmak için Ctrl V'ye (Mac'te Cmd V) basın",
     "nLatex": "Yapay zekâ (kendi anahtarınız) her sayfayı okur ve LaTeX olarak yazar. Son seferden beri değişmeyen sayfalar yeniden kullanılır.", "latexOut": "Çıktı", "latexTex": ".tex dosyası", "latexBoth": "İkisi de",
-    "latexNotePdf": "PDF, yalnızca LaTeX metnini alan ücretsiz YtoTech LaTeX hizmeti tarafından derlenir. Ardından sayfaları sayfanın yanında görünür.",
+    "latexNotePdf": "PDF, yalnızca LaTeX metnini ve sayfadaki resimleri alan ücretsiz YtoTech LaTeX hizmeti tarafından derlenir. Ardından sayfaları sayfanın yanında görünür.",
     "latexNoteTex": "Kendiniz derlemeniz için LaTeX kaynağı (örneğin Overleaf'te). Şuradan aç… sayfayı ondan geri getirir.",
     "latexReading": "Sayfa {n}/{t} okunuyor…", "latexCompiling": "Derleniyor…", "latexShowing": "Sayfalar yerleştiriliyor…",
     "tLatexOffline": "LaTeX hizmetine ulaşılamadı", "tLatexFail": "LaTeX bunu derleyemedi: {e}", "latexSaveTex": ".tex kaydet", "tLatexDone": "LaTeX hazır: {r} sayfa okundu, {k} yeniden kullanıldı"});
@@ -1690,7 +1690,7 @@
     "copy": "复制", "mCopy": "复制", "mPaste": "粘贴", "tCopied": "已复制：可粘贴到任何应用，或粘贴回这里", "tCopiedHere": "已复制：在这里按 Ctrl V 粘贴", "tCut": "已剪切",
     "tCopiedBoard": "白板的图片已在剪贴板上", "tCopyFail": "此浏览器不允许在这里复制", "tPasted": "已粘贴", "tPasteKeys": "按 Ctrl V（Mac 上为 Cmd V）粘贴",
     "nLatex": "AI（你自己的密钥）读取每一页并写成 LaTeX。自上次以来未更改的页面会被重复使用。", "latexOut": "输出", "latexTex": ".tex 文件", "latexBoth": "两者",
-    "latexNotePdf": "PDF 由 YtoTech 的免费 LaTeX 服务编译，该服务只接收 LaTeX 文本。之后其页面会显示在纸页旁边。",
+    "latexNotePdf": "PDF 由 YtoTech 的免费 LaTeX 服务编译，该服务只接收 LaTeX 文本和纸页上的图片。之后其页面会显示在纸页旁边。",
     "latexNoteTex": "LaTeX 源代码，可自行编译（例如在 Overleaf 中）。用“从…打开”可从中恢复纸页。",
     "latexReading": "正在读取第 {n} 页，共 {t} 页…", "latexCompiling": "正在编译…", "latexShowing": "正在排列页面…",
     "tLatexOffline": "无法连接 LaTeX 服务", "tLatexFail": "LaTeX 无法编译：{e}", "latexSaveTex": "保存 .tex", "tLatexDone": "LaTeX 已完成：读取 {r} 页，重复使用 {k} 页"});
@@ -1701,7 +1701,7 @@
     "copy": "コピー", "mCopy": "コピー", "mPaste": "貼り付け", "tCopied": "コピーしました：どのアプリにも、ここにも貼り付けられます", "tCopiedHere": "コピーしました：ここで Ctrl V で貼り付けられます", "tCut": "切り取りました",
     "tCopiedBoard": "ボードの画像をクリップボードにコピーしました", "tCopyFail": "このブラウザーではここでコピーできません", "tPasted": "貼り付けました", "tPasteKeys": "Ctrl V（Mac では Cmd V）で貼り付けます",
     "nLatex": "AI（自分のキー）が各ページを読み取り、LaTeX で書き出します。前回から変わっていないページは再利用されます。", "latexOut": "出力", "latexTex": ".tex ファイル", "latexBoth": "両方",
-    "latexNotePdf": "PDF は YtoTech の無料 LaTeX サービスでコンパイルされます。送られるのは LaTeX のテキストだけです。その後、ページが用紙の横に表示されます。",
+    "latexNotePdf": "PDF は YtoTech の無料 LaTeX サービスでコンパイルされます。送られるのは LaTeX のテキストと用紙上の画像だけです。その後、ページが用紙の横に表示されます。",
     "latexNoteTex": "自分でコンパイルするための LaTeX ソース（Overleaf など）。「ファイルから開く…」で用紙を復元できます。",
     "latexReading": "{t} ページ中 {n} ページ目を読み取り中…", "latexCompiling": "コンパイル中…", "latexShowing": "ページを並べています…",
     "tLatexOffline": "LaTeX サービスに接続できません", "tLatexFail": "LaTeX でコンパイルできませんでした：{e}", "latexSaveTex": ".tex を保存", "tLatexDone": "LaTeX 完了：{r} ページ読み取り、{k} ページ再利用"});
@@ -1712,7 +1712,7 @@
     "copy": "نسخ", "mCopy": "نسخ", "mPaste": "لصق", "tCopied": "نُسخ: الصقه في أي تطبيق أو هنا مرة أخرى", "tCopiedHere": "نُسخ: الصقه هنا بـ Ctrl V", "tCut": "قُصّ",
     "tCopiedBoard": "صورة اللوح في الحافظة", "tCopyFail": "هذا المتصفح لا يسمح بالنسخ هنا", "tPasted": "لُصق", "tPasteKeys": "اضغط Ctrl V (أو Cmd V على Mac) للّصق",
     "nLatex": "يقرأ الذكاء الاصطناعي (بمفتاحك الخاص) كل صفحة ويكتبها بلغة LaTeX. تُعاد الاستفادة من الصفحات التي لم تتغير منذ المرة الأخيرة.", "latexOut": "الناتج", "latexTex": "ملف ‎.tex", "latexBoth": "كلاهما",
-    "latexNotePdf": "تُترجم خدمة LaTeX المجانية من YtoTech ملف PDF، ولا تتلقى إلا نص LaTeX. ثم تظهر صفحاته بجانب الورقة.",
+    "latexNotePdf": "تُترجم خدمة LaTeX المجانية من YtoTech ملف PDF، ولا تتلقى إلا نص LaTeX والصور الموجودة على الورقة. ثم تظهر صفحاته بجانب الورقة.",
     "latexNoteTex": "مصدر LaTeX لتترجمه بنفسك (في Overleaf مثلًا). «فتح من…» يعيد الورقة منه.",
     "latexReading": "قراءة الصفحة {n} من {t}…", "latexCompiling": "جارٍ الترجمة…", "latexShowing": "ترتيب الصفحات…",
     "tLatexOffline": "تعذّر الوصول إلى خدمة LaTeX", "tLatexFail": "تعذّر على LaTeX ترجمته: {e}", "latexSaveTex": "حفظ ‎.tex", "tLatexDone": "LaTeX جاهز: قُرئت {r} صفحة، وأُعيد استخدام {k}"});
@@ -1723,7 +1723,7 @@
     "copy": "कॉपी", "mCopy": "कॉपी", "mPaste": "पेस्ट", "tCopied": "कॉपी हुआ: किसी भी ऐप में या यहाँ वापस पेस्ट करें", "tCopiedHere": "कॉपी हुआ: यहाँ Ctrl V से पेस्ट करें", "tCut": "काटा गया",
     "tCopiedBoard": "बोर्ड की तस्वीर क्लिपबोर्ड पर है", "tCopyFail": "यह ब्राउज़र यहाँ कॉपी करने नहीं देता", "tPasted": "पेस्ट हुआ", "tPasteKeys": "पेस्ट करने के लिए Ctrl V (Mac पर Cmd V) दबाएँ",
     "nLatex": "AI (आपकी अपनी कुंजी) हर पेज पढ़ता है और उसे LaTeX में लिखता है। पिछली बार से न बदले पेज दोबारा इस्तेमाल होते हैं।", "latexOut": "आउटपुट", "latexTex": ".tex फ़ाइल", "latexBoth": "दोनों",
-    "latexNotePdf": "PDF को YtoTech की मुफ़्त LaTeX सेवा कंपाइल करती है, जिसे केवल LaTeX टेक्स्ट मिलता है। फिर उसके पेज शीट के बगल में दिखते हैं।",
+    "latexNotePdf": "PDF को YtoTech की मुफ़्त LaTeX सेवा कंपाइल करती है, जिसे केवल LaTeX टेक्स्ट और शीट पर मौजूद चित्र मिलते हैं। फिर उसके पेज शीट के बगल में दिखते हैं।",
     "latexNoteTex": "LaTeX सोर्स, ख़ुद कंपाइल करने के लिए (जैसे Overleaf में)। «यहाँ से खोलें…» उससे शीट वापस लाता है।",
     "latexReading": "{t} में से पेज {n} पढ़ा जा रहा है…", "latexCompiling": "कंपाइल हो रहा है…", "latexShowing": "पेज सजाए जा रहे हैं…",
     "tLatexOffline": "LaTeX सेवा तक नहीं पहुँच सके", "tLatexFail": "LaTeX इसे कंपाइल नहीं कर सका: {e}", "latexSaveTex": ".tex सहेजें", "tLatexDone": "LaTeX तैयार: {r} पेज पढ़े, {k} दोबारा इस्तेमाल हुए"});
