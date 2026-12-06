@@ -36,8 +36,6 @@
   <button class="glass page-add page-del" id="page-del-bottom" data-i18n-label="deletePage" data-i18n-title="deletePage"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4.5A1.5 1.5 0 0 1 9.5 3h5A1.5 1.5 0 0 1 16 4.5V6M18.5 6l-.8 13a2 2 0 0 1-2 1.9H8.3a2 2 0 0 1-2-1.9L5.5 6M10 11v6M14 11v6"/></svg></button>
   <div id="page-tools"></div>
 </main>
-<!-- On an empty board: what to do. Above the board's own controls (not inside #board, whose layer they would cover). -->
-<p id="hint" class="gone"><span data-i18n="hint1"></span><br><span data-i18n="hint2"></span><br><span data-i18n="hint3"></span></p>
 
 <!-- Top left: file -->
 <header class="glass bar" id="bar-file">
@@ -232,28 +230,29 @@
   <hr>
   <button class="mi" id="people-share"><span data-i18n="mShare"></span></button>
 </div>
+<!-- data-squeeze: where the menu doesn't fit the screen, items go in this order (lowest first). -->
 <div class="glass menu" id="menu" role="menu">
   <button class="mi" role="menuitem" data-act="new"><span data-i18n="mNew"></span><kbd>⇧ N</kbd></button>
   <button class="mi" role="menuitem" data-act="sheet"><span data-i18n="mNewSheet"></span><kbd>Alt N</kbd></button>
   <hr>
-  <button class="mi" role="menuitem" data-act="gallery"><span data-i18n="mGallery"></span><kbd>Ctrl G</kbd></button>
+  <button class="mi" role="menuitem" data-act="gallery" data-squeeze="10"><span data-i18n="mGallery"></span><kbd>Ctrl G</kbd></button>
   <button class="mi" role="menuitem" data-act="save-file" id="mi-save-file" hidden><span></span><kbd>Ctrl S</kbd></button>
   <button class="mi" role="menuitem" data-act="save-gallery" id="mi-save-gallery"><span data-i18n="mSaveGallery"></span><kbd>Ctrl S</kbd></button>
-  <button class="mi" role="menuitem" data-act="save-to"><span data-i18n="mSaveTo"></span><kbd>Ctrl ⇧ S</kbd></button>
-  <button class="mi" role="menuitem" data-act="open"><span data-i18n="mOpenFrom"></span><kbd>Ctrl O</kbd></button>
+  <button class="mi" role="menuitem" data-act="save-to" data-squeeze="5"><span data-i18n="mSaveTo"></span><kbd>Ctrl ⇧ S</kbd></button>
+  <button class="mi" role="menuitem" data-act="open" data-squeeze="6"><span data-i18n="mOpenFrom"></span><kbd>Ctrl O</kbd></button>
   <hr>
-  <button class="mi" role="menuitem" data-act="stickers"><span data-i18n="mStickersMenu"></span><kbd>Ctrl M</kbd></button>
+  <button class="mi" role="menuitem" data-act="stickers" data-squeeze="4"><span data-i18n="mStickersMenu"></span><kbd>Ctrl M</kbd></button>
   <hr>
-  <button class="mi" role="menuitem" data-act="copy"><span data-i18n="mCopy"></span><kbd>Ctrl C</kbd></button>
-  <button class="mi" role="menuitem" data-act="paste"><span data-i18n="mPaste"></span><kbd>Ctrl V</kbd></button>
+  <button class="mi" role="menuitem" data-act="copy" data-squeeze="1"><span data-i18n="mCopy"></span><kbd>Ctrl C</kbd></button>
+  <button class="mi" role="menuitem" data-act="paste" data-squeeze="1"><span data-i18n="mPaste"></span><kbd>Ctrl V</kbd></button>
   <hr>
-  <button class="mi" role="menuitem" data-act="export"><span data-i18n="mExport"></span><kbd>Ctrl E</kbd></button>
-  <button class="mi" role="menuitem" data-act="import"><span data-i18n="mImport"></span><kbd>Ctrl I</kbd></button>
+  <button class="mi" role="menuitem" data-act="export" data-squeeze="8"><span data-i18n="mExport"></span><kbd>Ctrl E</kbd></button>
+  <button class="mi" role="menuitem" data-act="import" data-squeeze="3"><span data-i18n="mImport"></span><kbd>Ctrl I</kbd></button>
   <hr>
-  <button class="mi" role="menuitem" data-act="share"><span data-i18n="mShare"></span><kbd>Ctrl L</kbd></button>
-  <button class="mi" role="menuitem" data-act="open-link"><span data-i18n="mOpenLink"></span><kbd>⇧ L</kbd></button>
+  <button class="mi" role="menuitem" data-act="share" data-squeeze="7"><span data-i18n="mShare"></span><kbd>Ctrl L</kbd></button>
+  <button class="mi" role="menuitem" data-act="open-link" data-squeeze="2"><span data-i18n="mOpenLink"></span><kbd>⇧ L</kbd></button>
   <hr>
-  <button class="mi" role="menuitem" data-act="buddy"><span data-i18n="mBuddy"></span><kbd>Ctrl B</kbd></button>
+  <button class="mi" role="menuitem" data-act="buddy" data-squeeze="9"><span data-i18n="mBuddy"></span><kbd>Ctrl B</kbd></button>
   <hr>
   <button class="mi" role="menuitem" data-act="settings"><span data-i18n="mSettings"></span><kbd>Ctrl P</kbd></button>
 </div>
@@ -443,7 +442,7 @@
     <!-- Credits and version. VERSION RULE (see CLAUDE.md): YYYY.MM.DD.NN, NN = that day's release count. -->
     <footer class="credits">
       <p>Nemes Dániel © 2026-now</p>
-      <p id="app-version">version: 2026.12.06.07.</p>
+      <p id="app-version">version: 2026.12.06.08.</p>
       <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a id="privacy-link" href="https://citromoseper.github.io/Whiteboard-site/privacy/" target="_blank" rel="noopener" data-i18n="privacy">Privacy</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a></p>
     </footer>
   </div>

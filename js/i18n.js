@@ -26,9 +26,6 @@
 
   D.en = {
     untitled: 'Untitled',
-    hint1: 'Draw anywhere. Pinch or scroll to move around.',
-    hint2: 'Hold still at the end of a stroke to snap it into a clean shape.',
-    hint3: 'Drag a color out of the dock into a closed shape to fill it.',
     menu: 'Menu', boardName: 'Board name', undo: 'Undo', redo: 'Redo', zoom: 'Zoom', thickness: 'Thickness', opacity: 'Opacity',
     pen: 'Pen', eraser: 'Eraser', text: 'Text', select: 'Select', move: 'Move', customColor: 'Custom color',
     mNew: 'New board', mOpen: 'Open…', mSave: 'Save', mExport: 'Export…', mClear: 'Clear board', mSettings: 'Settings…',
@@ -54,9 +51,6 @@
 
   D.hu = {
     untitled: 'Névtelen',
-    hint1: 'Rajzolj bárhová. Csípéssel vagy görgetéssel mozoghatsz.',
-    hint2: 'A vonás végén tartsd egy helyben a tollat, és a rajz szabályos alakzattá igazodik.',
-    hint3: 'Húzz egy színt a dokkból egy zárt alakzatba a kitöltéshez.',
     menu: 'Menü', boardName: 'Tábla neve', undo: 'Visszavonás', redo: 'Újra', zoom: 'Nagyítás', thickness: 'Vastagság', opacity: 'Átlátszatlanság',
     pen: 'Toll', eraser: 'Radír', text: 'Szöveg', select: 'Kijelölés', move: 'Mozgatás', customColor: 'Egyéni szín',
     mNew: 'Új tábla', mOpen: 'Megnyitás…', mSave: 'Mentés', mExport: 'Exportálás…', mClear: 'Tábla törlése', mSettings: 'Beállítások…',
@@ -82,9 +76,6 @@
 
   D.de = {
     untitled: 'Unbenannt',
-    hint1: 'Zeichne irgendwo. Mit zwei Fingern oder dem Mausrad bewegst du dich.',
-    hint2: 'Halte am Ende eines Strichs still, damit er zu einer sauberen Form wird.',
-    hint3: 'Ziehe eine Farbe aus der Leiste in eine geschlossene Form, um sie zu füllen.',
     menu: 'Menü', boardName: 'Name der Tafel', undo: 'Rückgängig', redo: 'Wiederholen', zoom: 'Zoom', thickness: 'Stärke', opacity: 'Deckkraft',
     pen: 'Stift', eraser: 'Radierer', text: 'Text', select: 'Auswählen', move: 'Bewegen', customColor: 'Eigene Farbe',
     mNew: 'Neue Tafel', mOpen: 'Öffnen…', mSave: 'Speichern', mExport: 'Exportieren…', mClear: 'Tafel leeren', mSettings: 'Einstellungen…',
@@ -110,9 +101,6 @@
 
   D.fr = {
     untitled: 'Sans titre',
-    hint1: 'Dessinez n’importe où. Pincez ou faites défiler pour vous déplacer.',
-    hint2: 'Restez immobile à la fin d’un trait pour le transformer en forme nette.',
-    hint3: 'Faites glisser une couleur du dock dans une forme fermée pour la remplir.',
     menu: 'Menu', boardName: 'Nom du tableau', undo: 'Annuler', redo: 'Rétablir', zoom: 'Zoom', thickness: 'Épaisseur', opacity: 'Opacité',
     pen: 'Stylo', eraser: 'Gomme', text: 'Texte', select: 'Sélection', move: 'Déplacer', customColor: 'Couleur personnalisée',
     mNew: 'Nouveau tableau', mOpen: 'Ouvrir…', mSave: 'Enregistrer', mExport: 'Exporter…', mClear: 'Effacer le tableau', mSettings: 'Réglages…',
@@ -138,9 +126,6 @@
 
   D.it = {
     untitled: 'Senza titolo',
-    hint1: 'Disegna ovunque. Pizzica o scorri per spostarti.',
-    hint2: 'Resta fermo alla fine di un tratto per trasformarlo in una forma pulita.',
-    hint3: 'Trascina un colore dal dock in una forma chiusa per riempirla.',
     menu: 'Menu', boardName: 'Nome della lavagna', undo: 'Annulla', redo: 'Ripristina', zoom: 'Zoom', thickness: 'Spessore', opacity: 'Opacità',
     pen: 'Penna', eraser: 'Gomma', text: 'Testo', select: 'Selezione', move: 'Sposta', customColor: 'Colore personalizzato',
     mNew: 'Nuova lavagna', mOpen: 'Apri…', mSave: 'Salva', mExport: 'Esporta…', mClear: 'Cancella lavagna', mSettings: 'Impostazioni…',
@@ -166,9 +151,6 @@
 
   D.es = {
     untitled: 'Sin título',
-    hint1: 'Dibuja donde quieras. Pellizca o desplázate para moverte.',
-    hint2: 'Quédate quieto al final de un trazo para convertirlo en una forma limpia.',
-    hint3: 'Arrastra un color del dock a una forma cerrada para rellenarla.',
     menu: 'Menú', boardName: 'Nombre de la pizarra', undo: 'Deshacer', redo: 'Rehacer', zoom: 'Zoom', thickness: 'Grosor', opacity: 'Opacidad',
     pen: 'Lápiz', eraser: 'Borrador', text: 'Texto', select: 'Seleccionar', move: 'Mover', customColor: 'Color personalizado',
     mNew: 'Nueva pizarra', mOpen: 'Abrir…', mSave: 'Guardar', mExport: 'Exportar…', mClear: 'Borrar pizarra', mSettings: 'Ajustes…',
@@ -194,9 +176,6 @@
 
   D.pt = {
     untitled: 'Sem título',
-    hint1: 'Desenhe em qualquer lugar. Belisque ou role para se mover.',
-    hint2: 'Fique parado no fim de um traço para transformá-lo numa forma limpa.',
-    hint3: 'Arraste uma cor da barra para dentro de uma forma fechada para preenchê-la.',
     menu: 'Menu', boardName: 'Nome do quadro', undo: 'Desfazer', redo: 'Refazer', zoom: 'Zoom', thickness: 'Espessura', opacity: 'Opacidade',
     pen: 'Caneta', eraser: 'Borracha', text: 'Texto', select: 'Selecionar', move: 'Mover', customColor: 'Cor personalizada',
     mNew: 'Novo quadro', mOpen: 'Abrir…', mSave: 'Salvar', mExport: 'Exportar…', mClear: 'Limpar quadro', mSettings: 'Ajustes…',
@@ -222,9 +201,6 @@
 
   D.ru = {
     untitled: 'Без названия',
-    hint1: 'Рисуйте где угодно. Сводите пальцы или прокручивайте, чтобы перемещаться.',
-    hint2: 'Задержите перо в конце штриха, и он превратится в ровную фигуру.',
-    hint3: 'Перетащите цвет из панели в замкнутую фигуру, чтобы залить её.',
     menu: 'Меню', boardName: 'Название доски', undo: 'Отменить', redo: 'Повторить', zoom: 'Масштаб', thickness: 'Толщина', opacity: 'Непрозрачность',
     pen: 'Перо', eraser: 'Ластик', text: 'Текст', select: 'Выделение', move: 'Перемещение', customColor: 'Свой цвет',
     mNew: 'Новая доска', mOpen: 'Открыть…', mSave: 'Сохранить', mExport: 'Экспорт…', mClear: 'Очистить доску', mSettings: 'Настройки…',
@@ -250,9 +226,6 @@
 
   D.uk = {
     untitled: 'Без назви',
-    hint1: 'Малюйте будь-де. Зводьте пальці або прокручуйте, щоб переміщатися.',
-    hint2: 'Затримайте перо в кінці штриха, і він перетвориться на рівну фігуру.',
-    hint3: 'Перетягніть колір із панелі в замкнену фігуру, щоб залити її.',
     menu: 'Меню', boardName: 'Назва дошки', undo: 'Скасувати', redo: 'Повторити', zoom: 'Масштаб', thickness: 'Товщина', opacity: 'Непрозорість',
     pen: 'Перо', eraser: 'Гумка', text: 'Текст', select: 'Виділення', move: 'Переміщення', customColor: 'Власний колір',
     mNew: 'Нова дошка', mOpen: 'Відкрити…', mSave: 'Зберегти', mExport: 'Експорт…', mClear: 'Очистити дошку', mSettings: 'Налаштування…',
@@ -278,9 +251,6 @@
 
   D.tr = {
     untitled: 'Adsız',
-    hint1: 'İstediğiniz yere çizin. Gezinmek için kıstırın veya kaydırın.',
-    hint2: 'Çizginin sonunda kalemi sabit tutun; çizim düzgün bir şekle dönüşür.',
-    hint3: 'Doldurmak için çubuktan bir rengi kapalı bir şeklin içine sürükleyin.',
     menu: 'Menü', boardName: 'Tahta adı', undo: 'Geri al', redo: 'Yinele', zoom: 'Yakınlaştırma', thickness: 'Kalınlık', opacity: 'Opaklık',
     pen: 'Kalem', eraser: 'Silgi', text: 'Metin', select: 'Seç', move: 'Taşı', customColor: 'Özel renk',
     mNew: 'Yeni tahta', mOpen: 'Aç…', mSave: 'Kaydet', mExport: 'Dışa aktar…', mClear: 'Tahtayı temizle', mSettings: 'Ayarlar…',
@@ -306,9 +276,6 @@
 
   D.zh = {
     untitled: '未命名',
-    hint1: '在任意位置绘画。双指捏合或滚动即可移动画面。',
-    hint2: '在一笔结束时停住不动，它会变成规整的形状。',
-    hint3: '把颜色从工具栏拖进封闭的形状里即可填充。',
     menu: '菜单', boardName: '白板名称', undo: '撤销', redo: '重做', zoom: '缩放', thickness: '粗细', opacity: '不透明度',
     pen: '画笔', eraser: '橡皮擦', text: '文字', select: '选择', move: '移动', customColor: '自定颜色',
     mNew: '新建白板', mOpen: '打开…', mSave: '保存', mExport: '导出…', mClear: '清空白板', mSettings: '设置…',
@@ -334,9 +301,6 @@
 
   D.ja = {
     untitled: '名称未設定',
-    hint1: 'どこにでも描けます。ピンチまたはスクロールで移動します。',
-    hint2: '線の終わりでペンを止めると、きれいな図形に整います。',
-    hint3: 'ドックから色を閉じた図形の中へドラッグすると塗りつぶせます。',
     menu: 'メニュー', boardName: 'ボード名', undo: '取り消す', redo: 'やり直す', zoom: 'ズーム', thickness: '太さ', opacity: '不透明度',
     pen: 'ペン', eraser: '消しゴム', text: 'テキスト', select: '選択', move: '移動', customColor: 'カスタムカラー',
     mNew: '新規ボード', mOpen: '開く…', mSave: '保存', mExport: '書き出す…', mClear: 'ボードを消去', mSettings: '設定…',
@@ -362,9 +326,6 @@
 
   D.ar = {
     untitled: 'بدون عنوان',
-    hint1: 'ارسم في أي مكان. قرّب بإصبعين أو مرّر للتنقل.',
-    hint2: 'ثبّت القلم في نهاية الخط ليتحول إلى شكل منتظم.',
-    hint3: 'اسحب لونًا من الشريط إلى داخل شكل مغلق لتعبئته.',
     menu: 'القائمة', boardName: 'اسم اللوح', undo: 'تراجع', redo: 'إعادة', zoom: 'التكبير', thickness: 'السُّمك', opacity: 'العتامة',
     pen: 'قلم', eraser: 'ممحاة', text: 'نص', select: 'تحديد', move: 'تحريك', customColor: 'لون مخصص',
     mNew: 'لوح جديد', mOpen: 'فتح…', mSave: 'حفظ', mExport: 'تصدير…', mClear: 'مسح اللوح', mSettings: 'الإعدادات…',
@@ -390,9 +351,6 @@
 
   D.hi = {
     untitled: 'शीर्षकहीन',
-    hint1: 'कहीं भी बनाएँ। घूमने के लिए पिंच करें या स्क्रॉल करें।',
-    hint2: 'रेखा के अंत में पेन को स्थिर रखें, वह साफ़ आकृति बन जाएगी।',
-    hint3: 'भरने के लिए डॉक से कोई रंग बंद आकृति के अंदर खींचें।',
     menu: 'मेनू', boardName: 'बोर्ड का नाम', undo: 'पूर्ववत करें', redo: 'फिर से करें', zoom: 'ज़ूम', thickness: 'मोटाई', opacity: 'अपारदर्शिता',
     pen: 'पेन', eraser: 'रबर', text: 'टेक्स्ट', select: 'चुनें', move: 'खिसकाएँ', customColor: 'कस्टम रंग',
     mNew: 'नया बोर्ड', mOpen: 'खोलें…', mSave: 'सहेजें', mExport: 'निर्यात करें…', mClear: 'बोर्ड साफ़ करें', mSettings: 'सेटिंग्स…',

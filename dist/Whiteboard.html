@@ -115,19 +115,6 @@ button { border: 0; background: none; padding: 0; cursor: pointer; }
 }
 #brush-cursor.on { opacity: 1; }
 
-/* The empty board's hint: above the bars, panels and page handles (even a panel being dragged
-   over it), never in the way (taps go through), on a veil of the board's colour so it reads over them. */
-#hint {
-  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 26;
-  margin: 0; width: max-content; max-width: min(28rem, calc(100% - 3rem)); padding: 10px 18px; text-align: center;
-  color: var(--on-canvas, var(--ink-2)); font-size: 0.9375rem; line-height: 1.5; pointer-events: none;
-  border-radius: calc(16px * var(--sq)); corner-shape: squircle;
-  background: color-mix(in srgb, var(--canvas) 82%, transparent);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-  transition: opacity 400ms ease;
-}
-#hint.gone { opacity: 0; }
-
 /* ---------- Material ---------- */
 .glass {
   background: var(--material);
@@ -254,7 +241,8 @@ button { border: 0; background: none; padding: 0; cursor: pointer; }
   transition: transform 180ms var(--ease-out), opacity 140ms ease, visibility 0s linear 180ms;
 }
 .menu.open { opacity: 1; visibility: visible; transform: none; transition: transform 240ms var(--ease-out), opacity 140ms ease, visibility 0s; }
-#menu { left: var(--pad); top: calc(var(--top) + 56px); transform-origin: 20px -20px; }
+#menu { left: var(--pad); top: calc(var(--top) + 56px); transform-origin: 20px -20px; max-height: calc(100% - var(--top) - 56px - var(--bottom)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.menu .squeezed, #dock .squeezed { display: none !important; }
 #zoom-menu { right: max(12px, env(safe-area-inset-right)); top: calc(var(--top) + 56px); transform-origin: calc(100% - 32px) -20px; }
 /* Who is on a live board: the badge's list. */
 #people-menu { left: var(--pad); top: calc(var(--top) + 56px); transform-origin: 120px -20px; min-width: 240px; max-width: calc(100vw - 24px); }
@@ -605,20 +593,17 @@ body.pipetting #canvas { cursor: crosshair; }
   .ibtn { width: 38px; height: 38px; }
   #swatches { gap: 6px; }
   .swatch { width: 24px; height: 24px; }
-  #swatches .swatch:nth-child(n+6) { display: none; }
   #doc-title { width: 6.5rem; }
   .vslider { height: 120px; width: 34px; }
   #sel-bar { top: var(--selbar-top, calc(var(--top) + 58px)); }
 }
 @media (max-width: 440px) {
-  #swatches .swatch:nth-child(n+3) { display: none; }
-  /* Phones: tighter tools, and stickers come from Menu → Stickers…, so everything fits without scrolling. */
+  /* Phones: tighter tools; what still doesn't fit steps aside (js/app.js, squeezeDock). */
   #dock { gap: 0; padding: 5px; }
   #dock .ibtn { width: 34px; height: 36px; }
   #dock .sep { margin: 0 3px; }
   #swatches { gap: 5px; padding: 0 3px; }
   #dock .swatch.custom { margin: 0 3px; }
-  #btn-sticker { display: none; }
 }
 @media (max-height: 460px) { .vslider { height: 84px; } }
 
@@ -1059,8 +1044,6 @@ button.bp-acts:hover { color: var(--ink); }
   <button class="glass page-add page-del" id="page-del-bottom" data-i18n-label="deletePage" data-i18n-title="deletePage"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4.5A1.5 1.5 0 0 1 9.5 3h5A1.5 1.5 0 0 1 16 4.5V6M18.5 6l-.8 13a2 2 0 0 1-2 1.9H8.3a2 2 0 0 1-2-1.9L5.5 6M10 11v6M14 11v6"/></svg></button>
   <div id="page-tools"></div>
 </main>
-<!-- On an empty board: what to do. Above the board's own controls (not inside #board, whose layer they would cover). -->
-<p id="hint" class="gone"><span data-i18n="hint1"></span><br><span data-i18n="hint2"></span><br><span data-i18n="hint3"></span></p>
 
 <!-- Top left: file -->
 <header class="glass bar" id="bar-file">
@@ -1255,28 +1238,29 @@ button.bp-acts:hover { color: var(--ink); }
   <hr>
   <button class="mi" id="people-share"><span data-i18n="mShare"></span></button>
 </div>
+<!-- data-squeeze: where the menu doesn't fit the screen, items go in this order (lowest first). -->
 <div class="glass menu" id="menu" role="menu">
   <button class="mi" role="menuitem" data-act="new"><span data-i18n="mNew"></span><kbd>⇧ N</kbd></button>
   <button class="mi" role="menuitem" data-act="sheet"><span data-i18n="mNewSheet"></span><kbd>Alt N</kbd></button>
   <hr>
-  <button class="mi" role="menuitem" data-act="gallery"><span data-i18n="mGallery"></span><kbd>Ctrl G</kbd></button>
+  <button class="mi" role="menuitem" data-act="gallery" data-squeeze="10"><span data-i18n="mGallery"></span><kbd>Ctrl G</kbd></button>
   <button class="mi" role="menuitem" data-act="save-file" id="mi-save-file" hidden><span></span><kbd>Ctrl S</kbd></button>
   <button class="mi" role="menuitem" data-act="save-gallery" id="mi-save-gallery"><span data-i18n="mSaveGallery"></span><kbd>Ctrl S</kbd></button>
-  <button class="mi" role="menuitem" data-act="save-to"><span data-i18n="mSaveTo"></span><kbd>Ctrl ⇧ S</kbd></button>
-  <button class="mi" role="menuitem" data-act="open"><span data-i18n="mOpenFrom"></span><kbd>Ctrl O</kbd></button>
+  <button class="mi" role="menuitem" data-act="save-to" data-squeeze="5"><span data-i18n="mSaveTo"></span><kbd>Ctrl ⇧ S</kbd></button>
+  <button class="mi" role="menuitem" data-act="open" data-squeeze="6"><span data-i18n="mOpenFrom"></span><kbd>Ctrl O</kbd></button>
   <hr>
-  <button class="mi" role="menuitem" data-act="stickers"><span data-i18n="mStickersMenu"></span><kbd>Ctrl M</kbd></button>
+  <button class="mi" role="menuitem" data-act="stickers" data-squeeze="4"><span data-i18n="mStickersMenu"></span><kbd>Ctrl M</kbd></button>
   <hr>
-  <button class="mi" role="menuitem" data-act="copy"><span data-i18n="mCopy"></span><kbd>Ctrl C</kbd></button>
-  <button class="mi" role="menuitem" data-act="paste"><span data-i18n="mPaste"></span><kbd>Ctrl V</kbd></button>
+  <button class="mi" role="menuitem" data-act="copy" data-squeeze="1"><span data-i18n="mCopy"></span><kbd>Ctrl C</kbd></button>
+  <button class="mi" role="menuitem" data-act="paste" data-squeeze="1"><span data-i18n="mPaste"></span><kbd>Ctrl V</kbd></button>
   <hr>
-  <button class="mi" role="menuitem" data-act="export"><span data-i18n="mExport"></span><kbd>Ctrl E</kbd></button>
-  <button class="mi" role="menuitem" data-act="import"><span data-i18n="mImport"></span><kbd>Ctrl I</kbd></button>
+  <button class="mi" role="menuitem" data-act="export" data-squeeze="8"><span data-i18n="mExport"></span><kbd>Ctrl E</kbd></button>
+  <button class="mi" role="menuitem" data-act="import" data-squeeze="3"><span data-i18n="mImport"></span><kbd>Ctrl I</kbd></button>
   <hr>
-  <button class="mi" role="menuitem" data-act="share"><span data-i18n="mShare"></span><kbd>Ctrl L</kbd></button>
-  <button class="mi" role="menuitem" data-act="open-link"><span data-i18n="mOpenLink"></span><kbd>⇧ L</kbd></button>
+  <button class="mi" role="menuitem" data-act="share" data-squeeze="7"><span data-i18n="mShare"></span><kbd>Ctrl L</kbd></button>
+  <button class="mi" role="menuitem" data-act="open-link" data-squeeze="2"><span data-i18n="mOpenLink"></span><kbd>⇧ L</kbd></button>
   <hr>
-  <button class="mi" role="menuitem" data-act="buddy"><span data-i18n="mBuddy"></span><kbd>Ctrl B</kbd></button>
+  <button class="mi" role="menuitem" data-act="buddy" data-squeeze="9"><span data-i18n="mBuddy"></span><kbd>Ctrl B</kbd></button>
   <hr>
   <button class="mi" role="menuitem" data-act="settings"><span data-i18n="mSettings"></span><kbd>Ctrl P</kbd></button>
 </div>
@@ -1466,7 +1450,7 @@ button.bp-acts:hover { color: var(--ink); }
     <!-- Credits and version. VERSION RULE (see CLAUDE.md): YYYY.MM.DD.NN, NN = that day's release count. -->
     <footer class="credits">
       <p>Nemes Dániel © 2026-now</p>
-      <p id="app-version">version: 2026.12.06.07.</p>
+      <p id="app-version">version: 2026.12.06.08.</p>
       <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a id="privacy-link" href="https://citromoseper.github.io/Whiteboard-site/privacy/" target="_blank" rel="noopener" data-i18n="privacy">Privacy</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a></p>
     </footer>
   </div>
@@ -1765,9 +1749,6 @@ button.bp-acts:hover { color: var(--ink); }
 
   D.en = {
     untitled: 'Untitled',
-    hint1: 'Draw anywhere. Pinch or scroll to move around.',
-    hint2: 'Hold still at the end of a stroke to snap it into a clean shape.',
-    hint3: 'Drag a color out of the dock into a closed shape to fill it.',
     menu: 'Menu', boardName: 'Board name', undo: 'Undo', redo: 'Redo', zoom: 'Zoom', thickness: 'Thickness', opacity: 'Opacity',
     pen: 'Pen', eraser: 'Eraser', text: 'Text', select: 'Select', move: 'Move', customColor: 'Custom color',
     mNew: 'New board', mOpen: 'Open…', mSave: 'Save', mExport: 'Export…', mClear: 'Clear board', mSettings: 'Settings…',
@@ -1793,9 +1774,6 @@ button.bp-acts:hover { color: var(--ink); }
 
   D.hu = {
     untitled: 'Névtelen',
-    hint1: 'Rajzolj bárhová. Csípéssel vagy görgetéssel mozoghatsz.',
-    hint2: 'A vonás végén tartsd egy helyben a tollat, és a rajz szabályos alakzattá igazodik.',
-    hint3: 'Húzz egy színt a dokkból egy zárt alakzatba a kitöltéshez.',
     menu: 'Menü', boardName: 'Tábla neve', undo: 'Visszavonás', redo: 'Újra', zoom: 'Nagyítás', thickness: 'Vastagság', opacity: 'Átlátszatlanság',
     pen: 'Toll', eraser: 'Radír', text: 'Szöveg', select: 'Kijelölés', move: 'Mozgatás', customColor: 'Egyéni szín',
     mNew: 'Új tábla', mOpen: 'Megnyitás…', mSave: 'Mentés', mExport: 'Exportálás…', mClear: 'Tábla törlése', mSettings: 'Beállítások…',
@@ -1821,9 +1799,6 @@ button.bp-acts:hover { color: var(--ink); }
 
   D.de = {
     untitled: 'Unbenannt',
-    hint1: 'Zeichne irgendwo. Mit zwei Fingern oder dem Mausrad bewegst du dich.',
-    hint2: 'Halte am Ende eines Strichs still, damit er zu einer sauberen Form wird.',
-    hint3: 'Ziehe eine Farbe aus der Leiste in eine geschlossene Form, um sie zu füllen.',
     menu: 'Menü', boardName: 'Name der Tafel', undo: 'Rückgängig', redo: 'Wiederholen', zoom: 'Zoom', thickness: 'Stärke', opacity: 'Deckkraft',
     pen: 'Stift', eraser: 'Radierer', text: 'Text', select: 'Auswählen', move: 'Bewegen', customColor: 'Eigene Farbe',
     mNew: 'Neue Tafel', mOpen: 'Öffnen…', mSave: 'Speichern', mExport: 'Exportieren…', mClear: 'Tafel leeren', mSettings: 'Einstellungen…',
@@ -1849,9 +1824,6 @@ button.bp-acts:hover { color: var(--ink); }
 
   D.fr = {
     untitled: 'Sans titre',
-    hint1: 'Dessinez n’importe où. Pincez ou faites défiler pour vous déplacer.',
-    hint2: 'Restez immobile à la fin d’un trait pour le transformer en forme nette.',
-    hint3: 'Faites glisser une couleur du dock dans une forme fermée pour la remplir.',
     menu: 'Menu', boardName: 'Nom du tableau', undo: 'Annuler', redo: 'Rétablir', zoom: 'Zoom', thickness: 'Épaisseur', opacity: 'Opacité',
     pen: 'Stylo', eraser: 'Gomme', text: 'Texte', select: 'Sélection', move: 'Déplacer', customColor: 'Couleur personnalisée',
     mNew: 'Nouveau tableau', mOpen: 'Ouvrir…', mSave: 'Enregistrer', mExport: 'Exporter…', mClear: 'Effacer le tableau', mSettings: 'Réglages…',
@@ -1877,9 +1849,6 @@ button.bp-acts:hover { color: var(--ink); }
 
   D.it = {
     untitled: 'Senza titolo',
-    hint1: 'Disegna ovunque. Pizzica o scorri per spostarti.',
-    hint2: 'Resta fermo alla fine di un tratto per trasformarlo in una forma pulita.',
-    hint3: 'Trascina un colore dal dock in una forma chiusa per riempirla.',
     menu: 'Menu', boardName: 'Nome della lavagna', undo: 'Annulla', redo: 'Ripristina', zoom: 'Zoom', thickness: 'Spessore', opacity: 'Opacità',
     pen: 'Penna', eraser: 'Gomma', text: 'Testo', select: 'Selezione', move: 'Sposta', customColor: 'Colore personalizzato',
     mNew: 'Nuova lavagna', mOpen: 'Apri…', mSave: 'Salva', mExport: 'Esporta…', mClear: 'Cancella lavagna', mSettings: 'Impostazioni…',
@@ -1905,9 +1874,6 @@ button.bp-acts:hover { color: var(--ink); }
 
   D.es = {
     untitled: 'Sin título',
-    hint1: 'Dibuja donde quieras. Pellizca o desplázate para moverte.',
-    hint2: 'Quédate quieto al final de un trazo para convertirlo en una forma limpia.',
-    hint3: 'Arrastra un color del dock a una forma cerrada para rellenarla.',
     menu: 'Menú', boardName: 'Nombre de la pizarra', undo: 'Deshacer', redo: 'Rehacer', zoom: 'Zoom', thickness: 'Grosor', opacity: 'Opacidad',
     pen: 'Lápiz', eraser: 'Borrador', text: 'Texto', select: 'Seleccionar', move: 'Mover', customColor: 'Color personalizado',
     mNew: 'Nueva pizarra', mOpen: 'Abrir…', mSave: 'Guardar', mExport: 'Exportar…', mClear: 'Borrar pizarra', mSettings: 'Ajustes…',
@@ -1933,9 +1899,6 @@ button.bp-acts:hover { color: var(--ink); }
 
   D.pt = {
     untitled: 'Sem título',
-    hint1: 'Desenhe em qualquer lugar. Belisque ou role para se mover.',
-    hint2: 'Fique parado no fim de um traço para transformá-lo numa forma limpa.',
-    hint3: 'Arraste uma cor da barra para dentro de uma forma fechada para preenchê-la.',
     menu: 'Menu', boardName: 'Nome do quadro', undo: 'Desfazer', redo: 'Refazer', zoom: 'Zoom', thickness: 'Espessura', opacity: 'Opacidade',
     pen: 'Caneta', eraser: 'Borracha', text: 'Texto', select: 'Selecionar', move: 'Mover', customColor: 'Cor personalizada',
     mNew: 'Novo quadro', mOpen: 'Abrir…', mSave: 'Salvar', mExport: 'Exportar…', mClear: 'Limpar quadro', mSettings: 'Ajustes…',
@@ -1961,9 +1924,6 @@ button.bp-acts:hover { color: var(--ink); }
 
   D.ru = {
     untitled: 'Без названия',
-    hint1: 'Рисуйте где угодно. Сводите пальцы или прокручивайте, чтобы перемещаться.',
-    hint2: 'Задержите перо в конце штриха, и он превратится в ровную фигуру.',
-    hint3: 'Перетащите цвет из панели в замкнутую фигуру, чтобы залить её.',
     menu: 'Меню', boardName: 'Название доски', undo: 'Отменить', redo: 'Повторить', zoom: 'Масштаб', thickness: 'Толщина', opacity: 'Непрозрачность',
     pen: 'Перо', eraser: 'Ластик', text: 'Текст', select: 'Выделение', move: 'Перемещение', customColor: 'Свой цвет',
     mNew: 'Новая доска', mOpen: 'Открыть…', mSave: 'Сохранить', mExport: 'Экспорт…', mClear: 'Очистить доску', mSettings: 'Настройки…',
@@ -1989,9 +1949,6 @@ button.bp-acts:hover { color: var(--ink); }
 
   D.uk = {
     untitled: 'Без назви',
-    hint1: 'Малюйте будь-де. Зводьте пальці або прокручуйте, щоб переміщатися.',
-    hint2: 'Затримайте перо в кінці штриха, і він перетвориться на рівну фігуру.',
-    hint3: 'Перетягніть колір із панелі в замкнену фігуру, щоб залити її.',
     menu: 'Меню', boardName: 'Назва дошки', undo: 'Скасувати', redo: 'Повторити', zoom: 'Масштаб', thickness: 'Товщина', opacity: 'Непрозорість',
     pen: 'Перо', eraser: 'Гумка', text: 'Текст', select: 'Виділення', move: 'Переміщення', customColor: 'Власний колір',
     mNew: 'Нова дошка', mOpen: 'Відкрити…', mSave: 'Зберегти', mExport: 'Експорт…', mClear: 'Очистити дошку', mSettings: 'Налаштування…',
@@ -2017,9 +1974,6 @@ button.bp-acts:hover { color: var(--ink); }
 
   D.tr = {
     untitled: 'Adsız',
-    hint1: 'İstediğiniz yere çizin. Gezinmek için kıstırın veya kaydırın.',
-    hint2: 'Çizginin sonunda kalemi sabit tutun; çizim düzgün bir şekle dönüşür.',
-    hint3: 'Doldurmak için çubuktan bir rengi kapalı bir şeklin içine sürükleyin.',
     menu: 'Menü', boardName: 'Tahta adı', undo: 'Geri al', redo: 'Yinele', zoom: 'Yakınlaştırma', thickness: 'Kalınlık', opacity: 'Opaklık',
     pen: 'Kalem', eraser: 'Silgi', text: 'Metin', select: 'Seç', move: 'Taşı', customColor: 'Özel renk',
     mNew: 'Yeni tahta', mOpen: 'Aç…', mSave: 'Kaydet', mExport: 'Dışa aktar…', mClear: 'Tahtayı temizle', mSettings: 'Ayarlar…',
@@ -2045,9 +1999,6 @@ button.bp-acts:hover { color: var(--ink); }
 
   D.zh = {
     untitled: '未命名',
-    hint1: '在任意位置绘画。双指捏合或滚动即可移动画面。',
-    hint2: '在一笔结束时停住不动，它会变成规整的形状。',
-    hint3: '把颜色从工具栏拖进封闭的形状里即可填充。',
     menu: '菜单', boardName: '白板名称', undo: '撤销', redo: '重做', zoom: '缩放', thickness: '粗细', opacity: '不透明度',
     pen: '画笔', eraser: '橡皮擦', text: '文字', select: '选择', move: '移动', customColor: '自定颜色',
     mNew: '新建白板', mOpen: '打开…', mSave: '保存', mExport: '导出…', mClear: '清空白板', mSettings: '设置…',
@@ -2073,9 +2024,6 @@ button.bp-acts:hover { color: var(--ink); }
 
   D.ja = {
     untitled: '名称未設定',
-    hint1: 'どこにでも描けます。ピンチまたはスクロールで移動します。',
-    hint2: '線の終わりでペンを止めると、きれいな図形に整います。',
-    hint3: 'ドックから色を閉じた図形の中へドラッグすると塗りつぶせます。',
     menu: 'メニュー', boardName: 'ボード名', undo: '取り消す', redo: 'やり直す', zoom: 'ズーム', thickness: '太さ', opacity: '不透明度',
     pen: 'ペン', eraser: '消しゴム', text: 'テキスト', select: '選択', move: '移動', customColor: 'カスタムカラー',
     mNew: '新規ボード', mOpen: '開く…', mSave: '保存', mExport: '書き出す…', mClear: 'ボードを消去', mSettings: '設定…',
@@ -2101,9 +2049,6 @@ button.bp-acts:hover { color: var(--ink); }
 
   D.ar = {
     untitled: 'بدون عنوان',
-    hint1: 'ارسم في أي مكان. قرّب بإصبعين أو مرّر للتنقل.',
-    hint2: 'ثبّت القلم في نهاية الخط ليتحول إلى شكل منتظم.',
-    hint3: 'اسحب لونًا من الشريط إلى داخل شكل مغلق لتعبئته.',
     menu: 'القائمة', boardName: 'اسم اللوح', undo: 'تراجع', redo: 'إعادة', zoom: 'التكبير', thickness: 'السُّمك', opacity: 'العتامة',
     pen: 'قلم', eraser: 'ممحاة', text: 'نص', select: 'تحديد', move: 'تحريك', customColor: 'لون مخصص',
     mNew: 'لوح جديد', mOpen: 'فتح…', mSave: 'حفظ', mExport: 'تصدير…', mClear: 'مسح اللوح', mSettings: 'الإعدادات…',
@@ -2129,9 +2074,6 @@ button.bp-acts:hover { color: var(--ink); }
 
   D.hi = {
     untitled: 'शीर्षकहीन',
-    hint1: 'कहीं भी बनाएँ। घूमने के लिए पिंच करें या स्क्रॉल करें।',
-    hint2: 'रेखा के अंत में पेन को स्थिर रखें, वह साफ़ आकृति बन जाएगी।',
-    hint3: 'भरने के लिए डॉक से कोई रंग बंद आकृति के अंदर खींचें।',
     menu: 'मेनू', boardName: 'बोर्ड का नाम', undo: 'पूर्ववत करें', redo: 'फिर से करें', zoom: 'ज़ूम', thickness: 'मोटाई', opacity: 'अपारदर्शिता',
     pen: 'पेन', eraser: 'रबर', text: 'टेक्स्ट', select: 'चुनें', move: 'खिसकाएँ', customColor: 'कस्टम रंग',
     mNew: 'नया बोर्ड', mOpen: 'खोलें…', mSave: 'सहेजें', mExport: 'निर्यात करें…', mClear: 'बोर्ड साफ़ करें', mSettings: 'सेटिंग्स…',
@@ -11509,13 +11451,13 @@ button.bp-acts:hover { color: var(--ink); }
   }
   /* Away: Nova flies off the screen, to the side it was thrown towards (or, from the hide button,
      the side it is nearest), and is hidden. Menu → Study buddy brings it back where it was. */
-  async function hide(side, speed) {
+  async function hide(side, speed, vel) {
     if (mascot.hidden || hiding) return;
     hiding = true;
     stopJob();
     setOpen(false);
     pointerOff(true);
-    await flyAway(side || nearestSide(), speed);
+    await (vel ? flyThrown(vel) : flyAway(side || nearestSide(), speed));
     pref.on = false; savePref();
     showMascot();
     hiding = false;
@@ -11539,6 +11481,27 @@ button.bp-acts:hover { color: var(--ink); }
       { transform: tf(-0.04, -spin * 0.15, 1.04), opacity: 1, offset: 0.18 },
       { transform: tf(1, spin, 0.82), opacity: 0 },
     ], { duration: dur, easing: 'cubic-bezier(.5, 0, .75, .4)', fill: 'forwards' });
+    try { await a.finished; } catch (e) {}
+    mascot.hidden = true;
+    a.cancel();
+  }
+
+  /* Thrown: it carries on the way it was thrown, at the speed it left the hand (a little faster,
+     never slower), spinning the way it was flung, until it is clear of the screen. */
+  async function flyThrown(v) {
+    const V = vp(), X = at.x + V.x, Y = at.y + V.y, sp = Math.max(Math.hypot(v.x, v.y), 0.9);
+    const ux = v.x / sp, uy = v.y / sp, far = S * 0.4;
+    const tx = ux < -1e-3 ? (at.x + S + far) / -ux : ux > 1e-3 ? (V.w - at.x + far) / ux : Infinity;
+    const ty = uy < -1e-3 ? (at.y + S + far) / -uy : uy > 1e-3 ? (V.h - at.y + far) / uy : Infinity;
+    const dist = Math.min(tx, ty), dx = ux * dist, dy = uy * dist;
+    if (!mascot.animate || reduceMotion.matches) { mascot.hidden = true; return; }
+    const spin = clamp(v.x * 120, -260, 260) || 90;
+    const dur = clamp(dist / (sp * 1.15), 140, 420);
+    const tf = (k, r) => `translate(${X + dx * k}px, ${Y + dy * k}px) rotate(${rot + r}deg)`;
+    const a = mascot.animate([
+      { transform: tf(0, 0), opacity: 1 },
+      { transform: tf(1, spin), opacity: 0.6 },
+    ], { duration: dur, easing: 'linear', fill: 'forwards' });
     try { await a.finished; } catch (e) {}
     mascot.hidden = true;
     a.cancel();
@@ -11663,13 +11626,17 @@ button.bp-acts:hover { color: var(--ink); }
     mascot.classList.remove('dragging', 'drop-over');
     if (!d.moved) return;
     dragged = true;
-    const V = vp(), first = d.trail[0], last = d.trail[d.trail.length - 1], dt = Math.max(1, last.t - first.t);
-    const vx = (last.x - first.x) / dt, vy = (last.y - first.y) / dt, speed = Math.hypot(vx, vy);
-    // Thrown: a quick flick (fast, and moving at the end) sends it off that way.
-    if (speed > 1.6 && performance.now() - last.t < 90 && Math.hypot(last.x - d.x0, last.y - d.y0) > 30) {
-      const side = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 'l' : 'r') : (vy < 0 ? 't' : 'b');
-      return hide(side, speed);
-    }
+    const V = vp(), now = performance.now();
+    if (e.type === 'pointerup') d.trail.push({ x: e.clientX, y: e.clientY, t: now });
+    // How fast it was going as it left the hand (the last ~80 ms; a pause before letting go is no throw).
+    const last = d.trail[d.trail.length - 1], first = d.trail.find((q) => last.t - q.t <= 80) || d.trail[0];
+    const prev = d.trail[d.trail.length - 2], still = e.type !== 'pointerup' || (prev && now - prev.t > 120);
+    const dt = Math.max(8, last.t - first.t), vx = still ? 0 : (last.x - first.x) / dt, vy = still ? 0 : (last.y - first.y) / dt, speed = Math.hypot(vx, vy);
+    // Thrown: where it would glide on to (a third of a second of momentum) is mostly off the screen,
+    // or it was flung hard. Then it flies off that way. A slow push against an edge parks it instead.
+    const gx = at.x + vx * 320, gy = at.y + vy * 320;
+    const goneOff = gx < -S * 0.5 || gx > V.w - S * 0.5 || gy < -S * 0.5 || gy > V.h - S * 0.5;
+    if (speed > 0.35 && (goneOff || speed > 1.1)) return hide(null, speed, { x: vx, y: vy });
     // Pushed against an edge: parked there.
     const side = at.x <= EDGE + 4 ? 'l' : at.x >= V.w - S - EDGE - 4 ? 'r' : at.y <= EDGE + 4 ? 't' : at.y >= V.h - S - EDGE - 4 ? 'b' : null;
     if (side) { rememberEdge(side); return settle(); }
@@ -13235,7 +13202,7 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
   const root = document.documentElement;
-  const board = $('#board'), canvas = $('#canvas'), cursorEl = $('#brush-cursor'), hint = $('#hint');
+  const board = $('#board'), canvas = $('#canvas'), cursorEl = $('#brush-cursor');
   const ctx = canvas.getContext('2d', { desynchronized: true });
   const base = document.createElement('canvas'), bctx = base.getContext('2d');
   const scratch = document.createElement('canvas'), sctx = scratch.getContext('2d');   // compositing space for the fill animation
@@ -13478,7 +13445,8 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
      feel: the sheet (with its LaTeX pages beside it, if it has any) stays centred across the
      screen, scrolling only goes up and down, and zooming still works (about the middle). */
   const hlockBtn = $('#btn-hlock');
-  const hLocked = () => !!settings.hLock && doc.pages.length > 0;
+  let hlockRoom = true;      // false: no room for the button beside undo (a phone held upright), and then no lock either
+  const hLocked = () => !!settings.hLock && doc.pages.length > 0 && hlockRoom;
   const hasPreviews = () => doc.pages.some((p) => p.prev && p.prev.length);
   /* What is kept in the middle: with LaTeX pages, the sheet, the LaTeX pages or both (settings.hCentre). */
   function sheetSpan(what) {
@@ -13498,11 +13466,21 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     if (Math.abs(x - view.x) > 0.01) { view.x = x; baseDirty = true; }
     if (motion && motion.type === 'glide') motion.vx = 0;
   }
+  /* The button shows on a sheet, where the undo bar has room for it without running into the
+     board's name; a screen too narrow for it is one where sideways scrolling hardly matters. */
   function refreshHLock() {
-    const on = doc.pages.length > 0;
-    hlockBtn.hidden = $('#hlock-sep').hidden = !on;
-    hlockBtn.setAttribute('aria-pressed', String(!!settings.hLock && on));
+    const sheet = doc.pages.length > 0;
+    hlockBtn.hidden = $('#hlock-sep').hidden = !sheet;
+    let fits = true;
+    if (sheet) {
+      const f = $('#bar-file').getBoundingClientRect(), v = $('#bar-view').getBoundingClientRect();
+      fits = v.left >= f.right + 8 || v.top >= f.bottom || f.top >= v.bottom;
+      if (!fits) hlockBtn.hidden = $('#hlock-sep').hidden = true;
+    }
+    if (fits !== hlockRoom) { hlockRoom = fits; if (fits) holdSheetCentre(); }
+    hlockBtn.setAttribute('aria-pressed', String(!!settings.hLock && sheet && fits));
   }
+  addEventListener('resize', () => refreshHLock());
   function setHLock(on, what) {
     const was = !!settings.hLock;
     settings.hLock = on;
@@ -14271,7 +14249,6 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
       still: true, cx0: e.clientX, cy0: e.clientY,
     };
     if (hl) live.onHier = !!hierAt(e.clientX, e.clientY);
-    hint.classList.add('gone');
     WB.buddy.inking(true);
     scheduleHold(holdMs());
     if (tool === 'pen' && settings.scratch) scheduleScratch(scratchMs());
@@ -16134,7 +16111,6 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
       : { s: null, x: wx, y: wy - (T.size / z) * WB.LINE / 2, rot: 0, font: T.font, size: T.size / z, color: T.color };
     ta.value = s ? s.text : '';
     ta.classList.add('on'); textBar.classList.add('on');
-    hint.classList.add('gone');
     layoutEdit();
     if (s) invalidate();                       // the object is hidden from the board while it is in the editor
     ta.focus({ preventScroll: true });
@@ -16835,7 +16811,6 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
   function updateChrome() {
     $('#btn-undo').disabled = !undoStack.length;
     $('#btn-redo').disabled = !redoStack.length;
-    hint.classList.toggle('gone', !restored || doc.strokes.length > 0 || !!live || doc.pages.some((p) => p.src) || nav.length > 0);
     document.title = shownTitle() + ' – Whiteboard';
     updateNav();
     refreshHLock();
@@ -18048,14 +18023,40 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     fileItem.lastElementChild.hidden = !toFile;
     $('#mi-save-gallery').lastElementChild.hidden = toFile;
   }
+  /* Where a menu would run off the bottom of the screen (a phone), its least needed items step
+     aside, in the order their data-squeeze gives (lowest first: copy and paste, which have their
+     own gestures), and separators left with nothing between them go too. Whatever still doesn't fit scrolls. */
+  function squeezeMenu(menu) {
+    const items = [...menu.querySelectorAll('[data-squeeze]')];
+    if (!items.length) return;
+    items.forEach((el) => el.classList.remove('squeezed'));
+    const room = insetProbe.getBoundingClientRect().bottom - menu.offsetTop;     // (down to the bottom safe area)
+    const tidy = () => {
+      let prev = null;                                  // a separator only between two shown items
+      for (const el of menu.children) {
+        if (el.tagName === 'HR') { el.classList.remove('squeezed'); if (!prev || prev.tagName === 'HR') el.classList.add('squeezed'); else prev = el; continue; }
+        if (!el.hidden && !el.classList.contains('squeezed')) prev = el;
+      }
+      if (prev && prev.tagName === 'HR') prev.classList.add('squeezed');
+    };
+    tidy();
+    const ranks = [...new Set(items.map((el) => +el.dataset.squeeze))].sort((a, b) => a - b);
+    for (const r of ranks) {
+      if (menu.scrollHeight <= room) break;
+      items.forEach((el) => { if (+el.dataset.squeeze === r) el.classList.add('squeezed'); });
+      tidy();
+    }
+  }
   for (const [m, b] of POPS) {
     $(b).addEventListener('click', () => {
       if (m === '#menu') refreshFileMenu();
       const open = !$(m).classList.contains('open');
       closePopovers(m);
+      if (open) squeezeMenu($(m));
       $(m).classList.toggle('open', open); $(b).setAttribute('aria-expanded', String(open));
     });
   }
+  addEventListener('resize', () => { if ($('#menu').classList.contains('open')) squeezeMenu($('#menu')); });
   document.addEventListener('pointerdown', (e) => {
     if (!e.target.closest('.menu, #btn-menu, #btn-zoom, #btn-hlock, #tb-font, #lang-btn, #sel-ai, #ai-list, #ai-model, #live-pill, #nav-path')) {
       if (document.querySelector('.menu.open')) e.wbClosedPopup = true;   // (the board then ignores this press: it only closes the menu)
@@ -18072,7 +18073,7 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
   $$('.scrim').forEach((s) => s.addEventListener('click', (e) => { if (e.target === s || e.target.closest('[data-close]')) closeSheets(); }));
 
   const ACTIONS = {
-    new: () => replaceBoard({ title: 'Untitled', created: Date.now(), strokes: [], pages: [], handle: null }, tr('mNew')) || animateView(W / 2, H / 2, 1),
+    new: () => { replaceBoard({ title: 'Untitled', created: Date.now(), strokes: [], pages: [], handle: null }, tr('mNew')); animateView(W / 2, H / 2, 1); setTool('pen'); },
     sheet: () => { prepSheets('new'); openSheet('#sheets'); },
     share: openShare,
     'open-link': () => { $('#open-link-input').value = ''; openSheet('#open-link'); setTimeout(() => $('#open-link-input').focus(), 50); },
@@ -18124,7 +18125,7 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
   ];
   const UNIT = { mm: 96 / 25.4, in: 96, px: 1 };
   $('#sheet-pdf').addEventListener('click', () => $('#pdf-input').click());
-  $('#sheet-board').addEventListener('click', () => { closeSheets(); makeHier('board', []); });
+  $('#sheet-board').addEventListener('click', () => { closeSheets(); setTool('pen'); makeHier('board', []); });
   $('#pdf-input').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     e.target.value = '';
@@ -18155,6 +18156,7 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
         btn.addEventListener('click', () => {
           closeSheets();
           const page = { x: 0, y: 0, w: Math.round(w * UNIT[unit] * 100) / 100, h: Math.round(h * UNIT[unit] * 100) / 100 };
+          setTool('pen');                                   // a fresh page: ready to write on
           if (sheetMode === 'hier') return makeHier('sheet', [page]);
           replaceBoard({ title: 'Untitled', created: Date.now(), strokes: [], pages: [page], handle: null, gref: null }, tr('tNewSheet', { t: name }));
           fitPage(page);
@@ -18570,6 +18572,17 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     nb.style.right = fits ? Math.round(innerWidth - v.left + GAP) + 'px' : '';
     nb.style.top = fits ? Math.round(v.top) + 'px' : '';
   }
+  /* Where the dock doesn't fit along its edge (a phone), its least needed buttons step aside, in
+     this order: the colours after the first two (last first), stickers (also in the menu), the
+     laser, moving (two fingers move the board too), then the second colour and the highlighter.
+     Whatever still doesn't fit scrolls. */
+  function squeezeDock(room) {
+    const sw = [...dockEl.querySelectorAll('#swatches .swatch')], up = dockEl.classList.contains('vert');
+    const order = [...sw.slice(2).reverse(), $('#btn-sticker'), dockEl.querySelector('[data-tool="laser"]'), dockEl.querySelector('[data-tool="hand"]'), sw[1], dockEl.querySelector('[data-tool="highlighter"]')].filter(Boolean);
+    order.forEach((b) => b.classList.remove('squeezed'));
+    const size = () => (up ? dockEl.scrollHeight : dockEl.scrollWidth);
+    for (const b of order) { if (size() <= room) break; b.classList.add('squeezed'); }
+  }
   function orient(p, edge) {
     const up = upright(edge);
     p.el.classList.toggle('vert', up); p.el.classList.toggle('horiz', !up);
@@ -18588,11 +18601,12 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
       }
       orient(p, edge);
       el.style.maxWidth = upright(edge) ? '' : Math.max(120, U.r - U.l) + 'px';
-      el.style.maxHeight = upright(edge) ? Math.max(120, U.b - U.below) + 'px' : '';
+      el.style.maxHeight = upright(edge) ? Math.max(120, off.bottom - off.top) + 'px' : '';
+      if (el === dockEl) squeezeDock(upright(edge) ? U.b - U.below : U.r - U.l);
       const w = el.offsetWidth, h = el.offsetHeight;
       let x, y;
       if (upright(edge)) {
-        y = clamp((U.t + U.b) / 2 - h / 2, U.below, Math.max(U.below, U.b - h));
+        y = clamp((U.t + U.b) / 2 - h / 2, off.top, Math.max(off.top, off.bottom - h));   // (between whatever lies flat at the top and bottom)
         x = edge === 'left' ? off.left : off.right - w;
         if (edge === 'left') off.left += w + GAP; else off.right -= w + GAP;
       } else if (edge === 'top' && rowFree && w <= U.row.r - U.row.l) {
@@ -18689,7 +18703,9 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     const r = bar.getBoundingClientRect(), hit = (el) => { const q = el.getBoundingClientRect(); return q.width && r.left < q.right + 8 && r.right > q.left - 8 && r.top < q.bottom && r.bottom > q.top; };
     if (hit($('#bar-file')) || hit($('#bar-view')) || (!$('#bar-nav').hidden && hit($('#bar-nav')))) bar.classList.add('compact');
   }
-  if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!panelDrag) layoutPanels(); }); panels.forEach((p) => ro.observe(p.el)); }
+  // Relaid when a panel or a top bar changes size (the sheet's lock button coming or going, a live badge, a title edited).
+  if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!panelDrag) layoutPanels(); }); [...panels.map((p) => p.el), $('#bar-file'), $('#bar-view')].forEach((el) => ro.observe(el)); }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => layoutPanels());
   layoutPanels();
 
   function applyTheme() {
@@ -19445,6 +19461,7 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     for (const id of reopenPath || []) { const h = hierOf(id); if (!h || !enterHier(h)) break; }
     reopenPath = null;
     updateChrome();
+    if (!doc.strokes.length && !doc.pages.some((p) => p.src) && !nav.length) setTool('pen');   // a clear board: ready to draw
     WB.buddy.boardChanged();
   }).then(openShared);
   window.addEventListener('hashchange', openShared);

@@ -201,13 +201,13 @@
   }
   /* Away: Nova flies off the screen, to the side it was thrown towards (or, from the hide button,
      the side it is nearest), and is hidden. Menu → Study buddy brings it back where it was. */
-  async function hide(side, speed) {
+  async function hide(side, speed, vel) {
     if (mascot.hidden || hiding) return;
     hiding = true;
     stopJob();
     setOpen(false);
     pointerOff(true);
-    await flyAway(side || nearestSide(), speed);
+    await (vel ? flyThrown(vel) : flyAway(side || nearestSide(), speed));
     pref.on = false; savePref();
     showMascot();
     hiding = false;
@@ -231,6 +231,27 @@
       { transform: tf(-0.04, -spin * 0.15, 1.04), opacity: 1, offset: 0.18 },
       { transform: tf(1, spin, 0.82), opacity: 0 },
     ], { duration: dur, easing: 'cubic-bezier(.5, 0, .75, .4)', fill: 'forwards' });
+    try { await a.finished; } catch (e) {}
+    mascot.hidden = true;
+    a.cancel();
+  }
+
+  /* Thrown: it carries on the way it was thrown, at the speed it left the hand (a little faster,
+     never slower), spinning the way it was flung, until it is clear of the screen. */
+  async function flyThrown(v) {
+    const V = vp(), X = at.x + V.x, Y = at.y + V.y, sp = Math.max(Math.hypot(v.x, v.y), 0.9);
+    const ux = v.x / sp, uy = v.y / sp, far = S * 0.4;
+    const tx = ux < -1e-3 ? (at.x + S + far) / -ux : ux > 1e-3 ? (V.w - at.x + far) / ux : Infinity;
+    const ty = uy < -1e-3 ? (at.y + S + far) / -uy : uy > 1e-3 ? (V.h - at.y + far) / uy : Infinity;
+    const dist = Math.min(tx, ty), dx = ux * dist, dy = uy * dist;
+    if (!mascot.animate || reduceMotion.matches) { mascot.hidden = true; return; }
+    const spin = clamp(v.x * 120, -260, 260) || 90;
+    const dur = clamp(dist / (sp * 1.15), 140, 420);
+    const tf = (k, r) => `translate(${X + dx * k}px, ${Y + dy * k}px) rotate(${rot + r}deg)`;
+    const a = mascot.animate([
+      { transform: tf(0, 0), opacity: 1 },
+      { transform: tf(1, spin), opacity: 0.6 },
+    ], { duration: dur, easing: 'linear', fill: 'forwards' });
     try { await a.finished; } catch (e) {}
     mascot.hidden = true;
     a.cancel();
@@ -355,13 +376,17 @@
     mascot.classList.remove('dragging', 'drop-over');
     if (!d.moved) return;
     dragged = true;
-    const V = vp(), first = d.trail[0], last = d.trail[d.trail.length - 1], dt = Math.max(1, last.t - first.t);
-    const vx = (last.x - first.x) / dt, vy = (last.y - first.y) / dt, speed = Math.hypot(vx, vy);
-    // Thrown: a quick flick (fast, and moving at the end) sends it off that way.
-    if (speed > 1.6 && performance.now() - last.t < 90 && Math.hypot(last.x - d.x0, last.y - d.y0) > 30) {
-      const side = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 'l' : 'r') : (vy < 0 ? 't' : 'b');
-      return hide(side, speed);
-    }
+    const V = vp(), now = performance.now();
+    if (e.type === 'pointerup') d.trail.push({ x: e.clientX, y: e.clientY, t: now });
+    // How fast it was going as it left the hand (the last ~80 ms; a pause before letting go is no throw).
+    const last = d.trail[d.trail.length - 1], first = d.trail.find((q) => last.t - q.t <= 80) || d.trail[0];
+    const prev = d.trail[d.trail.length - 2], still = e.type !== 'pointerup' || (prev && now - prev.t > 120);
+    const dt = Math.max(8, last.t - first.t), vx = still ? 0 : (last.x - first.x) / dt, vy = still ? 0 : (last.y - first.y) / dt, speed = Math.hypot(vx, vy);
+    // Thrown: where it would glide on to (a third of a second of momentum) is mostly off the screen,
+    // or it was flung hard. Then it flies off that way. A slow push against an edge parks it instead.
+    const gx = at.x + vx * 320, gy = at.y + vy * 320;
+    const goneOff = gx < -S * 0.5 || gx > V.w - S * 0.5 || gy < -S * 0.5 || gy > V.h - S * 0.5;
+    if (speed > 0.35 && (goneOff || speed > 1.1)) return hide(null, speed, { x: vx, y: vy });
     // Pushed against an edge: parked there.
     const side = at.x <= EDGE + 4 ? 'l' : at.x >= V.w - S - EDGE - 4 ? 'r' : at.y <= EDGE + 4 ? 't' : at.y >= V.h - S - EDGE - 4 ? 'b' : null;
     if (side) { rememberEdge(side); return settle(); }

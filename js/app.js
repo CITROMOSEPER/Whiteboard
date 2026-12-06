@@ -8,7 +8,7 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
   const root = document.documentElement;
-  const board = $('#board'), canvas = $('#canvas'), cursorEl = $('#brush-cursor'), hint = $('#hint');
+  const board = $('#board'), canvas = $('#canvas'), cursorEl = $('#brush-cursor');
   const ctx = canvas.getContext('2d', { desynchronized: true });
   const base = document.createElement('canvas'), bctx = base.getContext('2d');
   const scratch = document.createElement('canvas'), sctx = scratch.getContext('2d');   // compositing space for the fill animation
@@ -251,7 +251,8 @@
      feel: the sheet (with its LaTeX pages beside it, if it has any) stays centred across the
      screen, scrolling only goes up and down, and zooming still works (about the middle). */
   const hlockBtn = $('#btn-hlock');
-  const hLocked = () => !!settings.hLock && doc.pages.length > 0;
+  let hlockRoom = true;      // false: no room for the button beside undo (a phone held upright), and then no lock either
+  const hLocked = () => !!settings.hLock && doc.pages.length > 0 && hlockRoom;
   const hasPreviews = () => doc.pages.some((p) => p.prev && p.prev.length);
   /* What is kept in the middle: with LaTeX pages, the sheet, the LaTeX pages or both (settings.hCentre). */
   function sheetSpan(what) {
@@ -271,11 +272,21 @@
     if (Math.abs(x - view.x) > 0.01) { view.x = x; baseDirty = true; }
     if (motion && motion.type === 'glide') motion.vx = 0;
   }
+  /* The button shows on a sheet, where the undo bar has room for it without running into the
+     board's name; a screen too narrow for it is one where sideways scrolling hardly matters. */
   function refreshHLock() {
-    const on = doc.pages.length > 0;
-    hlockBtn.hidden = $('#hlock-sep').hidden = !on;
-    hlockBtn.setAttribute('aria-pressed', String(!!settings.hLock && on));
+    const sheet = doc.pages.length > 0;
+    hlockBtn.hidden = $('#hlock-sep').hidden = !sheet;
+    let fits = true;
+    if (sheet) {
+      const f = $('#bar-file').getBoundingClientRect(), v = $('#bar-view').getBoundingClientRect();
+      fits = v.left >= f.right + 8 || v.top >= f.bottom || f.top >= v.bottom;
+      if (!fits) hlockBtn.hidden = $('#hlock-sep').hidden = true;
+    }
+    if (fits !== hlockRoom) { hlockRoom = fits; if (fits) holdSheetCentre(); }
+    hlockBtn.setAttribute('aria-pressed', String(!!settings.hLock && sheet && fits));
   }
+  addEventListener('resize', () => refreshHLock());
   function setHLock(on, what) {
     const was = !!settings.hLock;
     settings.hLock = on;
@@ -1044,7 +1055,6 @@
       still: true, cx0: e.clientX, cy0: e.clientY,
     };
     if (hl) live.onHier = !!hierAt(e.clientX, e.clientY);
-    hint.classList.add('gone');
     WB.buddy.inking(true);
     scheduleHold(holdMs());
     if (tool === 'pen' && settings.scratch) scheduleScratch(scratchMs());
@@ -2907,7 +2917,6 @@
       : { s: null, x: wx, y: wy - (T.size / z) * WB.LINE / 2, rot: 0, font: T.font, size: T.size / z, color: T.color };
     ta.value = s ? s.text : '';
     ta.classList.add('on'); textBar.classList.add('on');
-    hint.classList.add('gone');
     layoutEdit();
     if (s) invalidate();                       // the object is hidden from the board while it is in the editor
     ta.focus({ preventScroll: true });
@@ -3608,7 +3617,6 @@
   function updateChrome() {
     $('#btn-undo').disabled = !undoStack.length;
     $('#btn-redo').disabled = !redoStack.length;
-    hint.classList.toggle('gone', !restored || doc.strokes.length > 0 || !!live || doc.pages.some((p) => p.src) || nav.length > 0);
     document.title = shownTitle() + ' – Whiteboard';
     updateNav();
     refreshHLock();
@@ -4821,14 +4829,40 @@
     fileItem.lastElementChild.hidden = !toFile;
     $('#mi-save-gallery').lastElementChild.hidden = toFile;
   }
+  /* Where a menu would run off the bottom of the screen (a phone), its least needed items step
+     aside, in the order their data-squeeze gives (lowest first: copy and paste, which have their
+     own gestures), and separators left with nothing between them go too. Whatever still doesn't fit scrolls. */
+  function squeezeMenu(menu) {
+    const items = [...menu.querySelectorAll('[data-squeeze]')];
+    if (!items.length) return;
+    items.forEach((el) => el.classList.remove('squeezed'));
+    const room = insetProbe.getBoundingClientRect().bottom - menu.offsetTop;     // (down to the bottom safe area)
+    const tidy = () => {
+      let prev = null;                                  // a separator only between two shown items
+      for (const el of menu.children) {
+        if (el.tagName === 'HR') { el.classList.remove('squeezed'); if (!prev || prev.tagName === 'HR') el.classList.add('squeezed'); else prev = el; continue; }
+        if (!el.hidden && !el.classList.contains('squeezed')) prev = el;
+      }
+      if (prev && prev.tagName === 'HR') prev.classList.add('squeezed');
+    };
+    tidy();
+    const ranks = [...new Set(items.map((el) => +el.dataset.squeeze))].sort((a, b) => a - b);
+    for (const r of ranks) {
+      if (menu.scrollHeight <= room) break;
+      items.forEach((el) => { if (+el.dataset.squeeze === r) el.classList.add('squeezed'); });
+      tidy();
+    }
+  }
   for (const [m, b] of POPS) {
     $(b).addEventListener('click', () => {
       if (m === '#menu') refreshFileMenu();
       const open = !$(m).classList.contains('open');
       closePopovers(m);
+      if (open) squeezeMenu($(m));
       $(m).classList.toggle('open', open); $(b).setAttribute('aria-expanded', String(open));
     });
   }
+  addEventListener('resize', () => { if ($('#menu').classList.contains('open')) squeezeMenu($('#menu')); });
   document.addEventListener('pointerdown', (e) => {
     if (!e.target.closest('.menu, #btn-menu, #btn-zoom, #btn-hlock, #tb-font, #lang-btn, #sel-ai, #ai-list, #ai-model, #live-pill, #nav-path')) {
       if (document.querySelector('.menu.open')) e.wbClosedPopup = true;   // (the board then ignores this press: it only closes the menu)
@@ -4845,7 +4879,7 @@
   $$('.scrim').forEach((s) => s.addEventListener('click', (e) => { if (e.target === s || e.target.closest('[data-close]')) closeSheets(); }));
 
   const ACTIONS = {
-    new: () => replaceBoard({ title: 'Untitled', created: Date.now(), strokes: [], pages: [], handle: null }, tr('mNew')) || animateView(W / 2, H / 2, 1),
+    new: () => { replaceBoard({ title: 'Untitled', created: Date.now(), strokes: [], pages: [], handle: null }, tr('mNew')); animateView(W / 2, H / 2, 1); setTool('pen'); },
     sheet: () => { prepSheets('new'); openSheet('#sheets'); },
     share: openShare,
     'open-link': () => { $('#open-link-input').value = ''; openSheet('#open-link'); setTimeout(() => $('#open-link-input').focus(), 50); },
@@ -4897,7 +4931,7 @@
   ];
   const UNIT = { mm: 96 / 25.4, in: 96, px: 1 };
   $('#sheet-pdf').addEventListener('click', () => $('#pdf-input').click());
-  $('#sheet-board').addEventListener('click', () => { closeSheets(); makeHier('board', []); });
+  $('#sheet-board').addEventListener('click', () => { closeSheets(); setTool('pen'); makeHier('board', []); });
   $('#pdf-input').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     e.target.value = '';
@@ -4928,6 +4962,7 @@
         btn.addEventListener('click', () => {
           closeSheets();
           const page = { x: 0, y: 0, w: Math.round(w * UNIT[unit] * 100) / 100, h: Math.round(h * UNIT[unit] * 100) / 100 };
+          setTool('pen');                                   // a fresh page: ready to write on
           if (sheetMode === 'hier') return makeHier('sheet', [page]);
           replaceBoard({ title: 'Untitled', created: Date.now(), strokes: [], pages: [page], handle: null, gref: null }, tr('tNewSheet', { t: name }));
           fitPage(page);
@@ -5343,6 +5378,17 @@
     nb.style.right = fits ? Math.round(innerWidth - v.left + GAP) + 'px' : '';
     nb.style.top = fits ? Math.round(v.top) + 'px' : '';
   }
+  /* Where the dock doesn't fit along its edge (a phone), its least needed buttons step aside, in
+     this order: the colours after the first two (last first), stickers (also in the menu), the
+     laser, moving (two fingers move the board too), then the second colour and the highlighter.
+     Whatever still doesn't fit scrolls. */
+  function squeezeDock(room) {
+    const sw = [...dockEl.querySelectorAll('#swatches .swatch')], up = dockEl.classList.contains('vert');
+    const order = [...sw.slice(2).reverse(), $('#btn-sticker'), dockEl.querySelector('[data-tool="laser"]'), dockEl.querySelector('[data-tool="hand"]'), sw[1], dockEl.querySelector('[data-tool="highlighter"]')].filter(Boolean);
+    order.forEach((b) => b.classList.remove('squeezed'));
+    const size = () => (up ? dockEl.scrollHeight : dockEl.scrollWidth);
+    for (const b of order) { if (size() <= room) break; b.classList.add('squeezed'); }
+  }
   function orient(p, edge) {
     const up = upright(edge);
     p.el.classList.toggle('vert', up); p.el.classList.toggle('horiz', !up);
@@ -5361,11 +5407,12 @@
       }
       orient(p, edge);
       el.style.maxWidth = upright(edge) ? '' : Math.max(120, U.r - U.l) + 'px';
-      el.style.maxHeight = upright(edge) ? Math.max(120, U.b - U.below) + 'px' : '';
+      el.style.maxHeight = upright(edge) ? Math.max(120, off.bottom - off.top) + 'px' : '';
+      if (el === dockEl) squeezeDock(upright(edge) ? U.b - U.below : U.r - U.l);
       const w = el.offsetWidth, h = el.offsetHeight;
       let x, y;
       if (upright(edge)) {
-        y = clamp((U.t + U.b) / 2 - h / 2, U.below, Math.max(U.below, U.b - h));
+        y = clamp((U.t + U.b) / 2 - h / 2, off.top, Math.max(off.top, off.bottom - h));   // (between whatever lies flat at the top and bottom)
         x = edge === 'left' ? off.left : off.right - w;
         if (edge === 'left') off.left += w + GAP; else off.right -= w + GAP;
       } else if (edge === 'top' && rowFree && w <= U.row.r - U.row.l) {
@@ -5462,7 +5509,9 @@
     const r = bar.getBoundingClientRect(), hit = (el) => { const q = el.getBoundingClientRect(); return q.width && r.left < q.right + 8 && r.right > q.left - 8 && r.top < q.bottom && r.bottom > q.top; };
     if (hit($('#bar-file')) || hit($('#bar-view')) || (!$('#bar-nav').hidden && hit($('#bar-nav')))) bar.classList.add('compact');
   }
-  if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!panelDrag) layoutPanels(); }); panels.forEach((p) => ro.observe(p.el)); }
+  // Relaid when a panel or a top bar changes size (the sheet's lock button coming or going, a live badge, a title edited).
+  if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!panelDrag) layoutPanels(); }); [...panels.map((p) => p.el), $('#bar-file'), $('#bar-view')].forEach((el) => ro.observe(el)); }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => layoutPanels());
   layoutPanels();
 
   function applyTheme() {
@@ -6218,6 +6267,7 @@
     for (const id of reopenPath || []) { const h = hierOf(id); if (!h || !enterHier(h)) break; }
     reopenPath = null;
     updateChrome();
+    if (!doc.strokes.length && !doc.pages.some((p) => p.src) && !nav.length) setTool('pen');   // a clear board: ready to draw
     WB.buddy.boardChanged();
   }).then(openShared);
   window.addEventListener('hashchange', openShared);

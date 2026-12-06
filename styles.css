@@ -105,19 +105,6 @@ button { border: 0; background: none; padding: 0; cursor: pointer; }
 }
 #brush-cursor.on { opacity: 1; }
 
-/* The empty board's hint: above the bars, panels and page handles (even a panel being dragged
-   over it), never in the way (taps go through), on a veil of the board's colour so it reads over them. */
-#hint {
-  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 26;
-  margin: 0; width: max-content; max-width: min(28rem, calc(100% - 3rem)); padding: 10px 18px; text-align: center;
-  color: var(--on-canvas, var(--ink-2)); font-size: 0.9375rem; line-height: 1.5; pointer-events: none;
-  border-radius: calc(16px * var(--sq)); corner-shape: squircle;
-  background: color-mix(in srgb, var(--canvas) 82%, transparent);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-  transition: opacity 400ms ease;
-}
-#hint.gone { opacity: 0; }
-
 /* ---------- Material ---------- */
 .glass {
   background: var(--material);
@@ -244,7 +231,8 @@ button { border: 0; background: none; padding: 0; cursor: pointer; }
   transition: transform 180ms var(--ease-out), opacity 140ms ease, visibility 0s linear 180ms;
 }
 .menu.open { opacity: 1; visibility: visible; transform: none; transition: transform 240ms var(--ease-out), opacity 140ms ease, visibility 0s; }
-#menu { left: var(--pad); top: calc(var(--top) + 56px); transform-origin: 20px -20px; }
+#menu { left: var(--pad); top: calc(var(--top) + 56px); transform-origin: 20px -20px; max-height: calc(100% - var(--top) - 56px - var(--bottom)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.menu .squeezed, #dock .squeezed { display: none !important; }
 #zoom-menu { right: max(12px, env(safe-area-inset-right)); top: calc(var(--top) + 56px); transform-origin: calc(100% - 32px) -20px; }
 /* Who is on a live board: the badge's list. */
 #people-menu { left: var(--pad); top: calc(var(--top) + 56px); transform-origin: 120px -20px; min-width: 240px; max-width: calc(100vw - 24px); }
@@ -595,20 +583,17 @@ body.pipetting #canvas { cursor: crosshair; }
   .ibtn { width: 38px; height: 38px; }
   #swatches { gap: 6px; }
   .swatch { width: 24px; height: 24px; }
-  #swatches .swatch:nth-child(n+6) { display: none; }
   #doc-title { width: 6.5rem; }
   .vslider { height: 120px; width: 34px; }
   #sel-bar { top: var(--selbar-top, calc(var(--top) + 58px)); }
 }
 @media (max-width: 440px) {
-  #swatches .swatch:nth-child(n+3) { display: none; }
-  /* Phones: tighter tools, and stickers come from Menu → Stickers…, so everything fits without scrolling. */
+  /* Phones: tighter tools; what still doesn't fit steps aside (js/app.js, squeezeDock). */
   #dock { gap: 0; padding: 5px; }
   #dock .ibtn { width: 34px; height: 36px; }
   #dock .sep { margin: 0 3px; }
   #swatches { gap: 5px; padding: 0 3px; }
   #dock .swatch.custom { margin: 0 3px; }
-  #btn-sticker { display: none; }
 }
 @media (max-height: 460px) { .vslider { height: 84px; } }
 
