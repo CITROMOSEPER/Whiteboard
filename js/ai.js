@@ -260,31 +260,25 @@
      between two marker lines, so nothing has to survive being a JSON string. */
   const LATEX_SYSTEM = 'You turn a picture of one page of handwritten (and sometimes printed) notes into LaTeX. ' +
     'Reply with the LaTeX only, between a line %%BEGIN and a line %%END, with nothing else before or after.';
-  const LATEX_PROMPT = 'The picture is one page of a sheet from a whiteboard app: notes, exercises, solutions, maths, drawings. ' +
-    'Write the LaTeX body of this one page (no preamble), keeping its content, its order from top to bottom, its structure and its layout.\n' +
-    'Structure: paragraphs, lists (itemize, enumerate), ' +
-    'inline maths in $…$, tables (tabular), boxed results (\\boxed{…}).\n' +
-    'Layout, one to one: the measurements after the picture come from the page itself: trust them over your impression of the picture. ' +
-    'Write the page as its rows, in order, each as \\wbgap{G} then \\wbrow{H}{…} with that row\'s gap G and height H exactly as measured (in cm, e.g. \\wbgap{1.2cm}\\wbrow{0.9cm}{…}): ' +
-    'these place each row exactly where it was. Several rows that belong together (the lines of a list or a table) may share one \\wbrow spanning them, then its height runs from the top of the first to the bottom of the last and the gaps between them are inside it. ' +
-    'Inside a row: centred: {\\centering … \\par}; at the left edge: nothing before it; indented: \\hspace*{…cm} before it; at the right edge: \\hfill before it. ' +
-    'Displayed maths stays where it is: \\noindent$\\displaystyle …$ (never equation*, align*, gather* or \\[…\\], which add space and centre it); centred maths inside {\\centering … \\par}. ' +
-    'Size: writing keeps its size: a line of letters as {\\fontsize{S}{1.2S}\\selectfont …} with the size S measured for it (the size of maths follows the letters around it; for a row of maths alone, choose S so its letters are as tall as the written ones). ' +
-    'Headings are written that way too, bold if they were underlined, never \\section.\n' +
-    'Colour: writing and drawing in colour keep it, by the colour names given (wbFF3B30 and so on, already defined): \\textcolor{wbFF3B30}{…} (also around maths), and in TikZ \\draw[wbFF3B30] or \\node[text=wbFF3B30]. Plain ink is black: no colour for it.\n' +
-    'Drawings (sketches, diagrams, graphs, plots, geometric figures): redraw each as vector graphics in TikZ, in its place and at its size, as the whole content of its row (\\wbrow{H}{…}, nothing before the picture): ' +
-    '\\noindent\\begin{tikzpicture}[x=1cm,y=1cm] \\useasboundingbox (0,0) rectangle (W,H); with the W and H measured for it, then the drawing, in the coordinates of its strokes as measured. ' +
-    'Draw it clean, the way it was meant, not the wobble of the hand: a straight line straight, a round shape as a circle or an ellipse, arrows with -{Stealth}, ' +
-    'axes as arrows with their labels, a curve that is the graph of a function as \\draw[domain=…,samples=100,smooth] plot (\\x,{…}); scaled and shifted to where and how big it was drawn ' +
-    '(the trigonometric functions in radians: sin(\\x r)), any other curve as \\draw plot[smooth] coordinates {…} through a few of its points. ' +
-    'Letters and labels written in it: \\node at (x,y) {$…$}; where they were. Never describe a drawing in words instead.\n' +
-    'Write the text in the language it is written in; transcribe faithfully, do not solve, correct, complete or add anything. Underlined or highlighted words: \\textbf{…}. ' +
-    'Use only what amsmath, amssymb, xcolor and TikZ (with the libraries arrows.meta and calc) provide. Never write \\documentclass, \\usepackage, \\usetikzlibrary, ' +
-    '\\begin{document}, \\end{document}, floats (figure, table), \\includegraphics, \\newpage, \\clearpage, \\label or \\ref. ' +
-    'An empty page (nothing written on it): nothing between the marker lines.';
-  /* layout: the page measured (see latexLayout in js/app.js), to keep things where they are. */
-  ai.latexPage = async function (png, signal, layout) {
-    const prompt = LATEX_PROMPT + (layout ? '\n\nMeasurements of this page:\n' + layout : '');
+  const LATEX_PROMPT = 'The picture is one page of handwritten notes from a whiteboard app. The app lays the page out in LaTeX itself ' +
+    '(where each thing goes, how big it is, the drawings); your only job is to read the writing.\n' +
+    'The app marked what to read in blue (the marks are not part of the page): R1, R2… at the left of each row of writing, ' +
+    'and dashed boxes L1, L2… round small things inside drawings (labels, but maybe an arrowhead or a tick).\n' +
+    'For every mark listed below, write what it says as LaTeX, each under its own marker line, in this form:\n' +
+    '%%R 1\n<the row in LaTeX>\n%%R 2\n<…>\n%%L 1\n<the label in LaTeX>\n' +
+    'Rules:\n' +
+    '- One line each: exactly what is written there, nothing from the rows around it.\n' +
+    '- Maths in $…$; a row that is a formula with fractions or roots: $\\displaystyle …$. Read the maths carefully: indices (x_{1,2}), exponents, Greek letters (\\alpha, \\beta), \\pm, \\sqrt, \\frac.\n' +
+    '- Text as it is written, in its language; do not solve, correct, complete or add anything.\n' +
+    '- No environments (center, equation, itemize, tabular), no \\section, no sizes, no spacing, no \\\\: the app sets all of that.\n' +
+    '- A mark that is not writing (an arrowhead, a tick, part of the drawing): write DRAW.\n' +
+    '- Colour: only where a mark mixes colours (said below), wrap the coloured part in \\textcolor{NAME}{…} with the colour names given. Otherwise no colour.\n' +
+    '- Only what amsmath and amssymb provide.\n' +
+    'Reply with the lines between a line %%BEGIN and a line %%END.';
+  /* marks: the marks on the picture to read (see latexAsk in js/app.js); the app does the layout.
+     Returns the reply as it is, the marked lines (see latexAnswers). */
+  ai.latexPage = async function (png, signal, marks) {
+    const prompt = LATEX_PROMPT + (marks ? '\n\nThe marks:\n' + marks : '');
     const text = String(await ask(LATEX_SYSTEM, prompt, png, signal, true));
     const a = text.indexOf('%%BEGIN'), b = text.lastIndexOf('%%END');
     let tex = a >= 0 && b > a ? text.slice(a + 7, b) : text;

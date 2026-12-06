@@ -4006,80 +4006,274 @@
   }
   /* A page as the AI reads it: on white, plain ink dark (white ink on a dark board still reads),
      coloured ink in its colour, the PDF page under it, no highlighters. */
-  async function latexPicture(p) {
+  async function latexPicture(p, plan) {
     const on = (s) => { const b = WB.boundsOf(s); return b.x1 > p.x && b.x0 < p.x + p.w && b.y1 > p.y && b.y0 < p.y + p.h; };
     const items = doc.strokes.filter((s) => s.tool !== 'eraser' && !s.hl && on(s)).map((s) => (s.tool === 'pen' || s.tool === 'text' || s.tool === 'fill')
       ? { ...s, color: texColour(s.color) ? s.color : '#111111', opacity: 1, _path: s._path, _opath: s._opath, _t: s._t } : s);
     if (!items.length && !p.src) return null;
     const scale = Math.min(3, 1600 / Math.max(p.w, p.h));
     const r = await WB.renderToCanvasAsync(items, { x: p.x, y: p.y, w: p.w, h: p.h }, scale, '#ffffff', [p], null);
+    // The marks the AI is asked about (see latexAsk): R1, R2… beside the rows of writing, and a
+    // box with L1, L2… round each small piece inside a drawing. In a blue nobody writes in.
+    if (plan) {
+      const g = r.canvas.getContext('2d'), X = (v) => (v - p.x) * scale, Y = (v) => (v - p.y) * scale;
+      const fs = Math.max(13, Math.round(r.canvas.height * 0.016));
+      g.font = `700 ${fs}px system-ui, sans-serif`; g.textBaseline = 'middle'; g.lineWidth = Math.max(1.5, fs / 9);
+      g.fillStyle = g.strokeStyle = '#1e90ff';
+      for (const b of plan.blocks) if (!b.drawing) { g.textAlign = 'right'; g.fillText('R' + b.n, Math.max(fs * 1.6, X(b.x0) - fs * 0.4), Y((b.y0 + b.y1) / 2)); }
+      g.setLineDash([fs / 3, fs / 4]);
+      for (const l of plan.labels) {
+        const pad = fs * 0.25, x = X(l.x0) - pad, y = Y(l.y0) - pad;
+        g.strokeRect(x, y, X(l.x1) - X(l.x0) + 2 * pad, Y(l.y1) - Y(l.y0) + 2 * pad);
+        g.textAlign = 'right'; g.fillText('L' + l.n, x - fs * 0.2, y + fs * 0.4);
+      }
+    }
     return r.canvas.toDataURL('image/png');
   }
-  const latexMargin = (P) => Math.max(28, Math.min(P.w, P.h) * 0.075);
-  /* Where things are on a page, measured, for the AI to keep the layout (a picture alone reads
-     loosely: a title written in the middle came out at the left). The page's rows of ink from top
-     to bottom: how far across each runs and how it sits (at the left, centred, indented, at the
-     right), the empty space above it; and for a drawing (a row much taller than a line of writing,
-     or a picture) its strokes in centimetres on the LaTeX page, to redraw it as vector graphics
-     (TikZ) in the same place and size. */
-  function latexLayout(p) {
-    const m = latexMargin(doc.pages.length ? sortedPages()[0] : p), L = p.x + m, tw = p.w - 2 * m;
-    const CM = 0.75 / 28.4528, f = (v) => +v.toFixed(2), pc = (v) => Math.round(v * 100) + '%';
-    const boxes = [];
+  // A thin margin: everything is placed where it was on the sheet (see "A page, measured"), and
+  // writing near the sheet's edge must not make LaTeX shrink the page to fit.
+  const latexMargin = (P) => Math.max(10, Math.min(P.w, P.h) * 0.02);
+  /* ---- A page, measured ----------------------------------------------------------
+     A model reads writing well, even a small one, but places things loosely, and a drawing it
+     redraws is a guess (a sine wave came out fading away). So the app does the layout itself, and
+     asks the AI only what the writing says:
+     - The ink is grouped into blocks: strokes close together (a word, a line of writing, a formula
+       with its fractions and indices, a drawing with the labels next to it).
+     - A block with a big stroke in it (taller than a few letters) is a drawing. The app traces it
+       into TikZ from the strokes themselves: a circle as a circle, a straight line straight, any
+       other curve as drawn. Small pieces of writing in it (labels) are read by the AI.
+     - Every other block is writing, read by the AI.
+     - Blocks side by side (overlapping up and down) make a band; the bands go down the page with
+       the empty space between them kept, and in a band each block goes exactly where it was,
+       scaled to the height it was written at.
+     The AI sees the page with marks on it (R1, R2… beside each block of writing, boxes L1, L2…
+     round the labels) and answers per mark (see js/ai.js latexPage). */
+  function latexPlan(p) {
+    const m = latexMargin(doc.pages.length ? sortedPages()[0] : p);
+    const items = [];
     for (const s of doc.strokes) {
       if (s.tool === 'eraser' || s.hl) continue;
       const b = WB.boundsOf(s);
       if (!(b.x1 > p.x && b.x0 < p.x + p.w && b.y1 > p.y && b.y0 < p.y + p.h)) continue;
-      boxes.push({ s, x0: Math.max(b.x0, p.x), x1: Math.min(b.x1, p.x + p.w), y0: Math.max(b.y0, p.y), y1: Math.min(b.y1, p.y + p.h) });
+      items.push({ s, x0: Math.max(b.x0, p.x), x1: Math.min(b.x1, p.x + p.w), y0: Math.max(b.y0, p.y), y1: Math.min(b.y1, p.y + p.h) });
     }
-    if (!boxes.length) return '';
-    boxes.sort((a, b) => a.y0 - b.y0);
-    // Rows: what overlaps up and down (more than a little: descenders reach into the next line).
-    const rows = [];
-    for (const b of boxes) {
-      const r = rows[rows.length - 1];
-      if (r && b.y0 < r.y1 - 0.3 * Math.min(r.y1 - r.y0, b.y1 - b.y0)) {
-        r.x0 = Math.min(r.x0, b.x0); r.x1 = Math.max(r.x1, b.x1); r.y1 = Math.max(r.y1, b.y1); r.list.push(b.s);
-      } else rows.push({ x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, list: [b.s] });
-    }
-    const hs = rows.map((r) => r.y1 - r.y0).sort((a, b) => a - b), med = hs[hs.length >> 1];
-    const out = [`The text area (inside the margins) is ${f(tw * CM)} cm wide and ${f((p.h - 2 * m) * CM)} cm tall. Rows of ink, top to bottom (gap: the empty space above the row, from the top of the text area for the first):`];
-    let prev = p.y + m;
-    rows.forEach((r, i) => {
-      const a = (r.x0 - L) / tw, z = (L + tw - r.x1) / tw, c = ((r.x0 + r.x1) / 2 - L) / tw, h = r.y1 - r.y0;
-      const sits = a < 0.06 ? 'at the left edge' : z < 0.06 && a > 0.3 ? 'at the right edge' : Math.abs(c - 0.5) < 0.16 ? 'centred' : `indented by ${f(a * tw * CM)} cm`;
-      const drawing = r.list.some((s) => s.tool === 'image' || s.tool === 'fill' || s.hier) || (h > 0.08 * p.h && (rows.length === 1 || h > 3 * med));
-      const cols = [...new Set(r.list.map((s) => texColour(s.color)).filter(Boolean))];
-      // (A line of handwriting is about as tall as the font size that matches it, a little less in capitals.)
-      out.push(`Row ${i + 1}: gap ${f(Math.max(0, r.y0 - prev) * CM)} cm, height ${f(h * CM)} cm, across ${pc(Math.max(0, a))}–${pc(Math.min(1, 1 - z))} of the text width, ${sits}.` +
-        (drawing ? '' : ` If it is one line of letters: about ${Math.round(h * 0.75 / 0.8)}pt.`) +
-        (cols.length ? ` Colours in it: ${cols.map((k) => 'wb' + k).join(', ')}${r.list.some((s) => !texColour(s.color) && s.tool !== 'image') ? ' and plain black' : ''}.` : '') +
-        (drawing ? ` A drawing: W = ${f((r.x1 - L) * CM)}, H = ${f(h * CM)} (cm; x from the text area's left edge, y up from the drawing's bottom). Its parts:` : ''));
-      prev = Math.max(prev, r.y1);
-      if (!drawing) return;
-      const X = (v) => f((clamp(v, p.x, p.x + p.w) - L) * CM), Y = (v) => f((r.y1 - clamp(v, p.y, p.y + p.h)) * CM), lines = [];   // (clipped to the page)
-      // Simplify the strokes, more and more until they are a reasonable amount to read.
-      for (let eps = Math.max(r.x1 - r.x0, h) * 0.008, k = 0; k < 6; k++, eps *= 1.7) {
-        lines.length = 0;
-        let n = 0;
-        for (const s of r.list) {
-          const b = WB.boundsOf(s);
-          if (s.tool === 'text') lines.push(`text ${texColour(s.color) ? `in wb${texColour(s.color)} ` : ''}"${String(s.text || '').slice(0, 200)}" centred at (${X((b.x0 + b.x1) / 2)},${Y((b.y0 + b.y1) / 2)})`);
-          else if (s.points && s.points.length >= 2) {
-            const pairs = [];
-            for (let j = 0; j < s.points.length; j += 2) pairs.push([s.points[j], s.points[j + 1]]);
-            const kept = pairs.length > 2 ? WB.rdp(pairs, eps) : pairs;
-            n += kept.length;
-            lines.push((s.closed ? 'closed stroke ' : 'stroke ') + (texColour(s.color) ? `in wb${texColour(s.color)} ` : '') + kept.map((q) => `(${X(q[0])},${Y(q[1])})`).join(' '));
-          } else lines.push(`${s.tool === 'image' ? 'a picture' : 'a filled shape'} from (${X(b.x0)},${Y(b.y1)}) to (${X(b.x1)},${Y(b.y0)})`);
-        }
-        if (n < 900) break;
+    if (!items.length) return null;
+    // How big the writing is: most strokes of handwriting are about a letter (or a part of one).
+    const sizes = items.filter((it) => it.s.tool === 'pen').map((it) => Math.max(it.x1 - it.x0, it.y1 - it.y0)).filter((v) => v < p.h * 0.08).sort((a, b) => a - b);
+    const letter = clamp(sizes.length ? sizes[Math.floor(sizes.length * 0.7)] : p.h * 0.03, p.h * 0.012, p.h * 0.05);
+    const box = (list) => ({ list, x0: Math.min(...list.map((i) => i.x0)), x1: Math.max(...list.map((i) => i.x1)), y0: Math.min(...list.map((i) => i.y0)), y1: Math.max(...list.map((i) => i.y1)) });
+    // Groups of what is close: within a letter across, a third of one up and down; and a fraction
+    // bar (a flat stroke) holds what is just above and below it (the numerator, the denominator).
+    const isBar = (it) => { const w = it.x1 - it.x0, h = it.y1 - it.y0; return it.s.tool === 'pen' && w > letter && h < 0.3 * w && h < letter; };
+    const holds = (u, v) => { const c = (v.x0 + v.x1) / 2; return isBar(u) && c > u.x0 && c < u.x1 && v.y0 - 1.2 * letter < u.y1 && u.y0 - 1.2 * letter < v.y1; };
+    const cluster = (list) => {
+      const hx = 0.9 * letter, vy = 0.35 * letter, up = list.map((_, i) => i);
+      const root = (i) => (up[i] === i ? i : (up[i] = root(up[i])));
+      for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+        const a = list[i], b = list[j];
+        if ((a.x0 - hx < b.x1 && b.x0 - hx < a.x1 && a.y0 - vy < b.y1 && b.y0 - vy < a.y1) || holds(a, b) || holds(b, a)) up[root(i)] = root(j);
       }
-      for (const l of lines) out.push('  ' + l);
-    });
+      const g = new Map();
+      list.forEach((it, i) => { const k = root(i); if (!g.has(k)) g.set(k, []); g.get(k).push(it); });
+      return [...g.values()].map(box);
+    };
+    const big = (it) => {
+      const w = it.x1 - it.x0, h = it.y1 - it.y0;
+      return it.s.tool === 'image' || it.s.tool === 'fill' || !!it.s.hier || h > 3 * letter || (w > 3 * letter && h > 1.8 * letter);
+    };
+    const blocks = cluster(items);
+    for (const b of blocks) {
+      b.drawing = b.list.some(big);
+      if (!b.drawing) continue;
+      const small = b.list.filter((it) => (it.s.tool === 'pen' || it.s.tool === 'text') && Math.max(it.x1 - it.x0, it.y1 - it.y0) < 1.6 * letter);
+      b.big = b.list.filter((it) => !small.includes(it));
+      b.labels = cluster(small);
+    }
+    // Bands: blocks side by side, top to bottom.
+    blocks.sort((a, b) => a.y0 - b.y0);
+    const bands = [];
+    for (const b of blocks) {
+      const band = bands[bands.length - 1];
+      if (band && b.y0 < band.y1) { band.blocks.push(b); band.x0 = Math.min(band.x0, b.x0); band.x1 = Math.max(band.x1, b.x1); band.y1 = Math.max(band.y1, b.y1); }
+      else bands.push({ blocks: [b], x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1 });
+    }
+    // Marks in reading order, and the empty space above each band (from the top of the text area for the first).
+    let r = 0, l = 0, prev = p.y + m;
+    const labels = [];
+    for (const band of bands) {
+      band.gap = Math.max(0, band.y0 - prev); prev = Math.max(prev, band.y1);
+      band.blocks.sort((a, b) => a.x0 - b.x0);
+      for (const b of band.blocks) {
+        if (!b.drawing) { b.n = ++r; continue; }
+        b.labels.sort((a, c) => a.y0 - c.y0 || a.x0 - c.x0);
+        for (const lb of b.labels) { lb.n = ++l; labels.push(lb); }
+      }
+    }
+    return { p, m, L: p.x + m, T: p.y + m, tw: p.w - 2 * m, bands, labels, letter, blocks };
+  }
+  /* What the AI is told about the marks on the picture: each block and label, with its colours. */
+  function latexAsk(plan) {
+    const cols = (list) => {
+      const c = [...new Set(list.map((it) => texColour(it.s.color)).filter(Boolean))];
+      const plainToo = list.some((it) => !texColour(it.s.color) && it.s.tool !== 'image');
+      return c.length > 1 || (c.length && plainToo) ? ` It mixes colours: ${c.map((k) => 'wb' + k).join(', ')}${plainToo ? ' and plain black' : ''}.` : '';
+    };
+    const typed = (list) => { const t = list.filter((it) => it.s.tool === 'text').map((it) => it.s.text); return t.length ? ` Typed: ${JSON.stringify(t.join(' '))}.` : ''; };
+    const out = [];
+    for (const band of plan.bands) for (const b of band.blocks) if (!b.drawing) out.push(`R${b.n}: writing.${typed(b.list)}${cols(b.list)}`);
+    for (const lb of plan.labels) out.push(`L${lb.n}: something small in a drawing.${typed(lb.list)}${cols(lb.list)}`);
     return out.join('\n');
   }
-  const LATEX_V = 'v3:';                // (pages read by an older version of the reader are read again, see exportLatex)
+  /* The AI's answer, by mark: { R: { 1: '…' }, L: { 3: '…' } }; null when it isn't in that form. */
+  function latexAnswers(text) {
+    const parts = String(text || '').split(/^[ \t]*%%[ \t]*(ROW|LABEL|R|L)[ \t]*(\d+)[ \t]*:?[ \t]*$/m);
+    if (parts.length < 4) return null;
+    const ans = { R: {}, L: {} };
+    for (let i = 1; i + 2 <= parts.length; i += 3) ans[parts[i][0]][+parts[i + 1]] = (parts[i + 2] || '').trim();
+    return ans;
+  }
+  /* One line of LaTeX as the AI wrote it, without what would fight the app's placing; '' when it
+     is not writing (DRAW) or isn't sound LaTeX (unbalanced braces or $), which then is drawn as it was written. */
+  function texLine(t) {
+    t = String(t || '').replace(/^%%.*$/gm, '').replace(/(^|[^\\])%.*$/gm, '$1').replace(/\s*\n\s*/g, ' ').trim();
+    if (!t || /^\(?\s*draw(ing)?\s*\)?\.?$/i.test(t)) return '';
+    t = t.replace(/^\$\$([\s\S]*)\$\$$/, '$\\displaystyle $1$').replace(/^\\\[([\s\S]*)\\\]$/, '$\\displaystyle $1$').replace(/^\\\(([\s\S]*)\\\)$/, '$$$1$');
+    t = t.replace(/\\begin\{(?:equation|gather|align|displaymath)\*?\}([\s\S]*?)\\end\{(?:equation|gather|align|displaymath)\*?\}/g, '$\\displaystyle $1$');
+    t = t.replace(/\\(?:sub)*section\*?\{([^{}]*)\}/g, '$1').replace(/\\(?:begin|end)\{(?:center|flushleft|flushright)\}/g, '');
+    t = t.replace(/\\[hv]space\*?\{[^{}]*\}|\\(?:noindent|centering|raggedright|raggedleft|hfill|vfill|par|newline|tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)\b|\\\\/g, ' ');
+    // Colours are the app's to give (by the names it gave); any other is left out.
+    for (let k = 0; k < 4; k++) t = t.replace(/\\(?:textcolor|colorbox)\{(?!wb[0-9A-F]{6}\})[^{}]*\}\{((?:[^{}]|\{[^{}]*\})*)\}/g, '$1').replace(/\\color\{(?!wb[0-9A-F]{6}\})[^{}]*\}/g, '');
+    t = t.replace(/\s+/g, ' ').trim();
+    // Maths written without its $ signs: in them.
+    if (!t.includes('$') && /\\(?!text|emph|textbf|textit|underline|textbullet|ldots|dots|%|&|#|_)[a-zA-Z]+|[\^_]|\\[{}]/.test(t)) t = '$' + t + '$';
+    let depth = 0;
+    for (let i = 0; i < t.length; i++) {
+      if (t[i] === '\\') { i++; continue; }
+      if (t[i] === '{') depth++; else if (t[i] === '}' && --depth < 0) return '';
+    }
+    const dollars = (t.replace(/\\\$/g, '').match(/\$/g) || []).length;
+    return depth || dollars % 2 ? '' : t;
+  }
+  /* Typed text for LaTeX: maths between $ signs as it is, the rest with LaTeX's special characters escaped. */
+  function texEscape(t) {
+    return String(t).split(/(\$[^$]*\$)/).map((part, i) => i % 2 ? part : part
+      .replace(/\\/g, '\\textbackslash{}').replace(/([&%#_{}])/g, '\\$1').replace(/~/g, '\\textasciitilde{}').replace(/\^/g, '\\textasciicircum{}')).join('').replace(/\n+/g, ' ');
+  }
+  const LCM = 0.75 / 28.4528;              // a board unit (0.75 pt) in centimetres
+  /* The page's LaTeX, from the plan and the AI's answers (pi: the page's place in the sheet, for
+     the marks that let a snippet that doesn't compile be found again, see latexMend). */
+  function latexAssemble(plan, ans, pi) {
+    return plan.bands.map((band) => latexBand(plan, band, ans, pi)).join('\n');
+  }
+  function latexBand(plan, band, ans, pi) {
+    const { L, tw } = plan, cm = (v) => (+(v * LCM).toFixed(3)) + 'cm', H = band.y1 - band.y0;
+    const head = `\\wbgap{${cm(band.gap)}}\\wbrow{${cm(H)}}`;
+    const colourOf = (list) => { const c = [...new Set(list.map((it) => texColour(it.s.color)))]; return c.length === 1 && c[0] ? 'wb' + c[0] : null; };
+    const said = (k, n) => (ans && ans[k] ? texLine(ans[k][n]) : '');
+    const only = band.blocks.length === 1 && !band.blocks[0].drawing ? band.blocks[0] : null;
+    if (only && said('R', only.n)) {
+      // A band that is one block of writing: a line of the document, kept centred or at the right
+      // edge if it was (the typeset line is rarely as wide as the written one), else from its left end.
+      const b = only, a = (b.x0 - L) / tw, z = (L + tw - b.x1) / tw, c = ((b.x0 + b.x1) / 2 - L) / tw, w = b.x1 - b.x0;
+      const how = a < 0.06 ? 'l' : z < 0.06 && a > 0.3 ? 'r' : Math.abs(c - 0.5) < 0.16 ? 'c' : 'l';
+      const at = how === 'l' ? b.x0 - L : how === 'r' ? b.x1 - L : (b.x0 + b.x1) / 2 - L;
+      const room = Math.max(w * 1.2, how === 'l' ? tw - at : how === 'r' ? at : 2 * Math.min(at, tw - at));
+      const col = colourOf(b.list), line = col ? `\\textcolor{${col}}{${said('R', b.n)}}` : said('R', b.n);
+      return `${head}{\\hspace*{${cm(at)}}\\makebox[0pt][${how}]{\\adjustbox{totalheight=${cm(H)},max width=${cm(room)}}{${line}}}}%wb:${pi}:R${b.n}`;
+    }
+    const T = latexTikz(plan, band), cmds = [];
+    for (const b of band.blocks) {
+      if (!b.drawing) {
+        const line = said('R', b.n);
+        cmds.push(line ? T.node(b, line, colourOf(b.list)) + `%wb:${pi}:R${b.n}` : T.trace(b.list));
+        continue;
+      }
+      cmds.push(T.trace(b.big));
+      for (const lb of b.labels) {
+        const line = said('L', lb.n);
+        // (A label may have taken in an arrow's tip beside it: no taller than a big letter.)
+        cmds.push(line ? T.node(lb, line, colourOf(lb.list), 1.3 * plan.letter) + `%wb:${pi}:L${lb.n}` : T.trace(lb.list));
+      }
+    }
+    return `${head}{${T.open}\n${cmds.filter(Boolean).join('\n')}\n\\end{tikzpicture}}`;
+  }
+  /* A band as a TikZ picture, in centimetres from the text area's left edge and the band's bottom:
+     trace(items) draws strokes, cleaned up (a circle, a line, a polygon as such; anything else as
+     drawn), one line of TikZ; node(box, line) puts a piece of writing where it was, at its height. */
+  function latexTikz(plan, band) {
+    const { p, L } = plan, f = (v) => +v.toFixed(2);
+    const X = (v) => f((clamp(v, p.x, p.x + p.w) - L) * LCM), Y = (v) => f((band.y1 - clamp(v, p.y, p.y + p.h)) * LCM);
+    const pt = (q) => `(${X(q[0])},${Y(q[1])})`;
+    const style = (s, fill) => {
+      const c = texColour(s.color), o = [c ? 'wb' + c : 'black'];
+      if (!fill) o.push(`line width=${Math.max(0.3, (s.width || 2) * 0.75 * 0.85).toFixed(2)}pt`);
+      if ((s.opacity ?? 1) < 0.99) o.push(`opacity=${(+s.opacity).toFixed(2)}`);
+      return o.join(',');
+    };
+    const pairs = (flat) => { const a = []; for (let i = 0; i + 1 < flat.length; i += 2) a.push([flat[i], flat[i + 1]]); return a; };
+    const thin = (P, k) => { if (P.length <= k) return P; const out = []; for (let i = 0; i < k; i++) out.push(P[Math.round((i * (P.length - 1)) / (k - 1))]); return out; };
+    const one = (s) => {
+      const b = WB.boundsOf(s);
+      if (s.tool === 'image' || s.hier) return `\\draw[gray] ${pt([b.x0, b.y0])} rectangle ${pt([b.x1, b.y1])};`;
+      if (s.tool === 'fill' && s.rings && s.rings[0]) {
+        const P = WB.rdp(pairs(s.rings[0]), Math.max(b.x1 - b.x0, b.y1 - b.y0) * 0.004);
+        return `\\fill[${style(s, true)}] ${P.map(pt).join(' -- ')} -- cycle;`;
+      }
+      if (s.tool === 'text') return `\\node[inner sep=0,text=${style(s, true)}] at ${pt([(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2])} {\\adjustbox{totalheight=${f((b.y1 - b.y0) * LCM)}cm}{${texEscape(s.text || '') || '~'}}};`;
+      if (!s.points || s.points.length < 2) return '';
+      const P0 = pairs(s.points), size = Math.max(b.x1 - b.x0, b.y1 - b.y0);
+      if (P0.length === 1 || size < 0.5 * (s.width || 1)) return `\\fill[${style(s, true)}] ${pt(P0[0])} circle (${f(Math.max(0.01, (s.width || 2) * LCM / 2))});`;
+      const st = style(s);
+      // A shape snapped while drawing is exact already: its corners as they are.
+      if (s.shape && !/circle|ellipse|curve/.test(s.shape)) return `\\draw[${st}] ${P0.map(pt).join(' -- ')}${s.closed ? ' -- cycle' : ''};`;
+      // Freehand: a loop that is a circle or an ellipse, or a straight line, as such (not polylines:
+      // a wave has sharp-looking peaks, and must stay a wave).
+      const rec = P0.length >= 3 ? WB.recognize(s.points) : null;
+      if (rec && rec.type === 'circle') {
+        const Q = pairs(rec.points);
+        let cx = 0, cy = 0; for (const q of Q) { cx += q[0]; cy += q[1]; } cx /= Q.length; cy /= Q.length;
+        let rr = 0; for (const q of Q) rr += hyp(q[0] - cx, q[1] - cy); rr /= Q.length;
+        return `\\draw[${st}] ${pt([cx, cy])} circle (${f(rr * LCM)});`;
+      }
+      if (rec && rec.type === 'ellipse') return `\\draw[${st}] plot[smooth cycle] coordinates {${thin(pairs(rec.points), 24).map(pt).join(' ')}};`;
+      if (rec && rec.type === 'line') return `\\draw[${st}] ${pairs(rec.points).map(pt).join(' -- ')};`;
+      // Any other curve: as drawn, smoothed a little (the hand's wobble goes, the shape stays).
+      return `\\draw[${st}] plot[smooth,tension=0.55] coordinates {${thin(WB.rdp(P0, size * 0.006), 80).map(pt).join(' ')}};`;
+    };
+    const W = Math.max(0.01, (band.x1 - L) * LCM), H = Math.max(0.01, (band.y1 - band.y0) * LCM);
+    return {
+      open: `\\begin{tikzpicture}[x=1cm,y=1cm,line cap=round,line join=round]\\useasboundingbox (0,0) rectangle (${f(W)},${f(H)});`,
+      trace: (list) => list.map((it) => one(it.s)).filter(Boolean).join(' '),
+      node: (bx, line, col, cap) => {
+        const w = bx.x1 - bx.x0, h = Math.min(bx.y1 - bx.y0, cap || Infinity);
+        return `\\node[inner sep=0] at ${pt([(bx.x0 + bx.x1) / 2, (bx.y0 + bx.y1) / 2])} {\\adjustbox{totalheight=${f(h * LCM)}cm,max width=${f(Math.max(w * 1.6, h) * LCM)}cm}{${col ? `\\textcolor{${col}}{${line}}` : line}}};`;
+      },
+    };
+  }
+  /* A snippet the AI wrote that LaTeX stopped at (line: the line of the document it reported):
+     drawn as it was written instead, in its page's LaTeX. Returns true when one was found. */
+  function latexMend(tex, line, pages) {
+    const lines = tex.split('\n');
+    for (let k = line - 1; k >= Math.max(0, line - 4); k--) {
+      const mk = /%wb:(\d+):([RL])(\d+)$/.exec(lines[k] || '');
+      if (!mk) continue;
+      const p = pages.find((q) => typeof q.tex === 'string' && q.tex.includes(lines[k])), plan = p && latexPlan(p);
+      if (!plan) return false;
+      const n = +mk[3];
+      let fix = '';
+      for (const band of plan.bands) {
+        const blk = band.blocks.find((b) => (mk[2] === 'R' ? !b.drawing && b.n === n : b.drawing && b.labels.some((lb) => lb.n === n)));
+        if (!blk) continue;
+        if (lines[k].startsWith('\\wbgap')) fix = latexBand(plan, band, null, +mk[1]);   // a band of its own: traced
+        else fix = latexTikz(plan, band).trace(mk[2] === 'R' ? blk.list : blk.labels.find((lb) => lb.n === n).list);
+        break;
+      }
+      p.tex = p.tex.replace(lines[k], () => fix);
+      return true;
+    }
+    return false;
+  }
+  const LATEX_V = 'v7:';                // (pages read by an older version of the reader are read again, see exportLatex)
   /* The document around the pages: the paper size of the sheet, and fonts for the scripts in it. */
   function latexDocument(pages) {
     const all = pages.map((p) => p.tex || '').join('\n');
@@ -4127,7 +4321,9 @@
     if (res.ok && /pdf/.test(res.headers.get('content-type') || '')) return new Uint8Array(await res.arrayBuffer());
     let log = '';
     try { const j = await res.json(); log = typeof j.logs === 'string' ? j.logs : JSON.stringify(j); } catch (e) {}
-    throw new Error(texError(log) || 'HTTP ' + res.status);
+    const err = new Error(texError(log) || 'HTTP ' + res.status), l = /^! [\s\S]*?^l\.(\d+)/m.exec(log);
+    if (l) err.line = +l[1];
+    throw err;
   }
   /* The compiled PDF with the board after its end. The end (startxref, %%EOF) is repeated after
      the board, so readers that look for it at the very end of the file still find it. */
@@ -4152,8 +4348,10 @@
         const p = pages[i], fp = LATEX_V + pageFingerprint(p);
         if (typeof p.tex === 'string' && p.fp === fp) { kept++; continue; }
         btn.textContent = tr('latexReading', { n: i + 1, t: pages.length });
-        const png = await latexPicture(p);
-        p.tex = png ? await WB.ai.latexPage(png, null, latexLayout(p)) : '';
+        // The app lays the page out; the AI reads only the writing (see "A page, measured").
+        const plan = latexPlan(p), ask = plan ? latexAsk(plan) : '';
+        const png = ask ? await latexPicture(p, plan) : null;
+        p.tex = plan ? latexAssemble(plan, png ? latexAnswers(await WB.ai.latexPage(png, null, ask)) : null, i) : '';
         p.fp = fp;
         if (png) read++; else kept++;                      // (an empty page needs no reading)
         changed();
@@ -4166,8 +4364,17 @@
       } else {
         btn.textContent = tr('latexCompiling');
         let pdf;
-        try { pdf = await compileLatex(tex, D.engine); }
-        catch (e) {
+        try {
+          // A snippet the AI wrote that LaTeX can't take is drawn as written instead, and it is compiled again.
+          for (let tries = 0; ; tries++) {
+            try { pdf = await compileLatex(tex, D.engine); break; }
+            catch (e) {
+              if (tries >= 8 || !e.line || !latexMend(tex, e.line, pages)) throw e;
+              tex = latexDocument(pages).tex;
+              changed();
+            }
+          }
+        } catch (e) {
           // It didn't compile (or the service is out of reach): the .tex is still worth having.
           closeSheets();
           const msg = e instanceof TypeError ? tr('tLatexOffline') : tr('tLatexFail', { e: String(e.message).slice(0, 160) });
