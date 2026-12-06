@@ -352,6 +352,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; heigh
 }
 #toast.on { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
 #toast.long { height: auto; min-height: 38px; padding: 10px 16px; white-space: normal; width: max-content; max-width: min(34rem, calc(100% - 24px)); line-height: 1.35; z-index: 70; user-select: text; -webkit-user-select: text; }
+#toast.on { cursor: pointer; touch-action: none; }     /* tap or swipe down to put it away (js/app.js) */
 #toast-action { color: var(--accent); font-weight: 600; }
 
 /* ---------- Colour picker ---------- */

@@ -4796,7 +4796,7 @@
   }
 
   /* ---- UI: toast, popovers, sheets ----------------------------------- */
-  let toastTimer = 0, toastFn = null;
+  let toastTimer = 0, toastFn = null, toastSwipe = null, toastGone = 0;
   /* A failure message that stays long enough to read and says which step failed and how
      the browser describes it, e.g. "Could not save the file — writing: NotAllowedError: …". */
   function report(what, step, e) {
@@ -4809,11 +4809,50 @@
     el.classList.toggle('long', msg.length > 60);
     $('#toast-text').textContent = msg;
     btn.hidden = !action; btn.textContent = action || ''; toastFn = fn || null;
+    clearTimeout(toastGone); toastSwipe = null; el.style.transition = el.style.transform = el.style.opacity = '';
     el.classList.add('on');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove('on'), ms || (action ? 5000 : 1800));
   }
   $('#toast-action').addEventListener('click', () => { $('#toast').classList.remove('on'); if (toastFn) toastFn(); });
+  /* A message can be put away early: tap it, or swipe it down (it follows the finger). Its button still works. */
+  (() => {
+    const el = $('#toast');
+    const away = (dy) => {
+      clearTimeout(toastTimer);
+      el.style.transition = 'transform 180ms ease-in, opacity 160ms ease';
+      el.style.transform = `translate(-50%, ${Math.round(dy + 48)}px)`; el.style.opacity = '0';
+      toastGone = setTimeout(() => { el.style.transition = 'none'; el.classList.remove('on'); el.style.transform = el.style.opacity = ''; void el.offsetWidth; el.style.transition = ''; }, 200);
+    };
+    el.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('#toast-action') || !el.classList.contains('on') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      toastSwipe = { id: e.pointerId, y0: e.clientY, x0: e.clientX, t0: performance.now(), dy: 0, moved: false };
+      clearTimeout(toastTimer);                                        // (held: it waits)
+      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    el.addEventListener('pointermove', (e) => {
+      const d = toastSwipe;
+      if (!d || e.pointerId !== d.id) return;
+      if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6) return;
+      d.moved = true;
+      const raw = e.clientY - d.y0;
+      d.dy = raw > 0 ? raw : raw / 4;                                  // up only a little, with resistance
+      el.style.transition = 'none';
+      el.style.transform = `translate(-50%, ${d.dy}px)`;
+      el.style.opacity = String(Math.max(0.2, 1 - Math.max(0, d.dy) / 120));
+    });
+    const end = (e) => {
+      const d = toastSwipe;
+      if (!d || e.pointerId !== d.id) return;
+      toastSwipe = null;
+      const sel = getSelection && String(getSelection()), fast = d.dy / Math.max(1, performance.now() - d.t0) > 0.35;
+      if (e.type === 'pointerup' && (!d.moved ? !sel : d.dy > 36 || (fast && d.dy > 12))) return away(Math.max(0, d.dy));
+      el.style.transition = ''; el.style.transform = el.style.opacity = '';  // back in place, and it goes away by itself as usual
+      if (el.classList.contains('on')) toastTimer = setTimeout(() => el.classList.remove('on'), 2500);
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  })();
 
   const POPS = [['#menu', '#btn-menu'], ['#zoom-menu', '#btn-zoom'], ['#dash-menu', '#btn-dash'], ['#ai-menu', '#sel-ai'], ['#people-menu', '#live-pill'], ['#nav-menu', '#nav-path']];
   function closePopovers(except) {
