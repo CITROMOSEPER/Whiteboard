@@ -260,23 +260,34 @@
      between two marker lines, so nothing has to survive being a JSON string. */
   const LATEX_SYSTEM = 'You turn a picture of one page of handwritten (and sometimes printed) notes into LaTeX. ' +
     'Reply with the LaTeX only, between a line %%BEGIN and a line %%END, with nothing else before or after.';
-  const LATEX_PROMPT = 'The picture is one page of a sheet from a whiteboard app: notes, exercises, solutions, maths. ' +
-    'Write the LaTeX body of this one page (no preamble), keeping its content and its order from top to bottom, and its structure: ' +
-    'headings as \\section*{…} or \\subsection*{…} (never numbered), paragraphs, lists (itemize, enumerate), displayed maths (equation*, align*, gather*), ' +
-    'inline maths in $…$, tables (tabular), boxed results (\\boxed{…}). Write the text in the language it is written in; transcribe faithfully, ' +
-    'do not solve, correct, complete or add anything. Underlined or highlighted words: \\textbf{…}. ' +
-    'A drawing, diagram, graph or sketch that is not text or maths: a framed placeholder in its place, ' +
-    '\\fbox{\\parbox{0.9\\linewidth}{\\centering\\small\\itshape Figure: a short description of it}}. ' +
-    'Use only what amsmath, amssymb and xcolor provide. Never write \\documentclass, \\usepackage, \\begin{document}, \\end{document}, ' +
-    'floats (figure, table), \\includegraphics, \\newpage, \\clearpage, \\label or \\ref. ' +
+  const LATEX_PROMPT = 'The picture is one page of a sheet from a whiteboard app: notes, exercises, solutions, maths, drawings. ' +
+    'Write the LaTeX body of this one page (no preamble), keeping its content, its order from top to bottom, its structure and its layout.\n' +
+    'Structure: headings as \\section*{…} or \\subsection*{…} (never numbered), paragraphs, lists (itemize, enumerate), ' +
+    'inline maths in $…$, tables (tabular), boxed results (\\boxed{…}).\n' +
+    'Layout: put every row where it is on the page. The measurements after the picture come from the page itself: trust them over your impression of the picture. ' +
+    'A row that is centred goes in a center environment (a centred title: {\\centering\\Large … \\par}; centred displayed maths: equation* or gather*). ' +
+    'A row at the left edge stays at the left edge: displayed maths there as \\noindent$\\displaystyle …$ on a line of its own (never equation*, align* or \\[…\\], which centre it). ' +
+    'An indented row gets \\hspace*{…\\linewidth} before it (the fraction given); a row at the right edge \\hfill before it. ' +
+    'Keep the empty space: empty space above a row of more than about 3% of the page height becomes \\vspace{…\\textheight} (that fraction, roughly; leave out the first one).\n' +
+    'Drawings (sketches, diagrams, graphs, plots, geometric figures): redraw each as vector graphics in TikZ, in its place and at its size: ' +
+    '\\noindent\\begin{tikzpicture}[x=1cm,y=1cm] \\useasboundingbox (0,0) rectangle (W,H); with the W and H measured for it, then the drawing, in the coordinates of its strokes as measured. ' +
+    'Draw it clean, the way it was meant, not the wobble of the hand: a straight line straight, a round shape as a circle or an ellipse, arrows with -{Stealth}, ' +
+    'axes as arrows with their labels, a curve that is the graph of a function as \\draw[domain=…,samples=100,smooth] plot (\\x,{…}); scaled and shifted to where and how big it was drawn ' +
+    '(the trigonometric functions in radians: sin(\\x r)), any other curve as \\draw plot[smooth] coordinates {…} through a few of its points. ' +
+    'Letters and labels written in it: \\node at (x,y) {$…$}; where they were. Never describe a drawing in words instead.\n' +
+    'Write the text in the language it is written in; transcribe faithfully, do not solve, correct, complete or add anything. Underlined or highlighted words: \\textbf{…}. ' +
+    'Use only what amsmath, amssymb, xcolor and TikZ (with the libraries arrows.meta and calc) provide. Never write \\documentclass, \\usepackage, \\usetikzlibrary, ' +
+    '\\begin{document}, \\end{document}, floats (figure, table), \\includegraphics, \\newpage, \\clearpage, \\label or \\ref. ' +
     'An empty page (nothing written on it): nothing between the marker lines.';
-  ai.latexPage = async function (png, signal) {
-    const text = String(await ask(LATEX_SYSTEM, LATEX_PROMPT, png, signal, true));
+  /* layout: the page measured (see latexLayout in js/app.js), to keep things where they are. */
+  ai.latexPage = async function (png, signal, layout) {
+    const prompt = LATEX_PROMPT + (layout ? '\n\nMeasurements of this page:\n' + layout : '');
+    const text = String(await ask(LATEX_SYSTEM, prompt, png, signal, true));
     const a = text.indexOf('%%BEGIN'), b = text.lastIndexOf('%%END');
     let tex = a >= 0 && b > a ? text.slice(a + 7, b) : text;
     tex = tex.replace(/^\s*```(?:latex|tex)?\s*\n?/i, '').replace(/\n?```\s*$/, '');
     // Whatever the model added that the page itself must not have (the app writes these around it).
-    tex = tex.replace(/\\documentclass[^\n]*|\\usepackage[^\n]*|\\begin\{document\}|\\end\{document\}|\\(?:newpage|clearpage|pagebreak)\b/g, '');
+    tex = tex.replace(/\\documentclass[^\n]*|\\usepackage[^\n]*|\\usetikzlibrary[^\n]*|\\begin\{document\}|\\end\{document\}|\\(?:newpage|clearpage|pagebreak)\b/g, '');
     return tex.trim();
   };
 

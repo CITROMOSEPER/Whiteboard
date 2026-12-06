@@ -266,6 +266,15 @@
   <button class="mi" role="menuitem" data-act="zoom-fit"><span data-i18n="zFit"></span><kbd>Ctrl 1</kbd></button>
 </div>
 
+<!-- The sideways lock, on a sheet with LaTeX pages: what to keep in the middle -->
+<div class="glass menu" id="hlock-menu" role="menu">
+  <button class="mi" role="menuitemradio" data-hl="sheet"><span data-i18n="hlSheet"></span><i class="tick"></i></button>
+  <button class="mi" role="menuitemradio" data-hl="latex"><span data-i18n="hlLatex"></span><i class="tick"></i></button>
+  <button class="mi" role="menuitemradio" data-hl="both"><span data-i18n="hlBoth"></span><i class="tick"></i></button>
+  <hr>
+  <button class="mi" role="menuitem" data-hl="off"><span data-i18n="hlOff"></span></button>
+</div>
+
 <div class="glass menu" id="lang-menu" role="menu"></div>
 <div class="glass menu" id="ai-model-menu" role="listbox"></div>
 
@@ -433,7 +442,7 @@
     <!-- Credits and version. VERSION RULE (see CLAUDE.md): YYYY.MM.DD.NN, NN = that day's release count. -->
     <footer class="credits">
       <p>Nemes Dániel © 2026-now</p>
-      <p id="app-version">version: 2026.12.06.01.</p>
+      <p id="app-version">version: 2026.12.06.02.</p>
       <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a id="privacy-link" href="https://citromoseper.github.io/Whiteboard-site/privacy/" target="_blank" rel="noopener" data-i18n="privacy">Privacy</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a></p>
     </footer>
   </div>

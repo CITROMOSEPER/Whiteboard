@@ -252,13 +252,18 @@
      screen, scrolling only goes up and down, and zooming still works (about the middle). */
   const hlockBtn = $('#btn-hlock');
   const hLocked = () => !!settings.hLock && doc.pages.length > 0;
-  function sheetSpan() {
-    let x0 = Infinity, x1 = -Infinity;
+  const hasPreviews = () => doc.pages.some((p) => p.prev && p.prev.length);
+  /* What is kept in the middle: with LaTeX pages, the sheet, the LaTeX pages or both (settings.hCentre). */
+  function sheetSpan(what) {
+    what = what || settings.hCentre || 'both';
+    let x0 = Infinity, x1 = -Infinity, l0 = Infinity, l1 = -Infinity;
     for (const p of doc.pages) {
       x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x + p.w);
-      for (const r of previewRects(p)) x1 = Math.max(x1, r.x + r.w);
+      for (const r of previewRects(p)) { l0 = Math.min(l0, r.x); l1 = Math.max(l1, r.x + r.w); }
     }
-    return { x0, x1 };
+    if (l0 === Infinity || what === 'sheet') return { x0, x1 };
+    if (what === 'latex') return { x0: l0, x1: l1 };
+    return { x0: Math.min(x0, l0), x1: Math.max(x1, l1) };
   }
   function holdSheetCentre() {
     if (!hLocked() || !W) return;
@@ -271,10 +276,31 @@
     hlockBtn.hidden = $('#hlock-sep').hidden = !on;
     hlockBtn.setAttribute('aria-pressed', String(!!settings.hLock && on));
   }
+  function setHLock(on, what) {
+    const was = !!settings.hLock;
+    settings.hLock = on;
+    if (what) settings.hCentre = what;
+    saveSettings(); refreshHLock();
+    if (on) { const s = sheetSpan(); animateView((s.x0 + s.x1) / 2, (H / 2 - view.y) / view.zoom, view.zoom); }
+    if (on !== was) toast(tr(on ? 'tHLockOn' : 'tHLockOff'));
+  }
+  // With LaTeX pages beside the sheet, the button asks what to keep in the middle; without, it just toggles.
+  const hlockMenu = $('#hlock-menu');
   hlockBtn.addEventListener('click', () => {
-    settings.hLock = !settings.hLock; saveSettings(); refreshHLock();
-    if (settings.hLock) { const s = sheetSpan(); animateView((s.x0 + s.x1) / 2, (H / 2 - view.y) / view.zoom, view.zoom); }
-    toast(tr(settings.hLock ? 'tHLockOn' : 'tHLockOff'));
+    if (!hasPreviews()) { hlockMenu.classList.remove('open'); return setHLock(!settings.hLock); }
+    const open = !hlockMenu.classList.contains('open');
+    closePopovers();
+    for (const b of hlockMenu.querySelectorAll('[data-hl]')) if (b.dataset.hl !== 'off') b.setAttribute('aria-checked', String(!!settings.hLock && (settings.hCentre || 'both') === b.dataset.hl));
+    hlockMenu.querySelector('[data-hl="off"]').hidden = !settings.hLock;
+    hlockMenu.classList.toggle('open', open);
+    hlockBtn.setAttribute('aria-expanded', String(open));
+  });
+  hlockMenu.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-hl]');
+    if (!b) return;
+    closePopovers();
+    if (b.dataset.hl === 'off') setHLock(false);
+    else setHLock(true, b.dataset.hl);
   });
 
   /* ---- Adding pages to a sheet --------------------------------------------
@@ -392,10 +418,11 @@
     for (const el of handles) for (const b of el.children) { b.setAttribute('aria-label', tr(b.dataset.k)); b.title = tr(b.dataset.k); }
   }
   function placeHandles() {
-    const z = view.zoom, k = clamp(z, 0.8, 1), side = handleSide(), top = 64, list = [];
+    // Scaled with the zoom like the buttons above and below the sheet (see placePageButtons).
+    const z = view.zoom, k = clamp(z, 0.45, 1.6), side = handleSide(), list = [], HH = 178 * k;
     for (const p of doc.pages) {
-      const sx0 = view.x + p.x * z, sx1 = view.x + (p.x + p.w) * z, sy0 = view.y + p.y * z, sy1 = view.y + (p.y + p.h) * z;
-      if (sy1 < 0 || sy0 > H || sx1 < -60 || sx0 > W + 60 || (sy1 - sy0) < 150) continue;
+      const sx0 = view.x + p.x * z, sx1 = view.x + (p.x + p.w) * z, sy0 = view.y + p.y * z, sy1 = view.y + (p.y + p.h) * z, my = (sy0 + sy1) / 2;
+      if (my + HH / 2 < 0 || my - HH / 2 > H || sx1 < -80 || sx0 > W + 80 || (sy1 - sy0) < HH + 16 * k) continue;
       list.push({ p, sx0, sx1, sy0, sy1 });
     }
     const key = list.map((q) => [q.sx0, q.sx1, q.sy0, q.sy1].map(Math.round).join(',') + (q.p.prev ? 'p' : '')).join(';') + side + k + (pageDrag ? 'd' : '') + doc.pages.length;
@@ -408,8 +435,8 @@
       const hh = el.offsetHeight || 170, hw = el.offsetWidth || 48;
       el.classList.toggle('dragging', !!(pageDrag && pageDrag.p === q.p));
       el.querySelector('.ph-del').disabled = el.querySelector('.ph-grip').disabled = doc.pages.length < 2;
-      // Level with the page's top, and kept in view while the page is (it slides along its side).
-      const y = Math.min(Math.max(q.sy0 + 16 * k, top), q.sy1 - (hh + 16) * k);
+      // Halfway down its page, always: it scrolls with the page, out of view and back.
+      const y = (q.sy0 + q.sy1) / 2 - hh * k / 2;
       // (On the right, the gap to the page's LaTeX pages may be too narrow for it: then it goes left.)
       const right = side === 'right' && !(q.p.prev && q.p.prev.length && PREV_GAP * z < (hw + 28) * k);
       const x = right ? q.sx1 + 14 * k : q.sx0 - (14 + hw) * k;
@@ -519,9 +546,12 @@
       y = onGrid(y + p.h + PAGE_GAP, 1);
     }
     if (gone) dyOf.set(gone, null);                    // null: what is on it goes
-    // Which page each point lies on (by where the pages are now).
-    const pageAt = (x, y) => { for (const p of old) if (x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h) return p; return null; };
-    const moving = (p) => !!p && dyOf.has(p) && dyOf.get(p) !== 0;
+    // Which page each point lies on (by where the pages are now): the page itself, or one of its LaTeX
+    // pages beside it (what is drawn there goes with the page too). An area: { pg, x, y, w, h }.
+    const areas = [];
+    for (const p of old) { areas.push({ pg: p, x: p.x, y: p.y, w: p.w, h: p.h }); for (const r of previewRects(p)) areas.push({ pg: p, x: r.x, y: r.y, w: r.w, h: r.h }); }
+    const pageAt = (x, y) => { for (const a of areas) if (x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h) return a; return null; };
+    const moving = (a) => !!a && dyOf.has(a.pg) && dyOf.get(a.pg) !== 0;
     const list = [], moves = new Map(), removed = [];
     const moveBy = (s, dy) => { if (!dy) return; if (!moves.has(dy)) moves.set(dy, []); moves.get(dy).push(s); };
     const centre = (s) => { const b = WB.boundsOf(s); return pageAt((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); };
@@ -535,7 +565,7 @@
       if (!isLine || owners.length === 1) {
         const p = isLine ? owners[0].p : centre(s);
         if (!moving(p)) continue;
-        const dy = dyOf.get(p), group = [s].concat(s.hier ? strokes.filter((o) => o.on === s.hier.id) : []);
+        const dy = dyOf.get(p.pg), group = [s].concat(s.hier ? strokes.filter((o) => o.on === s.hier.id) : []);
         if (dy === null) for (const o of group) removed.push(o);
         else for (const o of group) moveBy(o, dy);
         continue;
@@ -545,13 +575,13 @@
       // on the page that goes, or off every page, are removed.
       const pieces = [];
       for (const r of owners) {
-        if (!r.p || dyOf.get(r.p) === null) continue;
+        if (!r.p || dyOf.get(r.p.pg) === null) continue;
         const c = { ...s, points: r.pts, smooth: s.smooth };
         delete c.bez; delete c.brk; delete c.shape; delete c.id; delete c._path; delete c._opath; delete c._b; delete c._fb;
         if (s.press) c.press = r.press; else delete c.press;
         if (s.erase) c.erase = s.erase.map((e) => ({ ...e, points: e.points.slice(), _path: undefined }));
         pieces.push(c);
-        moveBy(c, dyOf.has(r.p) ? dyOf.get(r.p) : 0);
+        moveBy(c, dyOf.has(r.p.pg) ? dyOf.get(r.p.pg) : 0);
       }
       list.push({ type: 'split', s, pieces });
     }
@@ -601,18 +631,14 @@
   /* ---- LaTeX pages beside a sheet ------------------------------------------------
      A sheet exported as LaTeX (see "LaTeX") keeps, on each page, its LaTeX (p.tex), a fingerprint
      of what was on the page when it was read (p.fp), and the compiled page(s) as pictures
-     (p.prev: [{ w, h, src }]). Those show to the right of the page, to read side by side; they
-     are not part of the sheet (nothing can be drawn on them, nor are they exported). A page drawn
-     on since shows its LaTeX page faded, until the next export reads it again. */
+     (p.prev: [{ w, h, src }]). Those show to the right of the page, to read side by side. They can
+     be drawn on (notes on the result), but only the sheet's pages are ever read for LaTeX, and they
+     are not part of the sheet's exports. A page drawn on since shows its LaTeX page faded, until
+     the next export reads it again. */
   function previewRects(p) {
     if (!p.prev || !p.prev.length) return [];
     let x = p.x + p.w + PREV_GAP;
     return p.prev.map((q) => { const w = (q.w * p.h) / q.h, r = { x, y: p.y, w, h: p.h, q }; x += w + PAGE_GAP; return r; });
-  }
-  function onPreview(cx, cy) {
-    const z = view.zoom, x = (cx - view.x) / z, y = (cy - view.y) / z;
-    for (const p of doc.pages) for (const r of previewRects(p)) if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return true;
-    return false;
   }
   /* What is on a page, as a short fingerprint (positions relative to the page, so moving the page doesn't change it). */
   function pageFingerprint(p) {
@@ -633,18 +659,36 @@
     return p._fp;
   }
   WB.pageFingerprint = pageFingerprint;
+  /* On a dark board the LaTeX pages show dark too (light text on black), so the ink drawn on
+     them, which is light there (see "Ink that suits the board"), shows. Made once per picture. */
+  const inverted = new WeakMap();
+  function invertedOf(img) {
+    let cv = inverted.get(img);
+    if (cv) return cv;
+    cv = document.createElement('canvas');
+    cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+    const g = cv.getContext('2d');
+    g.drawImage(img, 0, 0);
+    try {
+      const d = g.getImageData(0, 0, cv.width, cv.height), a = d.data;
+      for (let i = 0; i < a.length; i += 4) { a[i] = 255 - a[i]; a[i + 1] = 255 - a[i + 1]; a[i + 2] = 255 - a[i + 2]; }
+      g.putImageData(d, 0, 0);
+    } catch (e) { return img; }
+    inverted.set(img, cv);
+    return cv;
+  }
   function paintPreviews(c, x0, y0, x1, y1) {
     const z = view.zoom, dark = isDark(canvasColor());
     for (const p of doc.pages) {
       const rs = previewRects(p);
       if (!rs.length) continue;
-      const stale = !!p.fp && pageFingerprint(p) !== p.fp;
+      const stale = !!p.fp && pageFingerprint(p) !== p.fp.replace(/^v\d+:/, '');
       for (const r of rs) {
         if (r.x > x1 || r.x + r.w < x0 || r.y > y1 || r.y + r.h < y0) continue;
         const img = WB.imageOf(r.q);
-        c.fillStyle = '#ffffff'; c.globalAlpha = 1;
+        c.fillStyle = dark ? '#000000' : '#ffffff'; c.globalAlpha = 1;
         c.fillRect(r.x, r.y, r.w, r.h);
-        if (img.complete && img.naturalWidth) { c.globalAlpha = stale ? 0.35 : 1; c.drawImage(img, r.x, r.y, r.w, r.h); c.globalAlpha = 1; }
+        if (img.complete && img.naturalWidth) { c.globalAlpha = stale ? 0.35 : 1; c.drawImage(dark ? invertedOf(img) : img, r.x, r.y, r.w, r.h); c.globalAlpha = 1; }
         c.lineWidth = 1 / z; c.strokeStyle = dark ? 'rgba(255, 255, 255, 0.28)' : 'rgba(0, 0, 0, 0.22)';
         c.strokeRect(r.x, r.y, r.w, r.h);
         // A small tag above it: "LaTeX", or that the page was changed since.
@@ -920,7 +964,7 @@
   function fitView(instant) {
     const b = doc.pages.length ? WB.pagesBounds(doc.pages) : WB.contentBounds(doc.strokes);   // a sheet fits its pages
     if (!b) return animateView(W / 2, H / 2, 1, instant);
-    if (doc.pages.length) { const s = sheetSpan(); b.w = Math.max(b.w, s.x1 - b.x); }   // (and the LaTeX pages beside them)
+    if (doc.pages.length) { const s = sheetSpan('both'); b.w = Math.max(b.w, s.x1 - b.x); }   // (and the LaTeX pages beside them)
     const z = Math.min((W - 150) / b.w, (H - 210) / b.h, 2);
     animateView(b.x + b.w / 2, b.y + b.h / 2, Math.max(z, ZOOM_MIN), instant);
   }
@@ -2731,13 +2775,13 @@
     const z = view.zoom, at = cursorPos && cursorPos.x > 0 && cursorPos.y > 0 && cursorPos.x < W && cursorPos.y < H ? cursorPos : { x: W / 2, y: H / 2 };
     return { x: (at.x - view.x) / z, y: (at.y - view.y) / z };
   }
-  function pasteObjects(text) {
+  function pasteObjects(text, spot) {
     let d;
     try { d = WB.parse(text); } catch (e) { return false; }
     const copies = d.strokes;
     const b = WB.contentBounds(copies);
     if (!copies.length || !b) return false;
-    const at = pasteSpot();
+    const at = spot || pasteSpot();
     freshGroups(copies); freshHier(copies);
     translate(copies, at.x - (b.x + b.w / 2), at.y - (b.y + b.h / 2));
     WB.loadImages(copies).then(() => invalidate());
@@ -3189,7 +3233,10 @@
     const txt = textUnder(e.clientX, e.clientY), graph = !txt && plotUnder(e.clientX, e.clientY);   // a graph opens for exploring instead
     const flipped = e.pointerType === 'pen' && (e.button === 5 || (e.buttons & 32));
     const pick = !txt && !graph && settings.doubleSelect && !flipped && (e.pointerType !== 'touch' || settings.fingerDraw) && (tools.tool === 'pen' || tools.tool === 'highlighter') && pickAt(e.clientX, e.clientY, dot);
-    if (!txt && !graph && !pick) return false;
+    if (!txt && !graph && !pick) {
+      if (pasteable(e, p, dot)) pasteTap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: now, dot, n: undoStack.length };
+      return false;
+    }
     lastDown = null;
     if (dot) { undoStack.pop(); doc.strokes.pop(); invalidate(); changed(); }
     if (pick) {
@@ -3210,13 +3257,44 @@
     return true;
   }
 
+  /* A double tap on an empty spot pastes what was copied in Whiteboard, there. So that writing
+     can't set it off (the dots of a colon, an ellipsis, an ü), both taps must be quick and still,
+     at almost the same spot, with no ink around it: decided on the second tap's release. */
+  let pasteTap = null;
+  function pasteable(e, p, dot) {
+    const c = clipNow();
+    if (!c || !c.text || hyp(e.clientX - p.x, e.clientY - p.y) > 12) return false;
+    if (!['pen', 'highlighter', 'select', 'hand'].includes(tools.tool) || e.button === 5 || (e.buttons & 32)) return false;
+    return !inkNear(e.clientX, e.clientY, 48, dot);
+  }
+  function inkNear(cx, cy, r, skip) {
+    const z = view.zoom, x = (cx - view.x) / z, y = (cy - view.y) / z, d = r / z;
+    for (const s of doc.strokes) {
+      if (s === skip || s.tool === 'eraser') continue;
+      const b = WB.boundsOf(s);
+      if (x < b.x0 - d || x > b.x1 + d || y < b.y0 - d || y > b.y1 + d) continue;
+      if (WB.hit(s, x, y, d)) return true;
+    }
+    return false;
+  }
+  function tapPaste(q) {
+    const c = clipNow();
+    if (!c || !c.text) return;
+    // The two taps' dots (a pen leaves one per tap) aren't part of the board.
+    for (let k = 0; k < 2; k++) {
+      const a = undoStack[undoStack.length - 1], s = a && a.type === 'add' && a.stroke;
+      if (!s || s !== doc.strokes[doc.strokes.length - 1] || !(s === q.dot || undoStack.length > q.n)) break;
+      const b = WB.boundsOf(s);
+      if ((Math.max(b.x1 - b.x0, b.y1 - b.y0) - s.width) * view.zoom >= 16) break;
+      undoStack.pop(); doc.strokes.pop();
+    }
+    invalidate(); changed();
+    const prev = tools.tool, z = view.zoom;
+    if (pasteObjects(c.text, { x: (q.x - view.x) / z, y: (q.y - view.y) / z }) && (prev === 'pen' || prev === 'highlighter')) quickSel = prev;
+  }
+
   /* What a press on the board starts, for the active tool. */
   function beginTool(e, tool) {
-    // The LaTeX pages beside a sheet are only to read: a press there moves the board instead.
-    if (tool !== 'laser' && tool !== 'select' && tool !== 'hand' && doc.pages.length && onPreview(e.clientX, e.clientY)) {
-      if (!beginTool.said) { beginTool.said = true; toast(tr('tLatexNoDraw')); }
-      return beginPan(e.pointerId, e.clientX, e.clientY, true);
-    }
     // The laser only points: dragging it moves the dot, never the board (two fingers or the middle button pan).
     if (tool === 'laser') { mode = 'laser'; laserId = e.pointerId; return laserAt(e.clientX, e.clientY); }
     if (tool === 'select') {
@@ -3332,6 +3410,11 @@
       if (touches.size >= 2) beginPinch();
       else if (touches.size === 1) { const [id, t] = [...touches][0]; beginPan(id, t.x, t.y); }
       else { mode = null; requestFrame(); }
+    }
+    if (pasteTap && e.pointerId === pasteTap.id) {
+      const q = pasteTap;
+      pasteTap = null;
+      if (!cancel && !(tap && tap.max > 1) && now - q.t < 300 && hyp(e.clientX - q.x, e.clientY - q.y) < 6 && lastDown && lastDown.t === q.t) tapPaste(q);
     }
     if (isTouch && touches.size === 0 && tap) {
       const fingers = cancel ? 0 : tapCounts(tap, now);
@@ -3918,12 +4001,73 @@
     const r = await WB.renderToCanvasAsync(items, { x: p.x, y: p.y, w: p.w, h: p.h }, scale, '#ffffff', [p], null);
     return r.canvas.toDataURL('image/png');
   }
+  const latexMargin = (P) => Math.max(28, Math.min(P.w, P.h) * 0.075);
+  /* Where things are on a page, measured, for the AI to keep the layout (a picture alone reads
+     loosely: a title written in the middle came out at the left). The page's rows of ink from top
+     to bottom: how far across each runs and how it sits (at the left, centred, indented, at the
+     right), the empty space above it; and for a drawing (a row much taller than a line of writing,
+     or a picture) its strokes in centimetres on the LaTeX page, to redraw it as vector graphics
+     (TikZ) in the same place and size. */
+  function latexLayout(p) {
+    const m = latexMargin(doc.pages.length ? sortedPages()[0] : p), L = p.x + m, tw = p.w - 2 * m;
+    const CM = 0.75 / 28.4528, f = (v) => +v.toFixed(2), pc = (v) => Math.round(v * 100) + '%';
+    const boxes = [];
+    for (const s of doc.strokes) {
+      if (s.tool === 'eraser' || s.hl) continue;
+      const b = WB.boundsOf(s);
+      if (!(b.x1 > p.x && b.x0 < p.x + p.w && b.y1 > p.y && b.y0 < p.y + p.h)) continue;
+      boxes.push({ s, x0: Math.max(b.x0, p.x), x1: Math.min(b.x1, p.x + p.w), y0: Math.max(b.y0, p.y), y1: Math.min(b.y1, p.y + p.h) });
+    }
+    if (!boxes.length) return '';
+    boxes.sort((a, b) => a.y0 - b.y0);
+    // Rows: what overlaps up and down (more than a little: descenders reach into the next line).
+    const rows = [];
+    for (const b of boxes) {
+      const r = rows[rows.length - 1];
+      if (r && b.y0 < r.y1 - 0.3 * Math.min(r.y1 - r.y0, b.y1 - b.y0)) {
+        r.x0 = Math.min(r.x0, b.x0); r.x1 = Math.max(r.x1, b.x1); r.y1 = Math.max(r.y1, b.y1); r.list.push(b.s);
+      } else rows.push({ x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, list: [b.s] });
+    }
+    const hs = rows.map((r) => r.y1 - r.y0).sort((a, b) => a - b), med = hs[hs.length >> 1];
+    const out = [`The text area (inside the margins) runs from ${Math.round(m / p.w * 1000) / 10}% to ${Math.round((1 - m / p.w) * 1000) / 10}% of the page's width and is ${f(tw * CM)} cm wide. Rows of ink, top to bottom:`];
+    let prev = p.y + m * 0.6;
+    rows.forEach((r, i) => {
+      const a = (r.x0 - L) / tw, z = (L + tw - r.x1) / tw, c = ((r.x0 + r.x1) / 2 - L) / tw, h = r.y1 - r.y0;
+      const sits = a < 0.06 ? 'at the left edge' : z < 0.06 && a > 0.3 ? 'at the right edge' : Math.abs(c - 0.5) < 0.16 ? 'centred' : `indented by ${pc(a)} of the text width`;
+      const drawing = r.list.some((s) => s.tool === 'image' || s.tool === 'fill' || s.hier) || (h > 0.08 * p.h && (rows.length === 1 || h > 3 * med));
+      out.push(`Row ${i + 1}: from ${pc((r.y0 - p.y) / p.h)} to ${pc((r.y1 - p.y) / p.h)} of the page's height (empty space above it: ${pc(Math.max(0, r.y0 - prev) / p.h)}), across ${pc(Math.max(0, a))}–${pc(Math.min(1, 1 - z))} of the text width, ${sits}.` +
+        (drawing ? ` A drawing: W = ${f((r.x1 - L) * CM)}, H = ${f(h * CM)} (cm; x from the text area's left edge, y up from the drawing's bottom). Its parts:` : ''));
+      prev = r.y1;
+      if (!drawing) return;
+      const X = (v) => f((clamp(v, p.x, p.x + p.w) - L) * CM), Y = (v) => f((r.y1 - clamp(v, p.y, p.y + p.h)) * CM), lines = [];   // (clipped to the page)
+      // Simplify the strokes, more and more until they are a reasonable amount to read.
+      for (let eps = Math.max(r.x1 - r.x0, h) * 0.008, k = 0; k < 6; k++, eps *= 1.7) {
+        lines.length = 0;
+        let n = 0;
+        for (const s of r.list) {
+          const b = WB.boundsOf(s);
+          if (s.tool === 'text') lines.push(`text "${String(s.text || '').slice(0, 200)}" centred at (${X((b.x0 + b.x1) / 2)},${Y((b.y0 + b.y1) / 2)})`);
+          else if (s.points && s.points.length >= 2) {
+            const pairs = [];
+            for (let j = 0; j < s.points.length; j += 2) pairs.push([s.points[j], s.points[j + 1]]);
+            const kept = pairs.length > 2 ? WB.rdp(pairs, eps) : pairs;
+            n += kept.length;
+            lines.push((s.closed ? 'closed stroke ' : 'stroke ') + kept.map((q) => `(${X(q[0])},${Y(q[1])})`).join(' '));
+          } else lines.push(`${s.tool === 'image' ? 'a picture' : 'a filled shape'} from (${X(b.x0)},${Y(b.y1)}) to (${X(b.x1)},${Y(b.y0)})`);
+        }
+        if (n < 900) break;
+      }
+      for (const l of lines) out.push('  ' + l);
+    });
+    return out.join('\n');
+  }
+  const LATEX_V = 'v2:';                // (pages read by an older version of the reader are read again, see exportLatex)
   /* The document around the pages: the paper size of the sheet, and fonts for the scripts in it. */
   function latexDocument(pages) {
     const all = pages.map((p) => p.tex || '').join('\n');
     const cjk = /[぀-ヿ㐀-鿿가-힯]/.test(all), arabic = /[؀-ۿ]/.test(all), deva = /[ऀ-ॿ]/.test(all), cyr = /[Ѐ-ӿ]/.test(all);
     const xe = cjk || arabic || deva;
-    const P = pages[0], pt = (v) => (v * 0.75).toFixed(1) + 'pt', margin = Math.max(28, Math.min(P.w, P.h) * 0.075);
+    const P = pages[0], pt = (v) => (v * 0.75).toFixed(1) + 'pt', margin = latexMargin(P);
     const head = ['\\documentclass[11pt]{article}'];
     if (xe) {
       head.push('\\usepackage{fontspec}');
@@ -3934,7 +4078,7 @@
       head.push(cyr ? '\\usepackage[T2A,T1]{fontenc}' : '\\usepackage[T1]{fontenc}', '\\usepackage[utf8]{inputenc}');
       if (!cyr) head.push('\\usepackage{lmodern}');
     }
-    head.push('\\usepackage{amsmath,amssymb}', '\\usepackage{xcolor}', '\\usepackage{adjustbox}',
+    head.push('\\usepackage{amsmath,amssymb}', '\\usepackage{xcolor}', '\\usepackage{adjustbox}', '\\usepackage{tikz}', '\\usetikzlibrary{arrows.meta,calc}',
       `\\usepackage[paperwidth=${pt(P.w)},paperheight=${pt(P.h)},margin=${pt(margin)}]{geometry}`,
       '\\pagestyle{empty}', '\\setlength{\\parindent}{0pt}', '\\setlength{\\parskip}{0.5em}', '');
     const body = pages.map((p, i) => [
@@ -3981,11 +4125,11 @@
     try {
       // Read the pages that are new or changed since their LaTeX was written.
       for (let i = 0; i < pages.length; i++) {
-        const p = pages[i], fp = pageFingerprint(p);
+        const p = pages[i], fp = LATEX_V + pageFingerprint(p);
         if (typeof p.tex === 'string' && p.fp === fp) { kept++; continue; }
         btn.textContent = tr('latexReading', { n: i + 1, t: pages.length });
         const png = await latexPicture(p);
-        p.tex = png ? await WB.ai.latexPage(png) : '';
+        p.tex = png ? await WB.ai.latexPage(png, null, latexLayout(p)) : '';
         p.fp = fp;
         if (png) read++; else kept++;                      // (an empty page needs no reading)
         changed();
@@ -4183,6 +4327,7 @@
   function closePopovers(except) {
     for (const [m, b] of POPS) if (m !== except) { $(m).classList.remove('open'); $(b).setAttribute('aria-expanded', 'false'); }
     $('#font-menu').classList.remove('open'); $('#lang-menu').classList.remove('open'); closeModelMenu();
+    if (except !== '#hlock-menu') { $('#hlock-menu').classList.remove('open'); $('#btn-hlock').removeAttribute('aria-expanded'); }
   }
   /* The file menu shows "Save to “name.whtbd”" while the board has a device file; Ctrl S goes to whichever save was used last. */
   function refreshFileMenu() {
@@ -4201,7 +4346,7 @@
     });
   }
   document.addEventListener('pointerdown', (e) => {
-    if (!e.target.closest('.menu, #btn-menu, #btn-zoom, #tb-font, #lang-btn, #sel-ai, #ai-list, #ai-model, #live-pill, #nav-path')) {
+    if (!e.target.closest('.menu, #btn-menu, #btn-zoom, #btn-hlock, #tb-font, #lang-btn, #sel-ai, #ai-list, #ai-model, #live-pill, #nav-path')) {
       if (document.querySelector('.menu.open')) e.wbClosedPopup = true;   // (the board then ignores this press: it only closes the menu)
       closePopovers();
     }

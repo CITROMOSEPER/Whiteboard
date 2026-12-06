@@ -694,6 +694,9 @@ body.pipetting #canvas { cursor: crosshair; }
 .page-handle .ph-del:hover { color: #ff3b30; }
 .page-handle .ph-grip + .ph-del { margin-bottom: 4px; }
 #btn-hlock[hidden], #hlock-sep[hidden] { display: none; }
+#hlock-menu { right: max(12px, env(safe-area-inset-right)); top: calc(var(--top) + 56px); transform-origin: calc(100% - 110px) -20px; }
+#hlock-menu .tick { width: 14px; height: 8px; margin-inline-end: 2px; border: solid currentColor; border-width: 0 0 2px 2px; transform: translateY(-2px) rotate(-45deg); visibility: hidden; }
+#hlock-menu .mi[aria-checked="true"] .tick { visibility: visible; }
 #btn-hlock .lock-bar { stroke-width: 1.4; opacity: 0.55; }
 #btn-hlock[aria-pressed="true"] .lock-bar { opacity: 1; }
 
@@ -721,7 +724,7 @@ body.pipetting #canvas { cursor: crosshair; }
 .sync-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .sync-btns:empty { display: none; }
 .sync-btn {
-  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 6px 12px;
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: auto; height: auto; min-height: 44px; margin: 0; padding: 6px 12px;
   border-radius: calc(11px * var(--sq)); corner-shape: squircle; background: var(--fill); color: var(--accent); font-weight: 600; font-size: 0.875rem;
   transition: transform 120ms ease-out, background-color 150ms ease;
 }

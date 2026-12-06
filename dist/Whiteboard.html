@@ -704,6 +704,9 @@ body.pipetting #canvas { cursor: crosshair; }
 .page-handle .ph-del:hover { color: #ff3b30; }
 .page-handle .ph-grip + .ph-del { margin-bottom: 4px; }
 #btn-hlock[hidden], #hlock-sep[hidden] { display: none; }
+#hlock-menu { right: max(12px, env(safe-area-inset-right)); top: calc(var(--top) + 56px); transform-origin: calc(100% - 110px) -20px; }
+#hlock-menu .tick { width: 14px; height: 8px; margin-inline-end: 2px; border: solid currentColor; border-width: 0 0 2px 2px; transform: translateY(-2px) rotate(-45deg); visibility: hidden; }
+#hlock-menu .mi[aria-checked="true"] .tick { visibility: visible; }
 #btn-hlock .lock-bar { stroke-width: 1.4; opacity: 0.55; }
 #btn-hlock[aria-pressed="true"] .lock-bar { opacity: 1; }
 
@@ -731,7 +734,7 @@ body.pipetting #canvas { cursor: crosshair; }
 .sync-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .sync-btns:empty { display: none; }
 .sync-btn {
-  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 6px 12px;
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: auto; height: auto; min-height: 44px; margin: 0; padding: 6px 12px;
   border-radius: calc(11px * var(--sq)); corner-shape: squircle; background: var(--fill); color: var(--accent); font-weight: 600; font-size: 0.875rem;
   transition: transform 120ms ease-out, background-color 150ms ease;
 }
@@ -1281,6 +1284,15 @@ button.bp-acts:hover { color: var(--ink); }
   <button class="mi" role="menuitem" data-act="zoom-fit"><span data-i18n="zFit"></span><kbd>Ctrl 1</kbd></button>
 </div>
 
+<!-- The sideways lock, on a sheet with LaTeX pages: what to keep in the middle -->
+<div class="glass menu" id="hlock-menu" role="menu">
+  <button class="mi" role="menuitemradio" data-hl="sheet"><span data-i18n="hlSheet"></span><i class="tick"></i></button>
+  <button class="mi" role="menuitemradio" data-hl="latex"><span data-i18n="hlLatex"></span><i class="tick"></i></button>
+  <button class="mi" role="menuitemradio" data-hl="both"><span data-i18n="hlBoth"></span><i class="tick"></i></button>
+  <hr>
+  <button class="mi" role="menuitem" data-hl="off"><span data-i18n="hlOff"></span></button>
+</div>
+
 <div class="glass menu" id="lang-menu" role="menu"></div>
 <div class="glass menu" id="ai-model-menu" role="listbox"></div>
 
@@ -1448,7 +1460,7 @@ button.bp-acts:hover { color: var(--ink); }
     <!-- Credits and version. VERSION RULE (see CLAUDE.md): YYYY.MM.DD.NN, NN = that day's release count. -->
     <footer class="credits">
       <p>Nemes Dániel © 2026-now</p>
-      <p id="app-version">version: 2026.12.06.01.</p>
+      <p id="app-version">version: 2026.12.06.02.</p>
       <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a id="privacy-link" href="https://citromoseper.github.io/Whiteboard-site/privacy/" target="_blank" rel="noopener" data-i18n="privacy">Privacy</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a></p>
     </footer>
   </div>
@@ -3297,7 +3309,7 @@ button.bp-acts:hover { color: var(--ink); }
   Object.assign(D.en, {"tInkLight": "Black ink turned white, to show on the dark board", "tInkDark": "White ink turned black, to show on the light board",
     "hLock": "Lock sideways scrolling", "tHLockOn": "Sideways scrolling locked: the sheet stays in the middle", "tHLockOff": "Sideways scrolling unlocked",
     "pageMove": "Drag to move this page", "pageDelete": "Delete this page", "pageAbove": "Add a page above", "pageBelow": "Add a page below", "tPageMoved": "Page moved",
-    "tLatexNoDraw": "This is the LaTeX page: draw on the sheet beside it", "latexTag": "LaTeX", "latexStale": "Changed: export again to update",
+    "hlSheet": "Centre the sheet", "hlLatex": "Centre the LaTeX pages", "hlBoth": "Centre both", "hlOff": "Unlock sideways scrolling", "latexTag": "LaTeX", "latexStale": "Changed: export again to update",
     "copy": "Copy", "mCopy": "Copy", "mPaste": "Paste", "tCopied": "Copied: paste it into any app, or back here", "tCopiedHere": "Copied: paste it here with Ctrl V", "tCut": "Cut",
     "tCopiedBoard": "A picture of the board is on the clipboard", "tCopyFail": "This browser doesn't allow copying here", "tPasted": "Pasted", "tPasteKeys": "Press Ctrl V (Cmd V on a Mac) to paste",
     "nLatex": "AI (your own key) reads each page and writes it as LaTeX. Pages that haven't changed since the last time are reused.", "latexOut": "Output", "latexTex": ".tex file", "latexBoth": "Both",
@@ -3308,7 +3320,7 @@ button.bp-acts:hover { color: var(--ink); }
   Object.assign(D.hu, {"tInkLight": "A fekete tinta fehér lett, hogy látsszon a sötét táblán", "tInkDark": "A fehér tinta fekete lett, hogy látsszon a világos táblán",
     "hLock": "Oldalirányú görgetés zárolása", "tHLockOn": "Oldalirányú görgetés zárolva: a lap középen marad", "tHLockOff": "Oldalirányú görgetés feloldva",
     "pageMove": "Húzd az oldal áthelyezéséhez", "pageDelete": "Oldal törlése", "pageAbove": "Új oldal fölé", "pageBelow": "Új oldal alá", "tPageMoved": "Oldal áthelyezve",
-    "tLatexNoDraw": "Ez a LaTeX-oldal: a mellette lévő lapra rajzolj", "latexTag": "LaTeX", "latexStale": "Módosult: exportáld újra a frissítéshez",
+    "hlSheet": "A lap középen", "hlLatex": "A LaTeX-oldalak középen", "hlBoth": "Mindkettő középen", "hlOff": "Oldalirányú görgetés feloldása", "latexTag": "LaTeX", "latexStale": "Módosult: exportáld újra a frissítéshez",
     "copy": "Másolás", "mCopy": "Másolás", "mPaste": "Beillesztés", "tCopied": "Másolva: beillesztheted bármelyik alkalmazásba, vagy ide vissza", "tCopiedHere": "Másolva: illeszd be itt Ctrl V-vel", "tCut": "Kivágva",
     "tCopiedBoard": "A tábla képe a vágólapon van", "tCopyFail": "Ez a böngésző itt nem engedi a másolást", "tPasted": "Beillesztve", "tPasteKeys": "Beillesztés: Ctrl V (Macen Cmd V)",
     "nLatex": "Az MI (a saját kulcsoddal) elolvassa az oldalakat, és LaTeX-be írja őket. A legutóbbi óta nem változott oldalakat újra felhasználja.", "latexOut": "Kimenet", "latexTex": ".tex fájl", "latexBoth": "Mindkettő",
@@ -3319,7 +3331,7 @@ button.bp-acts:hover { color: var(--ink); }
   Object.assign(D.de, {"tInkLight": "Schwarze Tinte wurde weiß, damit sie auf der dunklen Tafel sichtbar ist", "tInkDark": "Weiße Tinte wurde schwarz, damit sie auf der hellen Tafel sichtbar ist",
     "hLock": "Seitliches Scrollen sperren", "tHLockOn": "Seitliches Scrollen gesperrt: das Blatt bleibt in der Mitte", "tHLockOff": "Seitliches Scrollen freigegeben",
     "pageMove": "Ziehen, um diese Seite zu verschieben", "pageDelete": "Diese Seite löschen", "pageAbove": "Seite darüber einfügen", "pageBelow": "Seite darunter einfügen", "tPageMoved": "Seite verschoben",
-    "tLatexNoDraw": "Das ist die LaTeX-Seite: zeichne auf dem Blatt daneben", "latexTag": "LaTeX", "latexStale": "Geändert: erneut exportieren zum Aktualisieren",
+    "hlSheet": "Blatt zentrieren", "hlLatex": "LaTeX-Seiten zentrieren", "hlBoth": "Beides zentrieren", "hlOff": "Seitliches Scrollen entsperren", "latexTag": "LaTeX", "latexStale": "Geändert: erneut exportieren zum Aktualisieren",
     "copy": "Kopieren", "mCopy": "Kopieren", "mPaste": "Einfügen", "tCopied": "Kopiert: in jede App einfügen oder hier zurück", "tCopiedHere": "Kopiert: hier mit Strg V einfügen", "tCut": "Ausgeschnitten",
     "tCopiedBoard": "Ein Bild der Tafel ist in der Zwischenablage", "tCopyFail": "Dieser Browser erlaubt hier kein Kopieren", "tPasted": "Eingefügt", "tPasteKeys": "Zum Einfügen Strg V drücken (Mac: Cmd V)",
     "nLatex": "Die KI (dein eigener Schlüssel) liest jede Seite und schreibt sie als LaTeX. Seiten, die sich seit dem letzten Mal nicht geändert haben, werden wiederverwendet.", "latexOut": "Ausgabe", "latexTex": ".tex-Datei", "latexBoth": "Beides",
@@ -3330,7 +3342,7 @@ button.bp-acts:hover { color: var(--ink); }
   Object.assign(D.fr, {"tInkLight": "L’encre noire est devenue blanche pour rester visible sur le tableau sombre", "tInkDark": "L’encre blanche est devenue noire pour rester visible sur le tableau clair",
     "hLock": "Bloquer le défilement horizontal", "tHLockOn": "Défilement horizontal bloqué : la feuille reste au centre", "tHLockOff": "Défilement horizontal débloqué",
     "pageMove": "Faire glisser pour déplacer cette page", "pageDelete": "Supprimer cette page", "pageAbove": "Ajouter une page au-dessus", "pageBelow": "Ajouter une page en dessous", "tPageMoved": "Page déplacée",
-    "tLatexNoDraw": "C’est la page LaTeX : dessinez sur la feuille à côté", "latexTag": "LaTeX", "latexStale": "Modifiée : exportez à nouveau pour mettre à jour",
+    "hlSheet": "Centrer la feuille", "hlLatex": "Centrer les pages LaTeX", "hlBoth": "Centrer les deux", "hlOff": "Déverrouiller le défilement horizontal", "latexTag": "LaTeX", "latexStale": "Modifiée : exportez à nouveau pour mettre à jour",
     "copy": "Copier", "mCopy": "Copier", "mPaste": "Coller", "tCopied": "Copié : collez-le dans n’importe quelle app, ou ici", "tCopiedHere": "Copié : collez-le ici avec Ctrl V", "tCut": "Coupé",
     "tCopiedBoard": "Une image du tableau est dans le presse-papiers", "tCopyFail": "Ce navigateur n’autorise pas la copie ici", "tPasted": "Collé", "tPasteKeys": "Appuyez sur Ctrl V (Cmd V sur Mac) pour coller",
     "nLatex": "L’IA (votre propre clé) lit chaque page et l’écrit en LaTeX. Les pages inchangées depuis la dernière fois sont réutilisées.", "latexOut": "Sortie", "latexTex": "Fichier .tex", "latexBoth": "Les deux",
@@ -3341,7 +3353,7 @@ button.bp-acts:hover { color: var(--ink); }
   Object.assign(D.it, {"tInkLight": "L’inchiostro nero è diventato bianco per vedersi sulla lavagna scura", "tInkDark": "L’inchiostro bianco è diventato nero per vedersi sulla lavagna chiara",
     "hLock": "Blocca lo scorrimento laterale", "tHLockOn": "Scorrimento laterale bloccato: il foglio resta al centro", "tHLockOff": "Scorrimento laterale sbloccato",
     "pageMove": "Trascina per spostare questa pagina", "pageDelete": "Elimina questa pagina", "pageAbove": "Aggiungi una pagina sopra", "pageBelow": "Aggiungi una pagina sotto", "tPageMoved": "Pagina spostata",
-    "tLatexNoDraw": "Questa è la pagina LaTeX: disegna sul foglio accanto", "latexTag": "LaTeX", "latexStale": "Modificata: esporta di nuovo per aggiornare",
+    "hlSheet": "Centra il foglio", "hlLatex": "Centra le pagine LaTeX", "hlBoth": "Centra entrambi", "hlOff": "Sblocca lo scorrimento laterale", "latexTag": "LaTeX", "latexStale": "Modificata: esporta di nuovo per aggiornare",
     "copy": "Copia", "mCopy": "Copia", "mPaste": "Incolla", "tCopied": "Copiato: incollalo in qualsiasi app, o di nuovo qui", "tCopiedHere": "Copiato: incollalo qui con Ctrl V", "tCut": "Tagliato",
     "tCopiedBoard": "Un’immagine della lavagna è negli appunti", "tCopyFail": "Questo browser non consente di copiare qui", "tPasted": "Incollato", "tPasteKeys": "Premi Ctrl V (Cmd V su Mac) per incollare",
     "nLatex": "L’IA (la tua chiave) legge ogni pagina e la scrive in LaTeX. Le pagine non cambiate dall’ultima volta vengono riutilizzate.", "latexOut": "Uscita", "latexTex": "File .tex", "latexBoth": "Entrambi",
@@ -3352,7 +3364,7 @@ button.bp-acts:hover { color: var(--ink); }
   Object.assign(D.es, {"tInkLight": "La tinta negra pasó a blanca para verse en la pizarra oscura", "tInkDark": "La tinta blanca pasó a negra para verse en la pizarra clara",
     "hLock": "Bloquear el desplazamiento lateral", "tHLockOn": "Desplazamiento lateral bloqueado: la hoja queda en el centro", "tHLockOff": "Desplazamiento lateral desbloqueado",
     "pageMove": "Arrastra para mover esta página", "pageDelete": "Eliminar esta página", "pageAbove": "Añadir una página encima", "pageBelow": "Añadir una página debajo", "tPageMoved": "Página movida",
-    "tLatexNoDraw": "Esta es la página LaTeX: dibuja en la hoja de al lado", "latexTag": "LaTeX", "latexStale": "Modificada: exporta de nuevo para actualizar",
+    "hlSheet": "Centrar la hoja", "hlLatex": "Centrar las páginas LaTeX", "hlBoth": "Centrar ambas", "hlOff": "Desbloquear el desplazamiento lateral", "latexTag": "LaTeX", "latexStale": "Modificada: exporta de nuevo para actualizar",
     "copy": "Copiar", "mCopy": "Copiar", "mPaste": "Pegar", "tCopied": "Copiado: pégalo en cualquier app o aquí de nuevo", "tCopiedHere": "Copiado: pégalo aquí con Ctrl V", "tCut": "Cortado",
     "tCopiedBoard": "Hay una imagen de la pizarra en el portapapeles", "tCopyFail": "Este navegador no permite copiar aquí", "tPasted": "Pegado", "tPasteKeys": "Pulsa Ctrl V (Cmd V en Mac) para pegar",
     "nLatex": "La IA (tu propia clave) lee cada página y la escribe en LaTeX. Las páginas sin cambios desde la última vez se reutilizan.", "latexOut": "Salida", "latexTex": "Archivo .tex", "latexBoth": "Ambos",
@@ -3363,7 +3375,7 @@ button.bp-acts:hover { color: var(--ink); }
   Object.assign(D.pt, {"tInkLight": "A tinta preta virou branca para aparecer no quadro escuro", "tInkDark": "A tinta branca virou preta para aparecer no quadro claro",
     "hLock": "Travar a rolagem lateral", "tHLockOn": "Rolagem lateral travada: a folha fica no centro", "tHLockOff": "Rolagem lateral destravada",
     "pageMove": "Arraste para mover esta página", "pageDelete": "Apagar esta página", "pageAbove": "Adicionar uma página acima", "pageBelow": "Adicionar uma página abaixo", "tPageMoved": "Página movida",
-    "tLatexNoDraw": "Esta é a página LaTeX: desenhe na folha ao lado", "latexTag": "LaTeX", "latexStale": "Alterada: exporte de novo para atualizar",
+    "hlSheet": "Centrar a folha", "hlLatex": "Centrar as páginas LaTeX", "hlBoth": "Centrar ambas", "hlOff": "Desbloquear a rolagem lateral", "latexTag": "LaTeX", "latexStale": "Alterada: exporte de novo para atualizar",
     "copy": "Copiar", "mCopy": "Copiar", "mPaste": "Colar", "tCopied": "Copiado: cole em qualquer app ou aqui de novo", "tCopiedHere": "Copiado: cole aqui com Ctrl V", "tCut": "Recortado",
     "tCopiedBoard": "Uma imagem do quadro está na área de transferência", "tCopyFail": "Este navegador não permite copiar aqui", "tPasted": "Colado", "tPasteKeys": "Pressione Ctrl V (Cmd V no Mac) para colar",
     "nLatex": "A IA (sua própria chave) lê cada página e a escreve em LaTeX. Páginas sem alterações desde a última vez são reaproveitadas.", "latexOut": "Saída", "latexTex": "Arquivo .tex", "latexBoth": "Ambos",
@@ -3374,7 +3386,7 @@ button.bp-acts:hover { color: var(--ink); }
   Object.assign(D.ru, {"tInkLight": "Чёрные чернила стали белыми, чтобы их было видно на тёмной доске", "tInkDark": "Белые чернила стали чёрными, чтобы их было видно на светлой доске",
     "hLock": "Запретить прокрутку вбок", "tHLockOn": "Прокрутка вбок запрещена: лист остаётся посередине", "tHLockOff": "Прокрутка вбок разрешена",
     "pageMove": "Перетащите, чтобы переместить страницу", "pageDelete": "Удалить эту страницу", "pageAbove": "Добавить страницу выше", "pageBelow": "Добавить страницу ниже", "tPageMoved": "Страница перемещена",
-    "tLatexNoDraw": "Это страница LaTeX: рисуйте на листе рядом", "latexTag": "LaTeX", "latexStale": "Изменено: экспортируйте снова, чтобы обновить",
+    "hlSheet": "Лист по центру", "hlLatex": "Страницы LaTeX по центру", "hlBoth": "Оба по центру", "hlOff": "Разблокировать прокрутку вбок", "latexTag": "LaTeX", "latexStale": "Изменено: экспортируйте снова, чтобы обновить",
     "copy": "Копировать", "mCopy": "Копировать", "mPaste": "Вставить", "tCopied": "Скопировано: вставьте в любое приложение или обратно сюда", "tCopiedHere": "Скопировано: вставьте сюда через Ctrl V", "tCut": "Вырезано",
     "tCopiedBoard": "Изображение доски в буфере обмена", "tCopyFail": "Этот браузер не разрешает копирование здесь", "tPasted": "Вставлено", "tPasteKeys": "Нажмите Ctrl V (Cmd V на Mac), чтобы вставить",
     "nLatex": "ИИ (ваш собственный ключ) читает каждую страницу и записывает её в LaTeX. Страницы, не изменившиеся с прошлого раза, используются повторно.", "latexOut": "Результат", "latexTex": "Файл .tex", "latexBoth": "Оба",
@@ -3385,7 +3397,7 @@ button.bp-acts:hover { color: var(--ink); }
   Object.assign(D.uk, {"tInkLight": "Чорне чорнило стало білим, щоб його було видно на темній дошці", "tInkDark": "Біле чорнило стало чорним, щоб його було видно на світлій дошці",
     "hLock": "Заборонити прокручування вбік", "tHLockOn": "Прокручування вбік заборонено: аркуш залишається посередині", "tHLockOff": "Прокручування вбік дозволено",
     "pageMove": "Перетягніть, щоб перемістити сторінку", "pageDelete": "Видалити цю сторінку", "pageAbove": "Додати сторінку вище", "pageBelow": "Додати сторінку нижче", "tPageMoved": "Сторінку переміщено",
-    "tLatexNoDraw": "Це сторінка LaTeX: малюйте на аркуші поруч", "latexTag": "LaTeX", "latexStale": "Змінено: експортуйте знову, щоб оновити",
+    "hlSheet": "Аркуш по центру", "hlLatex": "Сторінки LaTeX по центру", "hlBoth": "Обидва по центру", "hlOff": "Розблокувати прокручування вбік", "latexTag": "LaTeX", "latexStale": "Змінено: експортуйте знову, щоб оновити",
     "copy": "Копіювати", "mCopy": "Копіювати", "mPaste": "Вставити", "tCopied": "Скопійовано: вставте в будь-який застосунок або назад сюди", "tCopiedHere": "Скопійовано: вставте сюди через Ctrl V", "tCut": "Вирізано",
     "tCopiedBoard": "Зображення дошки в буфері обміну", "tCopyFail": "Цей браузер не дозволяє копіювати тут", "tPasted": "Вставлено", "tPasteKeys": "Натисніть Ctrl V (Cmd V на Mac), щоб вставити",
     "nLatex": "ШІ (ваш власний ключ) читає кожну сторінку й записує її в LaTeX. Сторінки, що не змінилися з минулого разу, використовуються повторно.", "latexOut": "Результат", "latexTex": "Файл .tex", "latexBoth": "Обидва",
@@ -3396,7 +3408,7 @@ button.bp-acts:hover { color: var(--ink); }
   Object.assign(D.tr, {"tInkLight": "Siyah mürekkep koyu tahtada görünsün diye beyaz oldu", "tInkDark": "Beyaz mürekkep açık tahtada görünsün diye siyah oldu",
     "hLock": "Yana kaydırmayı kilitle", "tHLockOn": "Yana kaydırma kilitli: sayfa ortada kalır", "tHLockOff": "Yana kaydırma kilidi açıldı",
     "pageMove": "Bu sayfayı taşımak için sürükleyin", "pageDelete": "Bu sayfayı sil", "pageAbove": "Üstüne sayfa ekle", "pageBelow": "Altına sayfa ekle", "tPageMoved": "Sayfa taşındı",
-    "tLatexNoDraw": "Bu LaTeX sayfası: yanındaki sayfaya çizin", "latexTag": "LaTeX", "latexStale": "Değişti: güncellemek için yeniden dışa aktarın",
+    "hlSheet": "Sayfayı ortala", "hlLatex": "LaTeX sayfalarını ortala", "hlBoth": "İkisini de ortala", "hlOff": "Yatay kaydırma kilidini aç", "latexTag": "LaTeX", "latexStale": "Değişti: güncellemek için yeniden dışa aktarın",
     "copy": "Kopyala", "mCopy": "Kopyala", "mPaste": "Yapıştır", "tCopied": "Kopyalandı: herhangi bir uygulamaya veya buraya yapıştırın", "tCopiedHere": "Kopyalandı: buraya Ctrl V ile yapıştırın", "tCut": "Kesildi",
     "tCopiedBoard": "Tahtanın bir resmi panoda", "tCopyFail": "Bu tarayıcı burada kopyalamaya izin vermiyor", "tPasted": "Yapıştırıldı", "tPasteKeys": "Yapıştırmak için Ctrl V'ye (Mac'te Cmd V) basın",
     "nLatex": "Yapay zekâ (kendi anahtarınız) her sayfayı okur ve LaTeX olarak yazar. Son seferden beri değişmeyen sayfalar yeniden kullanılır.", "latexOut": "Çıktı", "latexTex": ".tex dosyası", "latexBoth": "İkisi de",
@@ -3407,7 +3419,7 @@ button.bp-acts:hover { color: var(--ink); }
   Object.assign(D.zh, {"tInkLight": "黑色墨迹已变为白色，以便在深色白板上看清", "tInkDark": "白色墨迹已变为黑色，以便在浅色白板上看清",
     "hLock": "锁定横向滚动", "tHLockOn": "横向滚动已锁定：页面保持居中", "tHLockOff": "横向滚动已解锁",
     "pageMove": "拖动以移动此页", "pageDelete": "删除此页", "pageAbove": "在上方添加一页", "pageBelow": "在下方添加一页", "tPageMoved": "页面已移动",
-    "tLatexNoDraw": "这是 LaTeX 页面：请在旁边的纸页上绘制", "latexTag": "LaTeX", "latexStale": "已更改：重新导出以更新",
+    "hlSheet": "居中显示纸张", "hlLatex": "居中显示 LaTeX 页面", "hlBoth": "两者都居中", "hlOff": "解除横向滚动锁定", "latexTag": "LaTeX", "latexStale": "已更改：重新导出以更新",
     "copy": "复制", "mCopy": "复制", "mPaste": "粘贴", "tCopied": "已复制：可粘贴到任何应用，或粘贴回这里", "tCopiedHere": "已复制：在这里按 Ctrl V 粘贴", "tCut": "已剪切",
     "tCopiedBoard": "白板的图片已在剪贴板上", "tCopyFail": "此浏览器不允许在这里复制", "tPasted": "已粘贴", "tPasteKeys": "按 Ctrl V（Mac 上为 Cmd V）粘贴",
     "nLatex": "AI（你自己的密钥）读取每一页并写成 LaTeX。自上次以来未更改的页面会被重复使用。", "latexOut": "输出", "latexTex": ".tex 文件", "latexBoth": "两者",
@@ -3418,7 +3430,7 @@ button.bp-acts:hover { color: var(--ink); }
   Object.assign(D.ja, {"tInkLight": "暗いボードで見えるよう、黒のインクを白にしました", "tInkDark": "明るいボードで見えるよう、白のインクを黒にしました",
     "hLock": "横スクロールをロック", "tHLockOn": "横スクロールをロックしました：用紙は中央に固定されます", "tHLockOff": "横スクロールのロックを解除しました",
     "pageMove": "ドラッグしてこのページを移動", "pageDelete": "このページを削除", "pageAbove": "上にページを追加", "pageBelow": "下にページを追加", "tPageMoved": "ページを移動しました",
-    "tLatexNoDraw": "これは LaTeX のページです。隣の用紙に描いてください", "latexTag": "LaTeX", "latexStale": "変更あり：もう一度書き出すと更新されます",
+    "hlSheet": "シートを中央に", "hlLatex": "LaTeX ページを中央に", "hlBoth": "両方を中央に", "hlOff": "横スクロールのロックを解除", "latexTag": "LaTeX", "latexStale": "変更あり：もう一度書き出すと更新されます",
     "copy": "コピー", "mCopy": "コピー", "mPaste": "貼り付け", "tCopied": "コピーしました：どのアプリにも、ここにも貼り付けられます", "tCopiedHere": "コピーしました：ここで Ctrl V で貼り付けられます", "tCut": "切り取りました",
     "tCopiedBoard": "ボードの画像をクリップボードにコピーしました", "tCopyFail": "このブラウザーではここでコピーできません", "tPasted": "貼り付けました", "tPasteKeys": "Ctrl V（Mac では Cmd V）で貼り付けます",
     "nLatex": "AI（自分のキー）が各ページを読み取り、LaTeX で書き出します。前回から変わっていないページは再利用されます。", "latexOut": "出力", "latexTex": ".tex ファイル", "latexBoth": "両方",
@@ -3429,7 +3441,7 @@ button.bp-acts:hover { color: var(--ink); }
   Object.assign(D.ar, {"tInkLight": "صار الحبر الأسود أبيض ليظهر على اللوح الداكن", "tInkDark": "صار الحبر الأبيض أسود ليظهر على اللوح الفاتح",
     "hLock": "قفل التمرير الجانبي", "tHLockOn": "التمرير الجانبي مقفل: تبقى الورقة في المنتصف", "tHLockOff": "أُلغي قفل التمرير الجانبي",
     "pageMove": "اسحب لنقل هذه الصفحة", "pageDelete": "حذف هذه الصفحة", "pageAbove": "إضافة صفحة فوقها", "pageBelow": "إضافة صفحة تحتها", "tPageMoved": "نُقلت الصفحة",
-    "tLatexNoDraw": "هذه صفحة LaTeX: ارسم على الورقة المجاورة", "latexTag": "LaTeX", "latexStale": "تغيّرت: صدّر مرة أخرى للتحديث",
+    "hlSheet": "توسيط الورقة", "hlLatex": "توسيط صفحات LaTeX", "hlBoth": "توسيط الاثنين", "hlOff": "إلغاء قفل التمرير الأفقي", "latexTag": "LaTeX", "latexStale": "تغيّرت: صدّر مرة أخرى للتحديث",
     "copy": "نسخ", "mCopy": "نسخ", "mPaste": "لصق", "tCopied": "نُسخ: الصقه في أي تطبيق أو هنا مرة أخرى", "tCopiedHere": "نُسخ: الصقه هنا بـ Ctrl V", "tCut": "قُصّ",
     "tCopiedBoard": "صورة اللوح في الحافظة", "tCopyFail": "هذا المتصفح لا يسمح بالنسخ هنا", "tPasted": "لُصق", "tPasteKeys": "اضغط Ctrl V (أو Cmd V على Mac) للّصق",
     "nLatex": "يقرأ الذكاء الاصطناعي (بمفتاحك الخاص) كل صفحة ويكتبها بلغة LaTeX. تُعاد الاستفادة من الصفحات التي لم تتغير منذ المرة الأخيرة.", "latexOut": "الناتج", "latexTex": "ملف ‎.tex", "latexBoth": "كلاهما",
@@ -3440,7 +3452,7 @@ button.bp-acts:hover { color: var(--ink); }
   Object.assign(D.hi, {"tInkLight": "गहरे बोर्ड पर दिखने के लिए काली स्याही सफ़ेद हो गई", "tInkDark": "हल्के बोर्ड पर दिखने के लिए सफ़ेद स्याही काली हो गई",
     "hLock": "बगल में स्क्रॉल करना लॉक करें", "tHLockOn": "बगल में स्क्रॉल लॉक: शीट बीच में रहती है", "tHLockOff": "बगल में स्क्रॉल अनलॉक",
     "pageMove": "यह पेज खिसकाने के लिए खींचें", "pageDelete": "यह पेज हटाएँ", "pageAbove": "ऊपर एक पेज जोड़ें", "pageBelow": "नीचे एक पेज जोड़ें", "tPageMoved": "पेज खिसकाया गया",
-    "tLatexNoDraw": "यह LaTeX पेज है: बगल वाली शीट पर बनाएँ", "latexTag": "LaTeX", "latexStale": "बदला गया: अपडेट करने के लिए फिर से एक्सपोर्ट करें",
+    "hlSheet": "शीट को बीच में रखें", "hlLatex": "LaTeX पेज बीच में रखें", "hlBoth": "दोनों को बीच में रखें", "hlOff": "बग़ल की स्क्रॉलिंग अनलॉक करें", "latexTag": "LaTeX", "latexStale": "बदला गया: अपडेट करने के लिए फिर से एक्सपोर्ट करें",
     "copy": "कॉपी", "mCopy": "कॉपी", "mPaste": "पेस्ट", "tCopied": "कॉपी हुआ: किसी भी ऐप में या यहाँ वापस पेस्ट करें", "tCopiedHere": "कॉपी हुआ: यहाँ Ctrl V से पेस्ट करें", "tCut": "काटा गया",
     "tCopiedBoard": "बोर्ड की तस्वीर क्लिपबोर्ड पर है", "tCopyFail": "यह ब्राउज़र यहाँ कॉपी करने नहीं देता", "tPasted": "पेस्ट हुआ", "tPasteKeys": "पेस्ट करने के लिए Ctrl V (Mac पर Cmd V) दबाएँ",
     "nLatex": "AI (आपकी अपनी कुंजी) हर पेज पढ़ता है और उसे LaTeX में लिखता है। पिछली बार से न बदले पेज दोबारा इस्तेमाल होते हैं।", "latexOut": "आउटपुट", "latexTex": ".tex फ़ाइल", "latexBoth": "दोनों",
@@ -6110,23 +6122,34 @@ button.bp-acts:hover { color: var(--ink); }
      between two marker lines, so nothing has to survive being a JSON string. */
   const LATEX_SYSTEM = 'You turn a picture of one page of handwritten (and sometimes printed) notes into LaTeX. ' +
     'Reply with the LaTeX only, between a line %%BEGIN and a line %%END, with nothing else before or after.';
-  const LATEX_PROMPT = 'The picture is one page of a sheet from a whiteboard app: notes, exercises, solutions, maths. ' +
-    'Write the LaTeX body of this one page (no preamble), keeping its content and its order from top to bottom, and its structure: ' +
-    'headings as \\section*{…} or \\subsection*{…} (never numbered), paragraphs, lists (itemize, enumerate), displayed maths (equation*, align*, gather*), ' +
-    'inline maths in $…$, tables (tabular), boxed results (\\boxed{…}). Write the text in the language it is written in; transcribe faithfully, ' +
-    'do not solve, correct, complete or add anything. Underlined or highlighted words: \\textbf{…}. ' +
-    'A drawing, diagram, graph or sketch that is not text or maths: a framed placeholder in its place, ' +
-    '\\fbox{\\parbox{0.9\\linewidth}{\\centering\\small\\itshape Figure: a short description of it}}. ' +
-    'Use only what amsmath, amssymb and xcolor provide. Never write \\documentclass, \\usepackage, \\begin{document}, \\end{document}, ' +
-    'floats (figure, table), \\includegraphics, \\newpage, \\clearpage, \\label or \\ref. ' +
+  const LATEX_PROMPT = 'The picture is one page of a sheet from a whiteboard app: notes, exercises, solutions, maths, drawings. ' +
+    'Write the LaTeX body of this one page (no preamble), keeping its content, its order from top to bottom, its structure and its layout.\n' +
+    'Structure: headings as \\section*{…} or \\subsection*{…} (never numbered), paragraphs, lists (itemize, enumerate), ' +
+    'inline maths in $…$, tables (tabular), boxed results (\\boxed{…}).\n' +
+    'Layout: put every row where it is on the page. The measurements after the picture come from the page itself: trust them over your impression of the picture. ' +
+    'A row that is centred goes in a center environment (a centred title: {\\centering\\Large … \\par}; centred displayed maths: equation* or gather*). ' +
+    'A row at the left edge stays at the left edge: displayed maths there as \\noindent$\\displaystyle …$ on a line of its own (never equation*, align* or \\[…\\], which centre it). ' +
+    'An indented row gets \\hspace*{…\\linewidth} before it (the fraction given); a row at the right edge \\hfill before it. ' +
+    'Keep the empty space: empty space above a row of more than about 3% of the page height becomes \\vspace{…\\textheight} (that fraction, roughly; leave out the first one).\n' +
+    'Drawings (sketches, diagrams, graphs, plots, geometric figures): redraw each as vector graphics in TikZ, in its place and at its size: ' +
+    '\\noindent\\begin{tikzpicture}[x=1cm,y=1cm] \\useasboundingbox (0,0) rectangle (W,H); with the W and H measured for it, then the drawing, in the coordinates of its strokes as measured. ' +
+    'Draw it clean, the way it was meant, not the wobble of the hand: a straight line straight, a round shape as a circle or an ellipse, arrows with -{Stealth}, ' +
+    'axes as arrows with their labels, a curve that is the graph of a function as \\draw[domain=…,samples=100,smooth] plot (\\x,{…}); scaled and shifted to where and how big it was drawn ' +
+    '(the trigonometric functions in radians: sin(\\x r)), any other curve as \\draw plot[smooth] coordinates {…} through a few of its points. ' +
+    'Letters and labels written in it: \\node at (x,y) {$…$}; where they were. Never describe a drawing in words instead.\n' +
+    'Write the text in the language it is written in; transcribe faithfully, do not solve, correct, complete or add anything. Underlined or highlighted words: \\textbf{…}. ' +
+    'Use only what amsmath, amssymb, xcolor and TikZ (with the libraries arrows.meta and calc) provide. Never write \\documentclass, \\usepackage, \\usetikzlibrary, ' +
+    '\\begin{document}, \\end{document}, floats (figure, table), \\includegraphics, \\newpage, \\clearpage, \\label or \\ref. ' +
     'An empty page (nothing written on it): nothing between the marker lines.';
-  ai.latexPage = async function (png, signal) {
-    const text = String(await ask(LATEX_SYSTEM, LATEX_PROMPT, png, signal, true));
+  /* layout: the page measured (see latexLayout in js/app.js), to keep things where they are. */
+  ai.latexPage = async function (png, signal, layout) {
+    const prompt = LATEX_PROMPT + (layout ? '\n\nMeasurements of this page:\n' + layout : '');
+    const text = String(await ask(LATEX_SYSTEM, prompt, png, signal, true));
     const a = text.indexOf('%%BEGIN'), b = text.lastIndexOf('%%END');
     let tex = a >= 0 && b > a ? text.slice(a + 7, b) : text;
     tex = tex.replace(/^\s*```(?:latex|tex)?\s*\n?/i, '').replace(/\n?```\s*$/, '');
     // Whatever the model added that the page itself must not have (the app writes these around it).
-    tex = tex.replace(/\\documentclass[^\n]*|\\usepackage[^\n]*|\\begin\{document\}|\\end\{document\}|\\(?:newpage|clearpage|pagebreak)\b/g, '');
+    tex = tex.replace(/\\documentclass[^\n]*|\\usepackage[^\n]*|\\usetikzlibrary[^\n]*|\\begin\{document\}|\\end\{document\}|\\(?:newpage|clearpage|pagebreak)\b/g, '');
     return tex.trim();
   };
 
@@ -9641,7 +9664,8 @@ button.bp-acts:hover { color: var(--ink); }
   const ICONS = {
     dropbox: '<svg viewBox="0 0 24 24" class="sync-logo"><path fill="#0061fe" d="M6 2.5 0.5 6 6 9.5 11.5 6zm12 0L12.5 6 18 9.5 23.5 6zM0.5 13 6 16.5 11.5 13 6 9.5zm17.5-3.5L12.5 13l5.5 3.5 5.5-3.5zM6 17.8l6 3.7 6-3.7-6-3.8z"/></svg>',
     google: '<svg viewBox="0 0 24 24" class="sync-logo"><path fill="#0f9d58" d="M8.2 3.2 1 15.6l3.6 6.2 7.2-12.4z"/><path fill="#ffc107" d="M8.2 3.2h7.6L23 15.6h-7.4z"/><path fill="#4285f4" d="M4.6 21.8 8.3 15.6H23l-3.6 6.2z"/></svg>',
-    sync: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20.5V16h-4.5"/></svg>',
+    // Mirrored, so its arrows point the way the icon turns while syncing (clockwise).
+    sync: '<svg viewBox="0 0 24 24"><g transform="matrix(-1 0 0 1 24 0)"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20.5V16h-4.5"/></g></svg>',
     unlink: '<svg viewBox="0 0 24 24"><path d="M9.5 14.5 7.8 16.2a3 3 0 0 1-4.2-4.2l3.2-3.2a3 3 0 0 1 3.8-.4"/><path d="M14.5 9.5l1.7-1.7a3 3 0 0 1 4.2 4.2l-3.2 3.2a3 3 0 0 1-3.8.4"/><path d="M4 4l2 2M20 20l-2-2M9 3v2.5M15 21v-2.5"/></svg>',
   };
   /* A button with an icon and a label; all of a row's buttons share its width evenly. */
@@ -12228,13 +12252,13 @@ button.bp-acts:hover { color: var(--ink); }
 LAYOUT. Top left: the menu button (three lines) and the board's name (tap to rename); a green or orange "Live" badge when the board is shared live. Top right: undo, redo, on a sheet a button with a left-right arrow that locks sideways scrolling, and the zoom percentage (tap it: zoom in, zoom out, actual size, fit to content). Below it, on boards inside boards: "up one level" and a list of every board in the file. The dock (tools and colours) and the brush panel (thickness slider, opacity slider, line type) can each be dragged by their body to any edge of the screen; they snap there. Nova (you) is a small spark that can be dragged anywhere, parked against an edge, or flicked away to hide.
 DOCK TOOLS, left to right: Pen (P), Highlighter (M, neon colours, always goes under the ink), Eraser (E), Text (T), Stickers (S), Select (V, the arrow), Move/hand (H, or hold Space), Laser pointer (L). Then 8 colour swatches and a rainbow swatch that opens a colour mixer (HEX, RGB, HSL, pipette). The stylus's eraser end erases.
 DRAWING. Hold still at the end of a stroke and it snaps into a clean shape (line, circle, ellipse, triangle, rectangle, square, polygon); keep holding to turn and resize it; another finger or Shift snaps to 45°. Snapped shapes are vector lines: select one alone to drag its points and handles; double-tap the spine to add a point; tap a point and "Delete point" to remove it. Fill: drag a colour from the dock into a closed shape. Recolour: drop a colour onto a line, text or fill. Scratch out: scribble back and forth over something and hold the pen still for half a second: it is deleted. Pressure sensitivity is in Settings (off by default).
-SELECTING. Select tool: tap, or drag a loop. With the pen: press and hold still for a second to start a lasso, or double-tap something. Drag inside the frame to move, corners to scale, sides to stretch, the knob above to turn. The bar at the top of the screen: number selected, Copy, Duplicate (Ctrl D), Save as sticker, AI, Delete. The bar under the selection: colour, thickness, line type, Group/Ungroup, Vectorize/Unvectorize, "Add hierarchical…" (a closed shape becomes a board or sheet of its own), Enter.
+SELECTING. Select tool: tap, or drag a loop. With the pen: press and hold still for a second to start a lasso, or double-tap something. Double-tap an empty spot (quick, still taps, no ink nearby) to paste what was copied in Whiteboard there. Drag inside the frame to move, corners to scale, sides to stretch, the knob above to turn. The bar at the top of the screen: number selected, Copy, Duplicate (Ctrl D), Save as sticker, AI, Delete. The bar under the selection: colour, thickness, line type, Group/Ungroup, Vectorize/Unvectorize, "Add hierarchical…" (a closed shape becomes a board or sheet of its own), Enter.
 COPY AND PASTE. Ctrl C (or Copy in the selection bar) copies a picture of the selection to the system clipboard, to paste into any other app, and keeps the objects: Ctrl V in Whiteboard (any tab) pastes them back editable, at the pointer. Ctrl X cuts. Pasting a picture from elsewhere places it as a picture; pasting text makes a text object. Menu → Copy with nothing selected copies a picture of the whole board (a sheet: its pages). Menu → Paste works without a keyboard.
 UNDO. The arrows at the top right, Ctrl Z / Ctrl Shift Z (Ctrl Y), two-finger tap to undo, three-finger tap to redo.
 TEXT. Text tool, tap where it goes; a small bar sets font, size, colour. Double-tap a text to edit it. Maths: LaTeX between $ signs.
 AI (needs the user's own key, Settings → AI: Gemini (free tier), OpenAI, Claude, or any OpenAI-compatible server; the key stays in this browser). Select handwriting → AI in the selection bar → "Tidy up handwriting" (typed text with typeset maths), "Solve, showing the steps" (checked on the device: ✓ or ⚠), "Plot as a graph". Graphs: double-tap to explore (drag, zoom); "Functions" edits them.
-SHEETS. Menu → New sheet… (Alt N): A, B and North American paper sizes, slides, upright or sideways; or "Choose PDF…" to write on a PDF (each PDF page becomes a page). "+" above the top page and below the bottom page adds pages; a bin appears beside it while that end page is empty. Beside every page there is a handle: the grip (up-down arrow) drags the page with everything on it to another place in the sheet (lines running off the page are cut at its edge, the part off it is removed), then delete this page, add a page above, add a page below. The handles sit on the side with fewer panels docked. The left-right arrow button beside undo/redo locks sideways scrolling so the sheet stays centred (zoom still works). Outside the pages is tinted scrap space, never exported.
-LATEX EXPORT (sheets only). Export… → LaTeX: the AI reads each page and writes LaTeX. Choose ".tex file" (the LaTeX source) or "PDF" (compiled by the free YtoTech LaTeX service, which receives only the LaTeX text). The compiled pages then show to the right of each sheet page, to compare side by side; they can't be drawn on. A page changed since shows its LaTeX page faded with "Changed"; exporting again re-reads only the changed pages (the rest is reused), then compiles it all. Opening that PDF (or .tex) with "Open from…" gives back the editable sheet with its LaTeX pages beside it. The page handles move, delete and insert the LaTeX pages along with their sheet pages.
+SHEETS. Menu → New sheet… (Alt N): A, B and North American paper sizes, slides, upright or sideways; or "Choose PDF…" to write on a PDF (each PDF page becomes a page). "+" above the top page and below the bottom page adds pages; a bin appears beside it while that end page is empty. Beside every page there is a handle: the grip (up-down arrow) drags the page with everything on it to another place in the sheet (lines running off the page are cut at its edge, the part off it is removed), then delete this page, add a page above, add a page below. The handles sit on the side with fewer panels docked. The left-right arrow button beside undo/redo locks sideways scrolling so the sheet stays centred (zoom still works); with LaTeX pages beside the sheet it opens a menu: centre the sheet, the LaTeX pages, or both, or unlock. Outside the pages is tinted scrap space, never exported.
+LATEX EXPORT (sheets only). Export… → LaTeX: the AI reads each page and writes LaTeX. Choose ".tex file" (the LaTeX source) or "PDF" (compiled by the free YtoTech LaTeX service, which receives only the LaTeX text). The compiled pages then show to the right of each sheet page, to compare side by side; they can be drawn on (notes), but only the sheet's own pages are read for LaTeX. The AI keeps the layout (centred or left, indents, empty space) and redraws drawings as TikZ vector graphics. A page changed since shows its LaTeX page faded with "Changed"; exporting again re-reads only the changed pages (the rest is reused), then compiles it all. Opening that PDF (or .tex) with "Open from…" gives back the editable sheet with its LaTeX pages beside it. The page handles move, delete and insert the LaTeX pages along with their sheet pages.
 BOARDS INSIDE BOARDS. Select one closed shape → "Add hierarchical…" → an infinite board, a sheet or a PDF. What is drawn on it stays on it. Enter it with "Enter" in its style bar or three taps; Z goes up a level.
 FILES (the menu, top left). New board (Shift N), New sheet… (Alt N), Gallery (Ctrl G: the app's own file browser, folders, backups), Save to gallery / Save to "file" (Ctrl S), Save as… (Ctrl Shift S, a .whtbd file), Open from… (Ctrl O: a .whtbd file or any export of one), Stickers… (Ctrl M), Copy, Paste, Export… (Ctrl E), Import… (Ctrl I: a picture or PDF pages as pictures), Share link… (Ctrl L), Open share link… (Shift L), Study buddy (Ctrl B), Settings… (Ctrl P).
 EXPORT. Menu → Export… (Ctrl E): PNG, JPEG, WebP, BMP, SVG, PDF or (on a sheet) LaTeX; scale 1×, 2×, 4×; background: the board's colour, white or transparent; with or without the canvas pattern. A sheet exports exactly its pages (a PDF at the real paper size). A PDF can include every board inside boards ("Include hierarchical sheets", order by dragging). Every export carries the editable board inside: "Open from…" gives it back; "Import…" only places it as a picture.
@@ -13448,13 +13472,18 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
      screen, scrolling only goes up and down, and zooming still works (about the middle). */
   const hlockBtn = $('#btn-hlock');
   const hLocked = () => !!settings.hLock && doc.pages.length > 0;
-  function sheetSpan() {
-    let x0 = Infinity, x1 = -Infinity;
+  const hasPreviews = () => doc.pages.some((p) => p.prev && p.prev.length);
+  /* What is kept in the middle: with LaTeX pages, the sheet, the LaTeX pages or both (settings.hCentre). */
+  function sheetSpan(what) {
+    what = what || settings.hCentre || 'both';
+    let x0 = Infinity, x1 = -Infinity, l0 = Infinity, l1 = -Infinity;
     for (const p of doc.pages) {
       x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x + p.w);
-      for (const r of previewRects(p)) x1 = Math.max(x1, r.x + r.w);
+      for (const r of previewRects(p)) { l0 = Math.min(l0, r.x); l1 = Math.max(l1, r.x + r.w); }
     }
-    return { x0, x1 };
+    if (l0 === Infinity || what === 'sheet') return { x0, x1 };
+    if (what === 'latex') return { x0: l0, x1: l1 };
+    return { x0: Math.min(x0, l0), x1: Math.max(x1, l1) };
   }
   function holdSheetCentre() {
     if (!hLocked() || !W) return;
@@ -13467,10 +13496,31 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     hlockBtn.hidden = $('#hlock-sep').hidden = !on;
     hlockBtn.setAttribute('aria-pressed', String(!!settings.hLock && on));
   }
+  function setHLock(on, what) {
+    const was = !!settings.hLock;
+    settings.hLock = on;
+    if (what) settings.hCentre = what;
+    saveSettings(); refreshHLock();
+    if (on) { const s = sheetSpan(); animateView((s.x0 + s.x1) / 2, (H / 2 - view.y) / view.zoom, view.zoom); }
+    if (on !== was) toast(tr(on ? 'tHLockOn' : 'tHLockOff'));
+  }
+  // With LaTeX pages beside the sheet, the button asks what to keep in the middle; without, it just toggles.
+  const hlockMenu = $('#hlock-menu');
   hlockBtn.addEventListener('click', () => {
-    settings.hLock = !settings.hLock; saveSettings(); refreshHLock();
-    if (settings.hLock) { const s = sheetSpan(); animateView((s.x0 + s.x1) / 2, (H / 2 - view.y) / view.zoom, view.zoom); }
-    toast(tr(settings.hLock ? 'tHLockOn' : 'tHLockOff'));
+    if (!hasPreviews()) { hlockMenu.classList.remove('open'); return setHLock(!settings.hLock); }
+    const open = !hlockMenu.classList.contains('open');
+    closePopovers();
+    for (const b of hlockMenu.querySelectorAll('[data-hl]')) if (b.dataset.hl !== 'off') b.setAttribute('aria-checked', String(!!settings.hLock && (settings.hCentre || 'both') === b.dataset.hl));
+    hlockMenu.querySelector('[data-hl="off"]').hidden = !settings.hLock;
+    hlockMenu.classList.toggle('open', open);
+    hlockBtn.setAttribute('aria-expanded', String(open));
+  });
+  hlockMenu.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-hl]');
+    if (!b) return;
+    closePopovers();
+    if (b.dataset.hl === 'off') setHLock(false);
+    else setHLock(true, b.dataset.hl);
   });
 
   /* ---- Adding pages to a sheet --------------------------------------------
@@ -13588,10 +13638,11 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     for (const el of handles) for (const b of el.children) { b.setAttribute('aria-label', tr(b.dataset.k)); b.title = tr(b.dataset.k); }
   }
   function placeHandles() {
-    const z = view.zoom, k = clamp(z, 0.8, 1), side = handleSide(), top = 64, list = [];
+    // Scaled with the zoom like the buttons above and below the sheet (see placePageButtons).
+    const z = view.zoom, k = clamp(z, 0.45, 1.6), side = handleSide(), list = [], HH = 178 * k;
     for (const p of doc.pages) {
-      const sx0 = view.x + p.x * z, sx1 = view.x + (p.x + p.w) * z, sy0 = view.y + p.y * z, sy1 = view.y + (p.y + p.h) * z;
-      if (sy1 < 0 || sy0 > H || sx1 < -60 || sx0 > W + 60 || (sy1 - sy0) < 150) continue;
+      const sx0 = view.x + p.x * z, sx1 = view.x + (p.x + p.w) * z, sy0 = view.y + p.y * z, sy1 = view.y + (p.y + p.h) * z, my = (sy0 + sy1) / 2;
+      if (my + HH / 2 < 0 || my - HH / 2 > H || sx1 < -80 || sx0 > W + 80 || (sy1 - sy0) < HH + 16 * k) continue;
       list.push({ p, sx0, sx1, sy0, sy1 });
     }
     const key = list.map((q) => [q.sx0, q.sx1, q.sy0, q.sy1].map(Math.round).join(',') + (q.p.prev ? 'p' : '')).join(';') + side + k + (pageDrag ? 'd' : '') + doc.pages.length;
@@ -13604,8 +13655,8 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
       const hh = el.offsetHeight || 170, hw = el.offsetWidth || 48;
       el.classList.toggle('dragging', !!(pageDrag && pageDrag.p === q.p));
       el.querySelector('.ph-del').disabled = el.querySelector('.ph-grip').disabled = doc.pages.length < 2;
-      // Level with the page's top, and kept in view while the page is (it slides along its side).
-      const y = Math.min(Math.max(q.sy0 + 16 * k, top), q.sy1 - (hh + 16) * k);
+      // Halfway down its page, always: it scrolls with the page, out of view and back.
+      const y = (q.sy0 + q.sy1) / 2 - hh * k / 2;
       // (On the right, the gap to the page's LaTeX pages may be too narrow for it: then it goes left.)
       const right = side === 'right' && !(q.p.prev && q.p.prev.length && PREV_GAP * z < (hw + 28) * k);
       const x = right ? q.sx1 + 14 * k : q.sx0 - (14 + hw) * k;
@@ -13715,9 +13766,12 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
       y = onGrid(y + p.h + PAGE_GAP, 1);
     }
     if (gone) dyOf.set(gone, null);                    // null: what is on it goes
-    // Which page each point lies on (by where the pages are now).
-    const pageAt = (x, y) => { for (const p of old) if (x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h) return p; return null; };
-    const moving = (p) => !!p && dyOf.has(p) && dyOf.get(p) !== 0;
+    // Which page each point lies on (by where the pages are now): the page itself, or one of its LaTeX
+    // pages beside it (what is drawn there goes with the page too). An area: { pg, x, y, w, h }.
+    const areas = [];
+    for (const p of old) { areas.push({ pg: p, x: p.x, y: p.y, w: p.w, h: p.h }); for (const r of previewRects(p)) areas.push({ pg: p, x: r.x, y: r.y, w: r.w, h: r.h }); }
+    const pageAt = (x, y) => { for (const a of areas) if (x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h) return a; return null; };
+    const moving = (a) => !!a && dyOf.has(a.pg) && dyOf.get(a.pg) !== 0;
     const list = [], moves = new Map(), removed = [];
     const moveBy = (s, dy) => { if (!dy) return; if (!moves.has(dy)) moves.set(dy, []); moves.get(dy).push(s); };
     const centre = (s) => { const b = WB.boundsOf(s); return pageAt((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); };
@@ -13731,7 +13785,7 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
       if (!isLine || owners.length === 1) {
         const p = isLine ? owners[0].p : centre(s);
         if (!moving(p)) continue;
-        const dy = dyOf.get(p), group = [s].concat(s.hier ? strokes.filter((o) => o.on === s.hier.id) : []);
+        const dy = dyOf.get(p.pg), group = [s].concat(s.hier ? strokes.filter((o) => o.on === s.hier.id) : []);
         if (dy === null) for (const o of group) removed.push(o);
         else for (const o of group) moveBy(o, dy);
         continue;
@@ -13741,13 +13795,13 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
       // on the page that goes, or off every page, are removed.
       const pieces = [];
       for (const r of owners) {
-        if (!r.p || dyOf.get(r.p) === null) continue;
+        if (!r.p || dyOf.get(r.p.pg) === null) continue;
         const c = { ...s, points: r.pts, smooth: s.smooth };
         delete c.bez; delete c.brk; delete c.shape; delete c.id; delete c._path; delete c._opath; delete c._b; delete c._fb;
         if (s.press) c.press = r.press; else delete c.press;
         if (s.erase) c.erase = s.erase.map((e) => ({ ...e, points: e.points.slice(), _path: undefined }));
         pieces.push(c);
-        moveBy(c, dyOf.has(r.p) ? dyOf.get(r.p) : 0);
+        moveBy(c, dyOf.has(r.p.pg) ? dyOf.get(r.p.pg) : 0);
       }
       list.push({ type: 'split', s, pieces });
     }
@@ -13797,18 +13851,14 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
   /* ---- LaTeX pages beside a sheet ------------------------------------------------
      A sheet exported as LaTeX (see "LaTeX") keeps, on each page, its LaTeX (p.tex), a fingerprint
      of what was on the page when it was read (p.fp), and the compiled page(s) as pictures
-     (p.prev: [{ w, h, src }]). Those show to the right of the page, to read side by side; they
-     are not part of the sheet (nothing can be drawn on them, nor are they exported). A page drawn
-     on since shows its LaTeX page faded, until the next export reads it again. */
+     (p.prev: [{ w, h, src }]). Those show to the right of the page, to read side by side. They can
+     be drawn on (notes on the result), but only the sheet's pages are ever read for LaTeX, and they
+     are not part of the sheet's exports. A page drawn on since shows its LaTeX page faded, until
+     the next export reads it again. */
   function previewRects(p) {
     if (!p.prev || !p.prev.length) return [];
     let x = p.x + p.w + PREV_GAP;
     return p.prev.map((q) => { const w = (q.w * p.h) / q.h, r = { x, y: p.y, w, h: p.h, q }; x += w + PAGE_GAP; return r; });
-  }
-  function onPreview(cx, cy) {
-    const z = view.zoom, x = (cx - view.x) / z, y = (cy - view.y) / z;
-    for (const p of doc.pages) for (const r of previewRects(p)) if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return true;
-    return false;
   }
   /* What is on a page, as a short fingerprint (positions relative to the page, so moving the page doesn't change it). */
   function pageFingerprint(p) {
@@ -13829,18 +13879,36 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     return p._fp;
   }
   WB.pageFingerprint = pageFingerprint;
+  /* On a dark board the LaTeX pages show dark too (light text on black), so the ink drawn on
+     them, which is light there (see "Ink that suits the board"), shows. Made once per picture. */
+  const inverted = new WeakMap();
+  function invertedOf(img) {
+    let cv = inverted.get(img);
+    if (cv) return cv;
+    cv = document.createElement('canvas');
+    cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+    const g = cv.getContext('2d');
+    g.drawImage(img, 0, 0);
+    try {
+      const d = g.getImageData(0, 0, cv.width, cv.height), a = d.data;
+      for (let i = 0; i < a.length; i += 4) { a[i] = 255 - a[i]; a[i + 1] = 255 - a[i + 1]; a[i + 2] = 255 - a[i + 2]; }
+      g.putImageData(d, 0, 0);
+    } catch (e) { return img; }
+    inverted.set(img, cv);
+    return cv;
+  }
   function paintPreviews(c, x0, y0, x1, y1) {
     const z = view.zoom, dark = isDark(canvasColor());
     for (const p of doc.pages) {
       const rs = previewRects(p);
       if (!rs.length) continue;
-      const stale = !!p.fp && pageFingerprint(p) !== p.fp;
+      const stale = !!p.fp && pageFingerprint(p) !== p.fp.replace(/^v\d+:/, '');
       for (const r of rs) {
         if (r.x > x1 || r.x + r.w < x0 || r.y > y1 || r.y + r.h < y0) continue;
         const img = WB.imageOf(r.q);
-        c.fillStyle = '#ffffff'; c.globalAlpha = 1;
+        c.fillStyle = dark ? '#000000' : '#ffffff'; c.globalAlpha = 1;
         c.fillRect(r.x, r.y, r.w, r.h);
-        if (img.complete && img.naturalWidth) { c.globalAlpha = stale ? 0.35 : 1; c.drawImage(img, r.x, r.y, r.w, r.h); c.globalAlpha = 1; }
+        if (img.complete && img.naturalWidth) { c.globalAlpha = stale ? 0.35 : 1; c.drawImage(dark ? invertedOf(img) : img, r.x, r.y, r.w, r.h); c.globalAlpha = 1; }
         c.lineWidth = 1 / z; c.strokeStyle = dark ? 'rgba(255, 255, 255, 0.28)' : 'rgba(0, 0, 0, 0.22)';
         c.strokeRect(r.x, r.y, r.w, r.h);
         // A small tag above it: "LaTeX", or that the page was changed since.
@@ -14116,7 +14184,7 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
   function fitView(instant) {
     const b = doc.pages.length ? WB.pagesBounds(doc.pages) : WB.contentBounds(doc.strokes);   // a sheet fits its pages
     if (!b) return animateView(W / 2, H / 2, 1, instant);
-    if (doc.pages.length) { const s = sheetSpan(); b.w = Math.max(b.w, s.x1 - b.x); }   // (and the LaTeX pages beside them)
+    if (doc.pages.length) { const s = sheetSpan('both'); b.w = Math.max(b.w, s.x1 - b.x); }   // (and the LaTeX pages beside them)
     const z = Math.min((W - 150) / b.w, (H - 210) / b.h, 2);
     animateView(b.x + b.w / 2, b.y + b.h / 2, Math.max(z, ZOOM_MIN), instant);
   }
@@ -15927,13 +15995,13 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     const z = view.zoom, at = cursorPos && cursorPos.x > 0 && cursorPos.y > 0 && cursorPos.x < W && cursorPos.y < H ? cursorPos : { x: W / 2, y: H / 2 };
     return { x: (at.x - view.x) / z, y: (at.y - view.y) / z };
   }
-  function pasteObjects(text) {
+  function pasteObjects(text, spot) {
     let d;
     try { d = WB.parse(text); } catch (e) { return false; }
     const copies = d.strokes;
     const b = WB.contentBounds(copies);
     if (!copies.length || !b) return false;
-    const at = pasteSpot();
+    const at = spot || pasteSpot();
     freshGroups(copies); freshHier(copies);
     translate(copies, at.x - (b.x + b.w / 2), at.y - (b.y + b.h / 2));
     WB.loadImages(copies).then(() => invalidate());
@@ -16385,7 +16453,10 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     const txt = textUnder(e.clientX, e.clientY), graph = !txt && plotUnder(e.clientX, e.clientY);   // a graph opens for exploring instead
     const flipped = e.pointerType === 'pen' && (e.button === 5 || (e.buttons & 32));
     const pick = !txt && !graph && settings.doubleSelect && !flipped && (e.pointerType !== 'touch' || settings.fingerDraw) && (tools.tool === 'pen' || tools.tool === 'highlighter') && pickAt(e.clientX, e.clientY, dot);
-    if (!txt && !graph && !pick) return false;
+    if (!txt && !graph && !pick) {
+      if (pasteable(e, p, dot)) pasteTap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: now, dot, n: undoStack.length };
+      return false;
+    }
     lastDown = null;
     if (dot) { undoStack.pop(); doc.strokes.pop(); invalidate(); changed(); }
     if (pick) {
@@ -16406,13 +16477,44 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     return true;
   }
 
+  /* A double tap on an empty spot pastes what was copied in Whiteboard, there. So that writing
+     can't set it off (the dots of a colon, an ellipsis, an ü), both taps must be quick and still,
+     at almost the same spot, with no ink around it: decided on the second tap's release. */
+  let pasteTap = null;
+  function pasteable(e, p, dot) {
+    const c = clipNow();
+    if (!c || !c.text || hyp(e.clientX - p.x, e.clientY - p.y) > 12) return false;
+    if (!['pen', 'highlighter', 'select', 'hand'].includes(tools.tool) || e.button === 5 || (e.buttons & 32)) return false;
+    return !inkNear(e.clientX, e.clientY, 48, dot);
+  }
+  function inkNear(cx, cy, r, skip) {
+    const z = view.zoom, x = (cx - view.x) / z, y = (cy - view.y) / z, d = r / z;
+    for (const s of doc.strokes) {
+      if (s === skip || s.tool === 'eraser') continue;
+      const b = WB.boundsOf(s);
+      if (x < b.x0 - d || x > b.x1 + d || y < b.y0 - d || y > b.y1 + d) continue;
+      if (WB.hit(s, x, y, d)) return true;
+    }
+    return false;
+  }
+  function tapPaste(q) {
+    const c = clipNow();
+    if (!c || !c.text) return;
+    // The two taps' dots (a pen leaves one per tap) aren't part of the board.
+    for (let k = 0; k < 2; k++) {
+      const a = undoStack[undoStack.length - 1], s = a && a.type === 'add' && a.stroke;
+      if (!s || s !== doc.strokes[doc.strokes.length - 1] || !(s === q.dot || undoStack.length > q.n)) break;
+      const b = WB.boundsOf(s);
+      if ((Math.max(b.x1 - b.x0, b.y1 - b.y0) - s.width) * view.zoom >= 16) break;
+      undoStack.pop(); doc.strokes.pop();
+    }
+    invalidate(); changed();
+    const prev = tools.tool, z = view.zoom;
+    if (pasteObjects(c.text, { x: (q.x - view.x) / z, y: (q.y - view.y) / z }) && (prev === 'pen' || prev === 'highlighter')) quickSel = prev;
+  }
+
   /* What a press on the board starts, for the active tool. */
   function beginTool(e, tool) {
-    // The LaTeX pages beside a sheet are only to read: a press there moves the board instead.
-    if (tool !== 'laser' && tool !== 'select' && tool !== 'hand' && doc.pages.length && onPreview(e.clientX, e.clientY)) {
-      if (!beginTool.said) { beginTool.said = true; toast(tr('tLatexNoDraw')); }
-      return beginPan(e.pointerId, e.clientX, e.clientY, true);
-    }
     // The laser only points: dragging it moves the dot, never the board (two fingers or the middle button pan).
     if (tool === 'laser') { mode = 'laser'; laserId = e.pointerId; return laserAt(e.clientX, e.clientY); }
     if (tool === 'select') {
@@ -16528,6 +16630,11 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
       if (touches.size >= 2) beginPinch();
       else if (touches.size === 1) { const [id, t] = [...touches][0]; beginPan(id, t.x, t.y); }
       else { mode = null; requestFrame(); }
+    }
+    if (pasteTap && e.pointerId === pasteTap.id) {
+      const q = pasteTap;
+      pasteTap = null;
+      if (!cancel && !(tap && tap.max > 1) && now - q.t < 300 && hyp(e.clientX - q.x, e.clientY - q.y) < 6 && lastDown && lastDown.t === q.t) tapPaste(q);
     }
     if (isTouch && touches.size === 0 && tap) {
       const fingers = cancel ? 0 : tapCounts(tap, now);
@@ -17114,12 +17221,73 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     const r = await WB.renderToCanvasAsync(items, { x: p.x, y: p.y, w: p.w, h: p.h }, scale, '#ffffff', [p], null);
     return r.canvas.toDataURL('image/png');
   }
+  const latexMargin = (P) => Math.max(28, Math.min(P.w, P.h) * 0.075);
+  /* Where things are on a page, measured, for the AI to keep the layout (a picture alone reads
+     loosely: a title written in the middle came out at the left). The page's rows of ink from top
+     to bottom: how far across each runs and how it sits (at the left, centred, indented, at the
+     right), the empty space above it; and for a drawing (a row much taller than a line of writing,
+     or a picture) its strokes in centimetres on the LaTeX page, to redraw it as vector graphics
+     (TikZ) in the same place and size. */
+  function latexLayout(p) {
+    const m = latexMargin(doc.pages.length ? sortedPages()[0] : p), L = p.x + m, tw = p.w - 2 * m;
+    const CM = 0.75 / 28.4528, f = (v) => +v.toFixed(2), pc = (v) => Math.round(v * 100) + '%';
+    const boxes = [];
+    for (const s of doc.strokes) {
+      if (s.tool === 'eraser' || s.hl) continue;
+      const b = WB.boundsOf(s);
+      if (!(b.x1 > p.x && b.x0 < p.x + p.w && b.y1 > p.y && b.y0 < p.y + p.h)) continue;
+      boxes.push({ s, x0: Math.max(b.x0, p.x), x1: Math.min(b.x1, p.x + p.w), y0: Math.max(b.y0, p.y), y1: Math.min(b.y1, p.y + p.h) });
+    }
+    if (!boxes.length) return '';
+    boxes.sort((a, b) => a.y0 - b.y0);
+    // Rows: what overlaps up and down (more than a little: descenders reach into the next line).
+    const rows = [];
+    for (const b of boxes) {
+      const r = rows[rows.length - 1];
+      if (r && b.y0 < r.y1 - 0.3 * Math.min(r.y1 - r.y0, b.y1 - b.y0)) {
+        r.x0 = Math.min(r.x0, b.x0); r.x1 = Math.max(r.x1, b.x1); r.y1 = Math.max(r.y1, b.y1); r.list.push(b.s);
+      } else rows.push({ x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, list: [b.s] });
+    }
+    const hs = rows.map((r) => r.y1 - r.y0).sort((a, b) => a - b), med = hs[hs.length >> 1];
+    const out = [`The text area (inside the margins) runs from ${Math.round(m / p.w * 1000) / 10}% to ${Math.round((1 - m / p.w) * 1000) / 10}% of the page's width and is ${f(tw * CM)} cm wide. Rows of ink, top to bottom:`];
+    let prev = p.y + m * 0.6;
+    rows.forEach((r, i) => {
+      const a = (r.x0 - L) / tw, z = (L + tw - r.x1) / tw, c = ((r.x0 + r.x1) / 2 - L) / tw, h = r.y1 - r.y0;
+      const sits = a < 0.06 ? 'at the left edge' : z < 0.06 && a > 0.3 ? 'at the right edge' : Math.abs(c - 0.5) < 0.16 ? 'centred' : `indented by ${pc(a)} of the text width`;
+      const drawing = r.list.some((s) => s.tool === 'image' || s.tool === 'fill' || s.hier) || (h > 0.08 * p.h && (rows.length === 1 || h > 3 * med));
+      out.push(`Row ${i + 1}: from ${pc((r.y0 - p.y) / p.h)} to ${pc((r.y1 - p.y) / p.h)} of the page's height (empty space above it: ${pc(Math.max(0, r.y0 - prev) / p.h)}), across ${pc(Math.max(0, a))}–${pc(Math.min(1, 1 - z))} of the text width, ${sits}.` +
+        (drawing ? ` A drawing: W = ${f((r.x1 - L) * CM)}, H = ${f(h * CM)} (cm; x from the text area's left edge, y up from the drawing's bottom). Its parts:` : ''));
+      prev = r.y1;
+      if (!drawing) return;
+      const X = (v) => f((clamp(v, p.x, p.x + p.w) - L) * CM), Y = (v) => f((r.y1 - clamp(v, p.y, p.y + p.h)) * CM), lines = [];   // (clipped to the page)
+      // Simplify the strokes, more and more until they are a reasonable amount to read.
+      for (let eps = Math.max(r.x1 - r.x0, h) * 0.008, k = 0; k < 6; k++, eps *= 1.7) {
+        lines.length = 0;
+        let n = 0;
+        for (const s of r.list) {
+          const b = WB.boundsOf(s);
+          if (s.tool === 'text') lines.push(`text "${String(s.text || '').slice(0, 200)}" centred at (${X((b.x0 + b.x1) / 2)},${Y((b.y0 + b.y1) / 2)})`);
+          else if (s.points && s.points.length >= 2) {
+            const pairs = [];
+            for (let j = 0; j < s.points.length; j += 2) pairs.push([s.points[j], s.points[j + 1]]);
+            const kept = pairs.length > 2 ? WB.rdp(pairs, eps) : pairs;
+            n += kept.length;
+            lines.push((s.closed ? 'closed stroke ' : 'stroke ') + kept.map((q) => `(${X(q[0])},${Y(q[1])})`).join(' '));
+          } else lines.push(`${s.tool === 'image' ? 'a picture' : 'a filled shape'} from (${X(b.x0)},${Y(b.y1)}) to (${X(b.x1)},${Y(b.y0)})`);
+        }
+        if (n < 900) break;
+      }
+      for (const l of lines) out.push('  ' + l);
+    });
+    return out.join('\n');
+  }
+  const LATEX_V = 'v2:';                // (pages read by an older version of the reader are read again, see exportLatex)
   /* The document around the pages: the paper size of the sheet, and fonts for the scripts in it. */
   function latexDocument(pages) {
     const all = pages.map((p) => p.tex || '').join('\n');
     const cjk = /[぀-ヿ㐀-鿿가-힯]/.test(all), arabic = /[؀-ۿ]/.test(all), deva = /[ऀ-ॿ]/.test(all), cyr = /[Ѐ-ӿ]/.test(all);
     const xe = cjk || arabic || deva;
-    const P = pages[0], pt = (v) => (v * 0.75).toFixed(1) + 'pt', margin = Math.max(28, Math.min(P.w, P.h) * 0.075);
+    const P = pages[0], pt = (v) => (v * 0.75).toFixed(1) + 'pt', margin = latexMargin(P);
     const head = ['\\documentclass[11pt]{article}'];
     if (xe) {
       head.push('\\usepackage{fontspec}');
@@ -17130,7 +17298,7 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
       head.push(cyr ? '\\usepackage[T2A,T1]{fontenc}' : '\\usepackage[T1]{fontenc}', '\\usepackage[utf8]{inputenc}');
       if (!cyr) head.push('\\usepackage{lmodern}');
     }
-    head.push('\\usepackage{amsmath,amssymb}', '\\usepackage{xcolor}', '\\usepackage{adjustbox}',
+    head.push('\\usepackage{amsmath,amssymb}', '\\usepackage{xcolor}', '\\usepackage{adjustbox}', '\\usepackage{tikz}', '\\usetikzlibrary{arrows.meta,calc}',
       `\\usepackage[paperwidth=${pt(P.w)},paperheight=${pt(P.h)},margin=${pt(margin)}]{geometry}`,
       '\\pagestyle{empty}', '\\setlength{\\parindent}{0pt}', '\\setlength{\\parskip}{0.5em}', '');
     const body = pages.map((p, i) => [
@@ -17177,11 +17345,11 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     try {
       // Read the pages that are new or changed since their LaTeX was written.
       for (let i = 0; i < pages.length; i++) {
-        const p = pages[i], fp = pageFingerprint(p);
+        const p = pages[i], fp = LATEX_V + pageFingerprint(p);
         if (typeof p.tex === 'string' && p.fp === fp) { kept++; continue; }
         btn.textContent = tr('latexReading', { n: i + 1, t: pages.length });
         const png = await latexPicture(p);
-        p.tex = png ? await WB.ai.latexPage(png) : '';
+        p.tex = png ? await WB.ai.latexPage(png, null, latexLayout(p)) : '';
         p.fp = fp;
         if (png) read++; else kept++;                      // (an empty page needs no reading)
         changed();
@@ -17379,6 +17547,7 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
   function closePopovers(except) {
     for (const [m, b] of POPS) if (m !== except) { $(m).classList.remove('open'); $(b).setAttribute('aria-expanded', 'false'); }
     $('#font-menu').classList.remove('open'); $('#lang-menu').classList.remove('open'); closeModelMenu();
+    if (except !== '#hlock-menu') { $('#hlock-menu').classList.remove('open'); $('#btn-hlock').removeAttribute('aria-expanded'); }
   }
   /* The file menu shows "Save to “name.whtbd”" while the board has a device file; Ctrl S goes to whichever save was used last. */
   function refreshFileMenu() {
@@ -17397,7 +17566,7 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     });
   }
   document.addEventListener('pointerdown', (e) => {
-    if (!e.target.closest('.menu, #btn-menu, #btn-zoom, #tb-font, #lang-btn, #sel-ai, #ai-list, #ai-model, #live-pill, #nav-path')) {
+    if (!e.target.closest('.menu, #btn-menu, #btn-zoom, #btn-hlock, #tb-font, #lang-btn, #sel-ai, #ai-list, #ai-model, #live-pill, #nav-path')) {
       if (document.querySelector('.menu.open')) e.wbClosedPopup = true;   // (the board then ignores this press: it only closes the menu)
       closePopovers();
     }

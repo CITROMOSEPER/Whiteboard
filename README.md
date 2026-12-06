@@ -68,6 +68,8 @@ Choose the select tool (the arrow), then tap something, or drag a loop around se
 
 **Or double-tap it:** with the pen or highlighter, double-tap something to select it (keep the pen down after the second tap to drag it straight away). The dot the first tap left is removed. A **group** is picked by double-tapping anywhere within it, even an empty spot between its lines (with the select tool too). Turn it off with **Settings → Double-tap to select**.
 
+**Double-tap an empty spot to paste** what you copied in Whiteboard, right there (with the pen, highlighter, select or hand tool). So that writing can't set it off (the dots of a colon or an ü), both taps have to be quick and still, at the same spot, with no ink close by; the dots they leave are removed.
+
 - **Move:** drag inside the frame.
 - **Resize:** drag a **corner** to keep the shape, or a **side** to stretch it.
 - **Turn:** drag the round knob above the frame.
@@ -166,17 +168,17 @@ The board is normally endless. A **sheet** is a board with a fixed page size, fo
 - **Write on a PDF:** in **New sheet…**, press **Choose PDF…** and pick a PDF: lecture slides, handouts, forms. After you confirm, it replaces the current board (undo brings it back) and becomes a sheet with one page per PDF page. Highlight, write and draw on it with every tool; the PDF itself can't be erased or moved by accident. Exporting as PDF gives you the annotated document back, page by page.
 - PDFs are read by Mozilla's pdf.js, which comes with the app and works offline. A few PDFs that rely on fonts they don't include need an internet connection the first time.
 - **Each page has a handle** beside it: drag its grip (the up-down arrow) to move the page, with everything on it, to another place in the sheet; the pages close up behind it. A line running off a page that moves is cut at the page's edge: the part on the page goes with it, the part off it is removed. Below the grip: **delete this page** (with what is on it), and **add a page above** or **below** it; the pages below make room. Each is one undo step. The handles sit on the side of the pages with fewer panels docked (move the dock and the brush panel to the right, and they go to the left).
-- **Lock sideways scrolling:** on a sheet, the button with the left-right arrow beside undo and redo keeps the sheet centred across the screen, for a calmer, PDF-like feel: scrolling only goes up and down, and zooming still works.
+- **Lock sideways scrolling:** on a sheet, the button with the left-right arrow beside undo and redo keeps the sheet centred across the screen, for a calmer, PDF-like feel: scrolling only goes up and down, and zooming still works. When the sheet has [LaTeX pages](#latex) beside it, the button asks what to keep in the middle: **the sheet**, **the LaTeX pages**, or **both**.
 
 ### LaTeX
 
-On a sheet, **Export… → LaTeX** turns your pages into a LaTeX document: the [AI](#ai-tidy-up-solve-plot) (your own key) reads each page and writes it as LaTeX, with headings, lists, equations and tables; drawings become a framed placeholder describing them. Each page of the sheet is a page of the document.
+On a sheet, **Export… → LaTeX** turns your pages into a LaTeX document: the [AI](#ai-tidy-up-solve-plot) (your own key) reads each page and writes it as LaTeX, with headings, lists, equations and tables, keeping the layout: what you centred stays centred, what starts at the left stays there, indents and empty space are kept (the app measures where everything is on the page and tells the AI). Drawings (graphs, diagrams, figures) are redrawn as vector graphics in TikZ, clean and at their place and size: axes as arrows, a sine curve as a real sine plot, circles as circles, labels where you wrote them. Each page of the sheet is a page of the document.
 
-- **PDF** compiles it with [YtoTech's free LaTeX service](https://github.com/YtoTech/latex-on-http) (it receives only the LaTeX text, not your handwriting or the board). The compiled pages then show **to the right of the sheet's pages**, to read side by side. They are only to read: nothing can be drawn on them, and they aren't part of the sheet's exports.
+- **PDF** compiles it with [YtoTech's free LaTeX service](https://github.com/YtoTech/latex-on-http) (it receives only the LaTeX text, not your handwriting or the board). The compiled pages then show **to the right of the sheet's pages**, to read side by side. You can draw on them too, to mark what to fix; only the sheet's own pages are ever read for LaTeX, and the LaTeX pages (with what is drawn on them) aren't part of the sheet's exports.
 - **.tex file** gives you the LaTeX source, to compile yourself (in Overleaf, for example). **Both** gives you the two.
 - **Only changed pages are read again.** Each page remembers its LaTeX and what was on it. Draw on a page after exporting and its LaTeX page shows faded, marked **Changed**; exporting again sends only the changed pages to the AI and reuses the rest (the document is then compiled again as a whole). Recolouring, or the ink changing with the board's colour, doesn't count as a change.
 - **The sheet travels with the file.** Like every export, the PDF and the .tex carry the board: **Open from…** gives the editable sheet back, and from the PDF its LaTeX pages beside it too. Saving the board keeps them as well.
-- The page handles move, delete and insert the LaTeX pages along with their sheet pages.
+- The page handles move, delete and insert the LaTeX pages (with what is drawn on them) along with their sheet pages.
 - If the LaTeX doesn't compile (the AI wrote something LaTeX doesn't accept), the app says what went wrong and offers to save the .tex instead.
 
 ## Boards inside boards
