@@ -4020,7 +4020,10 @@
       const fs = Math.max(13, Math.round(r.canvas.height * 0.016));
       g.font = `700 ${fs}px system-ui, sans-serif`; g.textBaseline = 'middle'; g.lineWidth = Math.max(1.5, fs / 9);
       g.fillStyle = g.strokeStyle = '#1e90ff';
-      for (const b of plan.blocks) if (!b.drawing) { g.textAlign = 'right'; g.fillText('R' + b.n, Math.max(fs * 1.6, X(b.x0) - fs * 0.4), Y((b.y0 + b.y1) / 2)); }
+      for (const b of plan.blocks) {
+        if (!b.drawing) { g.textAlign = 'right'; g.fillText('R' + b.n, Math.max(fs * 1.6, X(b.x0) - fs * 0.4), Y((b.y0 + b.y1) / 2)); continue; }
+        g.textAlign = 'right'; g.fillText('D' + b.d, Math.max(fs * 1.6, X(b.x0) - fs * 0.4), Math.max(fs, Y(b.y0)));
+      }
       g.setLineDash([fs / 3, fs / 4]);
       for (const l of plan.labels) {
         const pad = fs * 0.25, x = X(l.x0) - pad, y = Y(l.y0) - pad;
@@ -4098,18 +4101,28 @@
       else bands.push({ blocks: [b], x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1 });
     }
     // Marks in reading order, and the empty space above each band (from the top of the text area for the first).
-    let r = 0, l = 0, prev = p.y + m;
+    let r = 0, l = 0, d = 0, prev = p.y + m;
     const labels = [];
     for (const band of bands) {
       band.gap = Math.max(0, band.y0 - prev); prev = Math.max(prev, band.y1);
       band.blocks.sort((a, b) => a.x0 - b.x0);
+      // Pieces of one line of writing (a formula: "a/sin α", "=", "b/sin β") are one block, read as one.
+      const line = [];
+      for (const b of band.blocks) {
+        const q = line[line.length - 1], ov = q ? Math.min(q.y1, b.y1) - Math.max(q.y0, b.y0) : 0;
+        if (q && !q.drawing && !b.drawing && b.x0 - q.x1 < 2.2 * letter && ov > 0.4 * Math.min(q.y1 - q.y0, b.y1 - b.y0)) {
+          q.list.push(...b.list); q.x1 = Math.max(q.x1, b.x1); q.y0 = Math.min(q.y0, b.y0); q.y1 = Math.max(q.y1, b.y1);
+        } else line.push(b);
+      }
+      band.blocks = line;
       for (const b of band.blocks) {
         if (!b.drawing) { b.n = ++r; continue; }
+        b.d = ++d;
         b.labels.sort((a, c) => a.y0 - c.y0 || a.x0 - c.x0);
         for (const lb of b.labels) { lb.n = ++l; labels.push(lb); }
       }
     }
-    return { p, m, L: p.x + m, T: p.y + m, tw: p.w - 2 * m, bands, labels, letter, blocks };
+    return { p, m, L: p.x + m, T: p.y + m, tw: p.w - 2 * m, bands, labels, letter, blocks: bands.flatMap((band) => band.blocks) };
   }
   /* What the AI is told about the marks on the picture: each block and label, with its colours. */
   function latexAsk(plan) {
@@ -4122,13 +4135,14 @@
     const out = [];
     for (const band of plan.bands) for (const b of band.blocks) if (!b.drawing) out.push(`R${b.n}: writing.${typed(b.list)}${cols(b.list)}`);
     for (const lb of plan.labels) out.push(`L${lb.n}: something small in a drawing.${typed(lb.list)}${cols(lb.list)}`);
+    for (const b of plan.blocks) if (b.drawing) out.push(`D${b.d}: a drawing.`);
     return out.join('\n');
   }
   /* The AI's answer, by mark: { R: { 1: '…' }, L: { 3: '…' } }; null when it isn't in that form. */
   function latexAnswers(text) {
-    const parts = String(text || '').split(/^[ \t]*%%[ \t]*(ROW|LABEL|R|L)[ \t]*(\d+)[ \t]*:?[ \t]*$/m);
+    const parts = String(text || '').split(/^[ \t]*%%[ \t]*(ROW|LABEL|R|L|D)[ \t]*(\d+)[ \t]*:?[ \t]*$/m);
     if (parts.length < 4) return null;
-    const ans = { R: {}, L: {} };
+    const ans = { R: {}, L: {}, D: {} };
     for (let i = 1; i + 2 <= parts.length; i += 3) ans[parts[i][0]][+parts[i + 1]] = (parts[i + 2] || '').trim();
     return ans;
   }
@@ -4188,9 +4202,21 @@
         cmds.push(line ? T.node(b, line, colourOf(b.list)) + `%wb:${pi}:R${b.n}` : T.trace(b.list));
         continue;
       }
-      cmds.push(T.trace(b.big));
+      // A graph tidied up like a textbook's (see latexTikz tidy), the rest traced.
+      // Which function: one written next to it (f(x) = sin(x) beside the graph, in its band, its
+      // labels or just above it) before the AI's guess from the shape (a hand's wave that fades
+      // made it guess a fading function).
+      const near = band.blocks.filter((o) => !o.drawing).map((o) => said('R', o.n)).concat(b.labels.map((lb) => said('L', lb.n)));
+      const above = plan.bands[plan.bands.indexOf(band) - 1];
+      if (above && band.gap < 1.5 * plan.letter) for (const o of above.blocks) if (!o.drawing) near.push(said('R', o.n));
+      const written = near.filter(Boolean).flatMap((t) => t.replace(/\$|\\displaystyle/g, '').split(/,|;|\\quad|\\qquad/)).map((t) => t.trim())
+        .filter((t) => /^([a-zA-Z]\w*\s*\(\s*x\s*\)|y)\s*=/.test(t) && WB.mx.plotFn(t).f);
+      const td = T.tidy(b, written.length ? written.join('\n') : ans && ans.D ? ans.D[b.d] : '');
+      cmds.push(...td.out, T.trace(b.big.filter((it) => !td.used.has(it))));
+      const nearEnd = (bx) => td.ends.some((e) => e[0] > bx.x0 - 1.2 * plan.letter && e[0] < bx.x1 + 1.2 * plan.letter && e[1] > bx.y0 - 1.2 * plan.letter && e[1] < bx.y1 + 1.2 * plan.letter);
       for (const lb of b.labels) {
         const line = said('L', lb.n);
+        if (!line && nearEnd(lb)) continue;               // an arrowhead drawn at an axis' end: the axis has its tip
         // (A label may have taken in an arrow's tip beside it: no taller than a big letter.)
         cmds.push(line ? T.node(lb, line, colourOf(lb.list), 1.3 * plan.letter) + `%wb:${pi}:L${lb.n}` : T.trace(lb.list));
       }
@@ -4240,15 +4266,140 @@
       // Any other curve: as drawn, smoothed a little (the hand's wobble goes, the shape stays).
       return `\\draw[${st}] plot[smooth,tension=0.55] coordinates {${thin(WB.rdp(P0, size * 0.006), 80).map(pt).join(' ')}};`;
     };
+    /* A drawing tidied up as in a textbook, where it can be: axes (the longest straight horizontal
+       and vertical lines that cross) exactly straight with arrow tips, and each curve the graph of
+       the function the AI named for the drawing (fns: "y = sin(x)", one per line), fitted to where
+       and how big it was drawn. Returns { out: TikZ lines, used: what it drew, ends: the axes' tips }. */
+    const tidy = (blk, fnsText) => {
+      const out = [], used = new Set(), ends = [], letter = plan.letter;
+      // An axis: a stroke most of whose points lie on one horizontal (or vertical) line, at least
+      // three letters long (an arrowhead drawn in the same stroke is the rest, and goes: the axis gets a tip).
+      const lines = [];
+      for (const it of blk.big) {
+        if (it.s.tool !== 'pen' || !it.s.points || it.s.points.length < 8) continue;
+        const P = pairs(it.s.points);
+        for (const h of [true, false]) {
+          const across = h ? 1 : 0, along = h ? 0 : 1, vals = P.map((q) => q[across]).sort((a, b) => a - b), at = vals[vals.length >> 1];
+          const on = P.filter((q) => Math.abs(q[across] - at) < 0.4 * letter);
+          if (on.length < 0.7 * P.length) continue;
+          let lo = Infinity, hi = -Infinity;
+          for (const q of on) { lo = Math.min(lo, q[along]); hi = Math.max(hi, q[along]); }
+          if (hi - lo >= 3 * letter) { lines.push({ it, h, len: hi - lo, lo, hi, at }); break; }
+        }
+      }
+      const Hx = lines.filter((q) => q.h).sort((a, b) => b.len - a.len)[0], Vx = lines.filter((q) => !q.h).sort((a, b) => b.len - a.len)[0];
+      let O = null;
+      if (Hx && Vx) {
+        const hy = Hx.at, vx = Vx.at, hx0 = Hx.lo, hx1 = Hx.hi, vy0 = Vx.lo, vy1 = Vx.hi;
+        if (vx > hx0 - letter && vx < hx1 + letter && hy > vy0 - letter && hy < vy1 + letter) {
+          O = [vx, hy];
+          out.push(`\\draw[${style(Hx.it.s)},-{Stealth}] ${pt([hx0, hy])} -- ${pt([hx1, hy])};`, `\\draw[${style(Vx.it.s)},-{Stealth}] ${pt([vx, vy1])} -- ${pt([vx, vy0])};`);
+          used.add(Hx.it); used.add(Vx.it);
+          ends.push([hx1, hy], [vx, vy0]);
+        }
+      }
+      const fns = String(fnsText || '').split(/\n|;/).map((t) => t.replace(/^\$|\$$/g, '').trim()).filter((t) => t && !/^none\b/i.test(t))
+        .map((t) => WB.mx.plotFn(/=/.test(t) ? t : 'y = ' + t)).filter((fn) => fn && fn.f);
+      if (fns.length) for (const it of blk.big) {
+        if (used.has(it) || it.s.tool !== 'pen' || !it.s.points || it.s.points.length < 12) continue;
+        const rec = WB.recognize(it.s.points);
+        if (rec && /^(line|circle|ellipse)$/.test(rec.type)) continue;
+        const C = latexFit(pairs(it.s.points), fns, O);
+        if (!C) continue;
+        out.push(`\\draw[${style(it.s)}] plot coordinates {${C.map(pt).join(' ')}};`);
+        used.add(it);
+      }
+      return { out, used, ends };
+    };
     const W = Math.max(0.01, (band.x1 - L) * LCM), H = Math.max(0.01, (band.y1 - band.y0) * LCM);
     return {
-      open: `\\begin{tikzpicture}[x=1cm,y=1cm,line cap=round,line join=round]\\useasboundingbox (0,0) rectangle (${f(W)},${f(H)});`,
+      tidy,
+      open:`\\begin{tikzpicture}[x=1cm,y=1cm,line cap=round,line join=round]\\useasboundingbox (0,0) rectangle (${f(W)},${f(H)});`,
       trace: (list) => list.map((it) => one(it.s)).filter(Boolean).join(' '),
       node: (bx, line, col, cap) => {
         const w = bx.x1 - bx.x0, h = Math.min(bx.y1 - bx.y0, cap || Infinity);
         return `\\node[inner sep=0] at ${pt([(bx.x0 + bx.x1) / 2, (bx.y0 + bx.y1) / 2])} {\\adjustbox{totalheight=${f(h * LCM)}cm,max width=${f(Math.max(w * 1.6, h) * LCM)}cm}{${col ? `\\textcolor{${col}}{${line}}` : line}}};`;
       },
     };
+  }
+  /* A hand-drawn curve (P: board points) as the graph of one of these functions, the way it was
+     drawn: the function stretched, shifted and scaled (v = A·f(k·u + φ) + c, with u, v measured
+     from the axes' crossing O, up being positive) to fit the stroke best. With axes, a fit that
+     needs no sideways shift is preferred (a textbook sine starts at the origin). Returns the clean
+     curve over the drawn stretch, as board points, or null when no function fits it well. */
+  function latexFit(P, fns, O) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const q of P) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+    const Wd = x1 - x0;
+    if (!(Wd > 0)) return null;
+    const ox = O ? O[0] : x0, oy = O ? O[1] : (y0 + y1) / 2;
+    // The stroke as heights along x (averaged per slice, so a pen going back over itself is fine).
+    const N = 64, sum = new Float64Array(N), cnt = new Uint16Array(N), us = [], vs = [];
+    for (const q of P) { const i = Math.min(N - 1, Math.floor(((q[0] - x0) / Wd) * N)); sum[i] += q[1]; cnt[i]++; }
+    for (let i = 0; i < N; i++) if (cnt[i]) { us.push(x0 + ((i + 0.5) / N) * Wd - ox); vs.push(oy - sum[i] / cnt[i]); }
+    if (us.length < 12) return null;
+    const n = us.length, vm = vs.reduce((a, b) => a + b, 0) / n;
+    const vsd = Math.sqrt(vs.reduce((a, v) => a + (v - vm) * (v - vm), 0) / n) || 1;
+    let best = null;
+    const g = new Float64Array(n);
+    for (const fn of fns) for (let ui = 0; ui < 72; ui++) {
+      const units = 0.25 * Math.pow(160, ui / 71), k = units / Wd;   // how many of the function's units the drawn width spans
+      for (let si = -24; si <= 24; si++) {
+        const phi = (si / 24) * units;
+        let ok = true, sg = 0, sgg = 0, sv = 0, sgv = 0;
+        for (let i = 0; i < n; i++) {
+          const v = fn.f(k * us[i] + phi);
+          if (!isFinite(v)) { ok = false; break; }
+          g[i] = v; sg += v; sgg += v * v; sv += vs[i]; sgv += v * vs[i];
+        }
+        if (!ok) continue;
+        const den = n * sgg - sg * sg;
+        if (Math.abs(den) < 1e-12) continue;
+        // Least squares for the height and the offset: v ≈ A·g + c (with axes, c = 0 is preferred).
+        let A = (n * sgv - sg * sv) / den, c = (sv - A * sg) / n;
+        let err = 0;
+        for (let i = 0; i < n; i++) { const e = A * g[i] + c - vs[i]; err += e * e; }
+        const rms = Math.sqrt(err / n) / vsd;
+        let score = rms + (O && si !== 0 ? 0.05 : 0);
+        if (O) {                                         // the same through the axes' level: is it nearly as good?
+          const A0 = sgg > 1e-12 ? sgv / sgg : 0;
+          let e0 = 0;
+          for (let i = 0; i < n; i++) { const e = A0 * g[i] - vs[i]; e0 += e * e; }
+          const r0 = Math.sqrt(e0 / n) / vsd;
+          if (r0 < rms + 0.06) { A = A0; c = 0; score = r0 + (si !== 0 ? 0.05 : 0); }
+        }
+        if (!best || score < best.score) best = { fn, k, phi, A, c, score, rms: Math.min(rms, score) };
+      }
+    }
+    if (!best) return null;
+    // Finer, around the best: the stretch and the shift in small steps.
+    const tryFit = (fn, k, phi) => {
+      let sg = 0, sgg = 0, sv = 0, sgv = 0;
+      for (let i = 0; i < n; i++) { const v = fn.f(k * us[i] + phi); if (!isFinite(v)) return null; g[i] = v; sg += v; sgg += v * v; sv += vs[i]; sgv += v * vs[i]; }
+      const den = n * sgg - sg * sg;
+      if (Math.abs(den) < 1e-12) return null;
+      let A = (n * sgv - sg * sv) / den, c = (sv - A * sg) / n;
+      if (O && sgg > 1e-12) { const A0 = sgv / sgg; let e0 = 0, e1 = 0; for (let i = 0; i < n; i++) { e0 += (A0 * g[i] - vs[i]) ** 2; e1 += (A * g[i] + c - vs[i]) ** 2; } if (Math.sqrt(e0 / n) / vsd < Math.sqrt(e1 / n) / vsd + 0.06) { A = A0; c = 0; } }
+      let err = 0;
+      for (let i = 0; i < n; i++) err += (A * g[i] + c - vs[i]) ** 2;
+      return { fn, k, phi, A, c, rms: Math.sqrt(err / n) / vsd };
+    };
+    for (let pass = 0, dk = 0.04, dp = best.k * Wd / 24; pass < 3; pass++, dk /= 3, dp /= 3) {
+      const b0 = best;
+      for (let a = -5; a <= 5; a++) for (let q = -5; q <= 5; q++) {
+        const t = tryFit(b0.fn, b0.k * (1 + a * dk), b0.phi + q * dp);
+        if (t && t.rms + (O && Math.abs(t.phi) > 1e-9 ? 0.05 : 0) < best.score) best = { ...t, score: t.rms + (O && Math.abs(t.phi) > 1e-9 ? 0.05 : 0) };
+      }
+    }
+    // The AI named the function from what is written beside the curve: a loose fit is enough (a
+    // hand's wave grows and shrinks; the textbook one doesn't), as long as it is the same shape.
+    if (best.rms > 0.6 || Math.abs(best.A) < 1e-9) return null;
+    const out = [];
+    for (let i = 0; i <= 160; i++) {
+      const u = x0 - ox + (Wd * i) / 160, v = best.A * best.fn.f(best.k * u + best.phi) + best.c;
+      if (isFinite(v)) out.push([ox + u, oy - v]);
+    }
+    return out.length > 8 ? out : null;
   }
   /* A snippet the AI wrote that LaTeX stopped at (line: the line of the document it reported):
      drawn as it was written instead, in its page's LaTeX. Returns true when one was found. */
@@ -4273,7 +4424,7 @@
     }
     return false;
   }
-  const LATEX_V = 'v7:';                // (pages read by an older version of the reader are read again, see exportLatex)
+  const LATEX_V = 'v10:';                // (pages read by an older version of the reader are read again, see exportLatex)
   /* The document around the pages: the paper size of the sheet, and fonts for the scripts in it. */
   function latexDocument(pages) {
     const all = pages.map((p) => p.tex || '').join('\n');

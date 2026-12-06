@@ -265,7 +265,11 @@
     'The app marked what to read in blue (the marks are not part of the page): R1, R2… at the left of each row of writing, ' +
     'and dashed boxes L1, L2… round small things inside drawings (labels, but maybe an arrowhead or a tick).\n' +
     'For every mark listed below, write what it says as LaTeX, each under its own marker line, in this form:\n' +
-    '%%R 1\n<the row in LaTeX>\n%%R 2\n<…>\n%%L 1\n<the label in LaTeX>\n' +
+    '%%R 1\n<the row in LaTeX>\n%%R 2\n<…>\n%%L 1\n<the label in LaTeX>\n%%D 1\n<what the drawing is, see below>\n' +
+    'Drawings (D1, D2… beside them): if it is the graph of a function, write that function in plain calculator notation the app can plot, ' +
+    'like y = sin(x), y = x^2 - 1, y = exp(-x), y = 1/x, y = sqrt(x) (several curves: one per line). Take it from what is written next to it when something is ' +
+    '(f(x) = sin(x) written beside a wave: y = sin(x)), else from its shape. The app fits it to where and how big it was drawn, so give only the plain function. ' +
+    'Anything else (a Venn diagram, a figure, a sketch): NONE.\n' +
     'Rules:\n' +
     '- One line each: exactly what is written there, nothing from the rows around it.\n' +
     '- Maths in $…$; a row that is a formula with fractions or roots: $\\displaystyle …$. Read the maths carefully: indices (x_{1,2}), exponents, Greek letters (\\alpha, \\beta), \\pm, \\sqrt, \\frac.\n' +
