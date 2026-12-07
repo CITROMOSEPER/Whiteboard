@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- A video's title, 1080 × 1920, in the channel's design (the banner, the end card).
+     #hook:   over the opening time-lapse, on a transparent page (a band at the top, the drawing shows below)
+     #thumb:  the cover, over a still of the finished drawing (?bg=<image>)
+     Words come from the query: ?kicker=…&title=…&mark=…   (mark: the words under the highlighter stroke) -->
+<html><head><meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: transparent; }
+  body.thumb { background: #1c1c1e center / cover no-repeat; }
+  .band { position: absolute; left: 0; right: 0; top: 0; height: 760px;
+    background: linear-gradient(#1c1c1e 0, rgba(28,28,30,0.97) 62%, rgba(28,28,30,0.0) 100%); }
+  body.thumb .band { height: 900px; background: linear-gradient(#1c1c1e 0, rgba(28,28,30,0.96) 66%, rgba(28,28,30,0) 100%); }
+  body.thumb .band::after { content: ''; position: absolute; inset: 0;
+    background-image: radial-gradient(circle, rgba(255,255,255,0.13) 2.7px, transparent 3.8px); background-size: 50px 50px; background-position: 4px 0;
+    -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
+  .wrap { position: absolute; left: 0; right: 0; top: 190px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  body.thumb .wrap { top: 150px; }
+  .logo { width: 132px; height: 132px; margin-bottom: 34px; filter: drop-shadow(0 16px 26px rgba(0,0,0,0.55)); display: none; }
+  body.thumb .logo { display: block; }
+  .kicker { display: inline-flex; align-items: center; gap: 14px; padding: 14px 30px 14px 16px; border-radius: 999px; background: #1a6bff;
+    font: 700 38px/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; color: #fff; letter-spacing: 1.5px; text-transform: uppercase; box-shadow: 0 12px 30px rgba(26,107,255,0.35); }
+  .kicker i { width: 44px; height: 44px; border-radius: 50%; background: #fff; display: grid; place-items: center; }
+  .kicker i svg { width: 28px; height: 28px; fill: none; stroke: #1a6bff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  h1 { margin: 34px 0 0; font: 800 124px/1.0 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -4px; color: #fff; }
+  .mark { position: relative; display: inline-block; margin-top: 18px; font: 800 116px/1.05 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -3.5px; color: #fff; }
+  .mark svg { position: absolute; left: -36px; right: -36px; top: 22%; width: calc(100% + 72px); height: 76%; z-index: -1; overflow: visible; }
+  body.thumb h1 { font-size: 136px; }
+  body.thumb .mark { font-size: 128px; }
+  /* doodles round the title on the cover, as on the banner */
+  .doodles { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+  body.thumb .doodles { display: block; }
+  .ink { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+</style></head>
+<body>
+<div class="band"></div>
+<svg class="doodles" viewBox="0 0 1080 1920">
+  <path class="ink" d="M922 190 l22 46 50 7 -36 35 9 50 -45 -24 -45 24 9 -50 -36 -35 50 -7 z" stroke="#ffcc00" stroke-width="10"/>
+  <path class="ink" d="M70 260 C 110 170, 150 170, 172 214 C 194 258, 206 318, 232 340 C 258 362, 290 330, 302 288" stroke="#0a84ff" stroke-width="10"/>
+</svg>
+<div class="wrap">
+  <svg class="logo" viewBox="0 0 512 512"><defs><pattern id="pl" width="64" height="64" patternUnits="userSpaceOnUse"><circle cx="32" cy="32" r="4" fill="#fff" fill-opacity="0.16"/></pattern></defs>
+    <rect width="512" height="512" rx="114" fill="#1a6bff"/><rect width="512" height="512" rx="114" fill="url(#pl)"/>
+    <path d="M118 190 C136 290 156 352 184 352 C214 352 230 246 256 246 C282 246 298 352 328 352 C356 352 376 290 394 190" fill="none" stroke="#fff" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="394" cy="190" r="32" fill="#ff9500"/></svg>
+  <div class="kicker"><i><svg viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></i><span id="kicker"></span></div>
+  <h1 id="title"></h1>
+  <div class="mark"><svg viewBox="0 0 100 20" preserveAspectRatio="none"><path d="M2 12 C 30 9, 70 13, 98 9 L 98 17 C 70 20, 30 16, 2 19 Z" fill="#ffee00" fill-opacity="0.55"/></svg><span id="mark"></span></div>
+</div>
+<script>
+  const q = new URLSearchParams(location.search);
+  document.body.classList.toggle('thumb', location.hash === '#thumb');
+  if (q.get('bg')) document.body.style.backgroundImage = `url("${q.get('bg')}")`;
+  for (const k of ['kicker', 'title', 'mark']) document.getElementById(k).textContent = q.get(k) || '';
+</script>
+</body></html>

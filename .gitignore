@@ -1,5 +1,6 @@
 __pycache__/
-.claude/
+.claude/*
+!.claude/skills/
 Whiteboard gallery/
 Whiteboard stickers/
 .env/

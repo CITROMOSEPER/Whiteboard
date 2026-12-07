@@ -4,6 +4,8 @@
 
 Tutorials and an overview: **https://citromoseper.github.io/Whiteboard-site/**
 
+Short videos: [YouTube](https://www.youtube.com/@Whiteboard.citromoseper) · [Instagram](https://www.instagram.com/whiteboard.citromoseper/) · [TikTok](https://www.tiktok.com/@whiteboard.citromoseper)
+
 A fast, free whiteboard for pen, touch and mouse that runs in your browser. Nothing to download, no account. It borrows the best ideas from Procreate (shapes that snap clean, colours you drag into a shape to fill it) and wraps them in a calm, glass-style interface.
 
 **New:**

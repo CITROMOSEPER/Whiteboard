@@ -278,6 +278,7 @@ button { border: 0; background: none; padding: 0; cursor: pointer; }
 .credits { margin-top: 22px; text-align: center; font-size: 0.75rem; line-height: 1.5; color: var(--ink-2); user-select: text; -webkit-user-select: text; }
 .credits p { margin: 0; }
 .credit-links { margin-top: 6px !important; }
+.credit-links + .credit-links { margin-top: 2px !important; }      /* the socials, under Website · Privacy · GitHub */
 .credit-links a { color: var(--accent); text-decoration: none; }
 .credit-links a:hover { text-decoration: underline; }
 #app-version { font-variant-numeric: tabular-nums; opacity: 0.8; }
@@ -1462,8 +1463,9 @@ button.bp-acts:hover { color: var(--ink); }
     <!-- Credits and version. VERSION RULE (see CLAUDE.md): YYYY.MM.DD.NN, NN = that day's release count. -->
     <footer class="credits">
       <p>Nemes Dániel © 2026-now</p>
-      <p id="app-version">version: 2026.12.06.10.</p>
+      <p id="app-version">version: 2026.12.07.01.</p>
       <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a id="privacy-link" href="https://citromoseper.github.io/Whiteboard-site/privacy/" target="_blank" rel="noopener" data-i18n="privacy">Privacy</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a></p>
+      <p class="credit-links"><a href="https://www.youtube.com/@Whiteboard.citromoseper" target="_blank" rel="noopener">YouTube</a> · <a href="https://www.instagram.com/whiteboard.citromoseper/" target="_blank" rel="noopener">Instagram</a> · <a href="https://www.tiktok.com/@whiteboard.citromoseper" target="_blank" rel="noopener">TikTok</a></p>
     </footer>
   </div>
 </div>

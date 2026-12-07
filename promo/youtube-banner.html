@@ -1,0 +1,89 @@
+<!doctype html>
+<!-- YouTube channel banner, 2048 × 1152. Rendered to PNG with headless Chrome:
+     chrome --headless=new --hide-scrollbars --window-size=2048,1152 --screenshot=youtube-banner.png youtube-banner.html
+     Safe area (seen on every device): the middle 1235 × 338 (x 406–1641, y 407–745) holds the logo and name.
+     The band at the same height (y 407–745) is what desktops show; the rest only shows on TVs. -->
+<html><head><meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 2048px; height: 1152px; overflow: hidden; background: #1c1c1e; }
+  svg { display: block; }
+  .title { font: 700 150px "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -4px; fill: #ffffff; }
+  .tag { font: 500 40px "Segoe UI Variable Text", "Segoe UI", sans-serif; fill: #a1a1a6; letter-spacing: 0.2px; }
+  .hand { font-family: "Segoe Print", cursive; fill: #f2f2f7; }
+  .ink { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+</style></head>
+<body>
+<svg width="2048" height="1152" viewBox="0 0 2048 1152" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="dots" width="48" height="48" patternUnits="userSpaceOnUse" x="8" y="0">
+      <circle cx="24" cy="24" r="2.6" fill="#ffffff" fill-opacity="0.13"/>
+    </pattern>
+    <pattern id="ldots" width="64" height="64" patternUnits="userSpaceOnUse"><circle cx="32" cy="32" r="4" fill="#ffffff" fill-opacity="0.16"/></pattern>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#1a6bff" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#1a6bff" stop-opacity="0"/>
+    </radialGradient>
+    <marker id="tip" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M1 1 L8 5 L1 9" fill="none" stroke="#f2f2f7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#000" flood-opacity="0.45"/></filter>
+  </defs>
+
+  <!-- The board -->
+  <rect width="2048" height="1152" fill="#1c1c1e"/>
+  <rect width="2048" height="1152" fill="url(#dots)"/>
+  <ellipse cx="1024" cy="576" rx="760" ry="330" fill="url(#glow)"/>
+
+  <!-- Middle: the logo and the name (inside the safe area) -->
+  <g filter="url(#shadow)">
+    <g transform="translate(470 468) scale(0.4219)">
+      <rect width="512" height="512" rx="114" fill="#1a6bff"/>
+      <rect width="512" height="512" rx="114" fill="url(#ldots)"/>
+      <path d="M118 190 C136 290 156 352 184 352 C214 352 230 246 256 246 C282 246 298 352 328 352 C356 352 376 290 394 190" fill="none" stroke="#ffffff" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="394" cy="190" r="32" fill="#ff9500"/>
+    </g>
+  </g>
+  <text class="title" x="744" y="598">Whiteboard</text>
+  <text class="tag" x="751" y="668">Draw, sketch and think. Free, in your browser.</text>
+
+  <!-- Left of the name, at its height (desktop band): a wobbly circle snapping clean, and handwriting -->
+  <path class="ink" d="M196 438 C142 436 104 474 106 522 C108 572 150 602 200 600 C252 598 290 562 286 514 C282 470 246 444 204 446" stroke="#8e8e93" stroke-width="7" stroke-opacity="0.55" stroke-dasharray="1 0"/>
+  <circle cx="200" cy="520" r="84" class="ink" stroke="#ff9500" stroke-width="10"/>
+  <rect x="64" y="652" width="300" height="46" rx="10" fill="#ffee00" fill-opacity="0.32" transform="rotate(-2 214 675)"/>
+  <text class="hand" x="74" y="690" font-size="42">x² + y² = r²</text>
+
+  <!-- Right of the name, at its height: a textbook graph -->
+  <g transform="translate(1690 576)">
+    <path class="ink" d="M-20 0 H 300" stroke="#f2f2f7" stroke-width="4" stroke-opacity="0.8" marker-end="url(#tip)"/>
+    <path class="ink" d="M10 120 V -150" stroke="#f2f2f7" stroke-width="4" stroke-opacity="0.8" marker-end="url(#tip)"/>
+    <path class="ink" d="M10 0 C 40 -110, 80 -110, 100 -80 C 120 -50, 130 0, 150 40 C 170 80, 200 110, 230 80 C 250 60, 262 30, 272 0" stroke="#0a84ff" stroke-width="9"/>
+    <text class="hand" x="132" y="-118" font-size="32">y = sin x</text>
+  </g>
+
+  <!-- Above and below (TVs): more of a board in use -->
+  <path d="M1468 120 L1560 270 L1376 270 Z" fill="#34c759" fill-opacity="0.28" stroke="#34c759" stroke-width="9" stroke-linejoin="round"/>
+  <path class="ink" d="M560 150 l22 46 50 7 -36 35 9 50 -45 -24 -45 24 9 -50 -36 -35 50 -7 z" stroke="#ffcc00" stroke-width="8"/>
+  <path class="ink" d="M820 300 C 900 250, 1000 330, 1090 280" stroke="#af52de" stroke-width="8" stroke-dasharray="2 22"/>
+  <path class="ink" d="M200 860 C 300 800, 420 960, 540 880" stroke="#ff3b30" stroke-width="9" marker-end="url(#tip)"/>
+  <rect x="1500" y="840" width="300" height="180" rx="8" class="ink" stroke="#f2f2f7" stroke-width="6" stroke-opacity="0.7"/>
+  <text class="hand" x="1528" y="944" font-size="40" fill-opacity="0.85">notes ✓</text>
+
+  <!-- The dock, at the bottom -->
+  <g transform="translate(764 1000)">
+    <rect width="520" height="84" rx="30" fill="#2c2c2e" stroke="#ffffff" stroke-opacity="0.1"/>
+    <rect x="12" y="12" width="60" height="60" rx="16" fill="#0a84ff"/>
+    <path transform="translate(26 26) scale(1.33)" d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z M15 5l4 4" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    <g transform="translate(118 42)">
+      <circle cx="0" r="17" fill="#f2f2f7"/>
+      <circle cx="52" r="17" fill="#ff3b30"/>
+      <circle cx="104" r="17" fill="#ff9500"/>
+      <circle cx="156" r="17" fill="#ffcc00"/>
+      <circle cx="208" r="17" fill="#34c759"/>
+      <circle cx="260" r="17" fill="#007aff"/>
+      <circle cx="312" r="17" fill="#af52de"/>
+      <circle cx="372" r="17" fill="#ff2d55"/>
+      <circle cx="372" r="23" fill="none" stroke="#0a84ff" stroke-width="3.5"/>
+    </g>
+  </g>
+</svg>
+</body></html>
