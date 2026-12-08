@@ -35,8 +35,9 @@ html { --top: %dpx !important; --bottom: %dpx !important; }
 
 
 class Stage:
-    def __init__(self, out_dir, extra_css=''):
+    def __init__(self, out_dir, extra_css='', init=''):
         self.extra_css = extra_css
+        self.extra_init = init        # more script to run before the app loads (e.g. take away the file dialogs)
         self.out = Path(out_dir); self.out.mkdir(parents=True, exist_ok=True)
         self.frames = []          # (timestamp, filename)
         self.marks = {}           # name -> timestamp
@@ -50,7 +51,7 @@ class Stage:
         self.browser = await self.pw.chromium.launch(channel='chrome', headless=True, args=['--force-color-profile=srgb', '--hide-scrollbars', f'--force-device-scale-factor={DSF}'])   # (without it, headless screencast frames come at CSS size)
         self.ctx = await self.browser.new_context(viewport={'width': W, 'height': H}, device_scale_factor=DSF, has_touch=True, is_mobile=True,
                                                   color_scheme='dark', locale='en-US', reduced_motion='no-preference')
-        await self.ctx.add_init_script(INIT)
+        await self.ctx.add_init_script(INIT + self.extra_init)
         self.page = await self.ctx.new_page()
         self.cdp = await self.ctx.new_cdp_session(self.page)
         for _ in range(50):
@@ -143,7 +144,10 @@ class Stage:
             await asyncio.sleep(delay)
 
     async def center(self, sel):
-        r = await self.page.evaluate("s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }", sel)
+        r = await self.page.evaluate("s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }", sel)
+        if r is None:
+            await self.page.screenshot(path=str(self.out / 'missing.png'))
+            raise SystemExit('not on the page: ' + sel + '  (see build/missing.png)')
         return r
 
     async def rect(self, sel):

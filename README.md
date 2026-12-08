@@ -9,6 +9,7 @@ Short videos: [YouTube](https://www.youtube.com/@Whiteboard.citromoseper) · [In
 A fast, free whiteboard for pen, touch and mouse that runs in your browser. Nothing to download, no account. It borrows the best ideas from Procreate (shapes that snap clean, colours you drag into a shape to fill it) and wraps them in a calm, glass-style interface.
 
 **New:**
+- **Calmer pen.** A stylus or finger shows no pointer at all, anywhere in the app (the mouse still does). **Lock zoom** in the zoom menu keeps the zoom where it is. Writing no longer sets off double-tap select, a blob of ink (a junction dot) is never scratched out or turned into a shape, and a resting palm no longer undoes. See [Moving around](#moving-around).
 - **LaTeX export.** A sheet becomes a LaTeX document, one to one: your writing typeset where you wrote it and as big, graphs redrawn like a textbook's (straight axes, the exact curve of the function written beside them), circles as circles, pictures as themselves, colours kept. The compiled pages show beside the sheet's, and only changed pages are read again. See [LaTeX](#latex).
 - **Pages you can rearrange.** Every page of a sheet has a handle: drag it to move the page with everything on it, or delete it, or add a page above or below. A button beside undo locks sideways scrolling, for a calmer, PDF-like feel. See [Sheets and PDFs](#sheets-and-pdfs).
 - **Copy and paste.** Ctrl C puts a picture of the selection on the clipboard for any other app, and pasting it back into Whiteboard gives the objects themselves. Double-tap an empty spot to paste there. See [Selecting and changing things](#selecting-and-changing-things).
@@ -57,7 +58,7 @@ The dock at the bottom holds the tools and colours; the panel on the left sets t
 - **Snap to a shape.** Hold still for a moment at the end of a stroke and it becomes a clean line, circle, ellipse, triangle, square, rectangle or polygon. Keep holding to turn and resize it; put **another finger** down (or hold **Shift**) to snap its angle to 45° steps. A snapped shape is a [vector line](#vector-lines) you can reshape point by point afterwards.
 - **Fill a shape.** Drag a colour out of the dock and drop it inside a closed shape. A dashed outline counts as closed too. Fills work the same at any zoom.
 - **Recolour.** Drop a colour from the dock onto a line, a text or a fill to change its colour (a dashed line stays dashed).
-- **Scratch out.** Scribble back and forth over something, like crossing out a mistake on paper, then **hold the pen still** for a moment (half a second; change it in **Settings → Hold to scratch out**): it is deleted, and **Undo** appears at the bottom. Without the pause the scribble simply stays as ink, so shading with quick back-and-forth strokes is safe. A few passes are enough, and a big closed shape can be scratched out over its middle, without touching its outline. Turn it off in **Settings → Scratch out to delete**.
+- **Scratch out.** Scribble back and forth over something, like crossing out a mistake on paper, then **hold the pen still** for a moment (half a second; change it in **Settings → Hold to scratch out**): it is deleted, and **Undo** appears at the bottom. Without the pause the scribble simply stays as ink, so shading with quick back-and-forth strokes is safe. The pen has to come to a real rest, and there has to be something under the scribble to scratch out; a small blob of ink (a junction dot in a circuit, a filled-in full stop) is always kept as ink. A few passes are enough, and a big closed shape can be scratched out over its middle, without touching its outline. Turn it off in **Settings → Scratch out to delete**.
 - **Any colour.** The last swatch opens a colour mixer (also HEX, RGB and HSL), with a pipette that picks colours from the board.
 - **Ink that suits the board.** When the board turns from light to dark (the theme, or **Settings → Canvas colour**), black ink turns white so it stays readable, and white ink turns black when it goes back. Coloured ink stays as it is. **Undo** changes it back. (On a live board the ink stays as it is, since everyone has their own board colour.)
 - **Stylus.** The eraser end of a stylus erases. In **Settings → Draw with finger**, turn finger drawing off to draw only with the pen; one finger then moves the board.
@@ -74,7 +75,7 @@ Choose the select tool (the arrow), then tap something, or drag a loop around se
 
 **Without switching tools:** with the pen or highlighter, press and keep still for a moment (1 second; change it in **Settings → Select delay**, or turn it off with **Settings → Press and hold to select**). A lasso starts: draw round what to select. A little wander while you wait is fine, and any ink it left is removed when the lasso starts. The select tool stays chosen while something is selected, and the pen comes back as soon as nothing is (tap an empty spot).
 
-**Or double-tap it:** with the pen or highlighter, double-tap something to select it (keep the pen down after the second tap to drag it straight away). The dot the first tap left is removed. A **group** is picked by double-tapping anywhere within it, even an empty spot between its lines (with the select tool too). Turn it off with **Settings → Double-tap to select**.
+**Or double-tap it:** with the pen or highlighter, double-tap something to select it (keep the pen down after the second tap to drag it straight away). The two taps have to be quick, on the same spot, and come after a short pause, so the short strokes of handwriting never pick anything. The dot the first tap left is removed. A **group** is picked by double-tapping anywhere within it, even an empty spot between its lines (with the select tool too). Turn it off with **Settings → Double-tap to select**.
 
 **Double-tap an empty spot to paste** what you copied in Whiteboard, right there (with the pen, highlighter, select or hand tool). So that writing can't set it off (the dots of a colon or an ü), both taps have to be quick and still, at the same spot, with no ink close by; the dots they leave are removed.
 
@@ -89,7 +90,7 @@ Choose the select tool (the arrow), then tap something, or drag a loop around se
 - **Vectorize:** with lines selected, **Vectorize** in the style bar turns hand-drawn lines into [vector lines](#vector-lines). Each becomes what it would have snapped to had you held still at the end of it (a clean circle, rectangle, line, smoothed curve, and so on), left where it is. When they all are vector lines already, the same button reads **Unvectorize** and makes them plain lines again; vectorizing such a line again recognizes its shape afresh, the same way.
 - **Let go:** tap or click an empty spot and everything is deselected, whatever tool is chosen (also when one finger moves the board).
 
-Everything can be undone: the arrows at the top right, or tap with **two fingers** to undo and **three fingers** to redo.
+Everything can be undone: the arrows at the top right, or tap with **two fingers** to undo and **three fingers** to redo. The fingers have to be clearly apart, about the same size, set down and lifted together, with nothing else (a resting palm, the pen) on or near the screen just before, so a palm doesn't undo anything.
 
 ### Vector lines
 
@@ -227,6 +228,8 @@ Stickers are drawings you reuse: a logo, a symbol, a labelled diagram.
 
 - **Pan:** drag with two fingers, scroll with a trackpad or mouse wheel, hold **Space** and drag, use the hand tool, or drag with the middle mouse button.
 - **Zoom:** pinch, or **Ctrl** + scroll. The zoom button at the top right has zoom in, zoom out, actual size and **fit to content**.
+- **Lock zoom** (in the same menu) keeps the zoom where it is, so a long writing session doesn't creep ever closer: pinching only moves the board and the wheel scrolls. A padlock shows beside the percentage; choose it again to unlock.
+- **Pointer:** with a stylus or a finger there is no pointer on screen (the tip itself shows where you are); move the mouse and it comes back.
 - **Background:** **Settings → Canvas** picks plain, dots, lined (like ruled paper) or grid. It shows on sheets too.
 
 ---

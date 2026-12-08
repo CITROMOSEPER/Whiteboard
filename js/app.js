@@ -9,6 +9,15 @@
 
   const root = document.documentElement;
   const board = $('#board'), canvas = $('#canvas'), cursorEl = $('#brush-cursor');
+  /* The pointer is shown only for a mouse. A stylus (hovering or touching) or a finger hides it
+     everywhere in the app: its tip already shows where it is, and a pointer that jumps about or
+     turns into a hand next to it only gets in the way. Moving the mouse brings it back. */
+  for (const ev of ['pointerdown', 'pointermove', 'pointerover']) {
+    window.addEventListener(ev, (e) => {
+      if (e.pointerType === 'mouse') { if (ev === 'pointerdown' || e.movementX || e.movementY) root.classList.remove('no-cursor'); }
+      else if (e.pointerType) root.classList.add('no-cursor');
+    }, { capture: true, passive: true });
+  }
   const ctx = canvas.getContext('2d', { desynchronized: true });
   const base = document.createElement('canvas'), bctx = base.getContext('2d');
   const scratch = document.createElement('canvas'), sctx = scratch.getContext('2d');   // compositing space for the fill animation
@@ -990,13 +999,29 @@
       cx0: (W / 2 - view.x) / view.zoom, cy0: (H / 2 - view.y) / view.zoom, cx1: cx, cy1: cy };
     requestFrame();
   }
+  /* Zoom lock (the zoom menu): the zoom stays where it is. Pinching only moves the board, the wheel
+     scrolls, and zoom in, zoom out, actual size and fit are off until it is unlocked. */
+  const zoomLocked = () => !!settings.zoomLock;
+  function setZoomLock(on) {
+    settings.zoomLock = !!on; saveSettings(); syncZoomLock();
+  }
+  function syncZoomLock() {
+    const on = zoomLocked();
+    $('#btn-zoom').classList.toggle('locked', on);
+    for (const m of document.querySelectorAll('#zoom-menu [data-act]')) {
+      if (m.dataset.act === 'zoom-lock') m.setAttribute('aria-checked', String(on));
+      else m.disabled = on;
+    }
+  }
   function zoomAt(sx, sy, zoom) {
+    if (zoomLocked()) return;
     zoom = clamp(zoom, ZOOM_MIN, ZOOM_MAX);
     const k = zoom / view.zoom;
     view.x = sx - (sx - view.x) * k; view.y = sy - (sy - view.y) * k; view.zoom = zoom;
     invalidateView();
   }
   function zoomStep(factor) {
+    if (zoomLocked()) return;
     const target = motion && motion.type === 'spring' ? motion.z1 : view.zoom;
     animateView((W / 2 - view.x) / view.zoom, (H / 2 - view.y) / view.zoom, target * factor);
   }
@@ -1051,8 +1076,9 @@
       points: [x, y], smooth: sm > 0, closed: false,
       tau: sm * 140, sx: x, sy: y, tx: x, ty: y,
       hold: { x: e.clientX, y: e.clientY, t: now, tol: e.pointerType === 'mouse' ? 3 : 7 },
+      rest: { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: now, path: 0 },   // where the pen last came to rest (see checkScratch)
       snapped: false, morph: null, final: null,
-      still: true, cx0: e.clientX, cy0: e.clientY,
+      still: true, cx0: e.clientX, cy0: e.clientY, trav: 0, tvx: e.clientX, tvy: e.clientY,
     };
     if (hl) live.onHier = !!hierAt(e.clientX, e.clientY);
     WB.buddy.inking(true);
@@ -1065,7 +1091,11 @@
 
   function addPoint(cx, cy, pressure) {
     const L = live, h = L.hold;
-    if (L.still && hyp(cx - L.cx0, cy - L.cy0) > Math.max(10, h.tol * 3)) L.still = false;   // it moved away: a stroke, not a press to select (a little wander while waiting is fine; its ink goes when the lasso starts)
+    if (L.still && hyp(cx - L.cx0, cy - L.cy0) > Math.max(10, h.tol * 3)) L.still = false;
+    // Nor is ink scribbled round and round on the spot (a blob, a junction dot): count how far the
+    // pen travels, in steps of a few pixels so the jitter of a hand holding still adds nothing.
+    const tv = hyp(cx - L.tvx, cy - L.tvy);
+    if (tv > 3) { L.trav += tv; L.tvx = cx; L.tvy = cy; if (L.trav > 40) L.still = false; }   // it moved away: a stroke, not a press to select (a little wander while waiting is fine; its ink goes when the lasso starts)
     if (L.press && pressure > 0) L.tp += (pressure - L.tp) * 0.6;   // a little smoothing: raw pressure jitters
     const x = (cx - view.x) / view.zoom, y = (cy - view.y) / view.zoom;
     if (L.snapped) {
@@ -1085,6 +1115,11 @@
       return;
     }
     if (hyp(cx - h.x, cy - h.y) > h.tol) { h.x = cx; h.y = cy; h.t = performance.now(); }
+    // Resting, for scratching out: not just staying near one spot (a small blob scribbled on the
+    // spot does that) but hardly moving at all, so the way the pen travels counts too.
+    const r = L.rest;
+    r.path += hyp(cx - r.lx, cy - r.ly); r.lx = cx; r.ly = cy;
+    if (hyp(cx - r.x, cy - r.y) > h.tol || r.path > h.tol * 2) { r.x = cx; r.y = cy; r.t = performance.now(); r.path = 0; }
     L.tx = x; L.ty = y;
     if (L.tau > 0) return;                    // smoothing on: the frame loop pulls the stroke toward the pointer
     const p = L.points, n = p.length;
@@ -1133,6 +1168,12 @@
     for (let i = 2; i < p.length; i += 2) len += hyp(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
     if (len * view.zoom < 24) return false;
     if (L.still && settings.holdSelect && L.tool !== 'eraser') return false;   // a wobble on the spot while pressing to select: the lasso comes, not a shape
+    {                                                     // a blob (ink gone round and round in a spot a few pen widths across) is not a shape
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); }
+      const size = Math.max(x1 - x0, y1 - y0);
+      if (len > size * 4 && (size * view.zoom < 20 || size < L.width * 5)) return false;
+    }
     if (L.tau > 0 && L.press) L.press.push(L.tp);
     const res = WB.recognize(p);
     if (!res) { if (L.tau > 0) { p.length -= 2; if (L.press) L.press.length--; } return false; }
@@ -1209,9 +1250,10 @@
     if (L && lastDown && lastDown.type === L.ptype) {
       const p = L.points, z = view.zoom;
       let far = hyp(L.tx - p[0], L.ty - p[1]) * z;               // (with smoothing, the points lag behind the pen)
-      for (let i = 0; i < p.length && far < 6; i += 2) far = Math.max(far, hyp(p[i] - p[0], p[i + 1] - p[1]) * z);
-      if (far >= 6 || performance.now() - L.t0 > 300 || L.snapped) lastDown = null;
+      for (let i = 0; i < p.length && far < 4; i += 2) far = Math.max(far, hyp(p[i] - p[0], p[i + 1] - p[1]) * z);
+      if (far >= 4 || performance.now() - L.t0 > 250 || L.snapped) lastDown = null;
     }
+    if (L) inkEndAt = performance.now();
     if (cancel || !L) return updateChrome();
     if (L.deselect && performance.now() - L.t0 < 350) {          // the tap that deselected: not a dot
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -1320,12 +1362,12 @@
   function checkScratch() {
     const L = live;
     if (!L || mode !== 'draw' || L.snapped || L.tool !== 'pen' || L.hl || !settings.scratch) return;
-    const wait = scratchMs(), el = performance.now() - L.hold.t;
+    const wait = scratchMs(), el = performance.now() - L.rest.t;
     if (el < wait - 4) return scheduleScratch(wait - el);
-    if (!L.still && L.scratchTried !== L.hold.t) {          // (the same scribble held on is not checked again)
-      L.scratchTried = L.hold.t;
+    if (!L.still && L.scratchTried !== L.rest.t) {          // (the same scribble held on is not checked again)
+      L.scratchTried = L.rest.t;
       const pts = L.tau > 0 ? L.points.concat(L.tx, L.ty) : L.points;
-      if (scratchOut({ points: pts, width: L.width }, L.hold.t - L.t0)) return endStroke(true);
+      if (scratchOut({ points: pts, width: L.width }, L.rest.t - L.t0)) return endStroke(true);
     }
     scheduleScratch(wait);
   }
@@ -1350,7 +1392,9 @@
       if (i) len += hyp(x - p[2 * i - 2], y - p[2 * i - 1]);
     }
     const size = Math.max(x1 - x0, y1 - y0);
-    if (size * view.zoom < 10 || len < size * 2) return false;
+    // A blob (a junction dot, a filled-in full stop) is ink packed into a spot a few pen widths
+    // across: that is drawing, never crossing out, whatever lies under it.
+    if (size * view.zoom < 20 || size < s.width * 5 || len < size * 2) return false;
     // Sharp reversals, counted along the path resampled at an even spacing (so jitter doesn't count).
     const R = WB.resampleFlat(p, Math.min(400, Math.max(24, Math.round(len * view.zoom / 4))));
     let turns = 0, lastTurn = -9;
@@ -3129,7 +3173,7 @@
       Object.assign(pinch, { d, cx, cy, t: now });                        // a glitch: re-anchor, don't move or zoom
       return;
     }
-    const ratio = d > PINCH_MIN && pinch.d > PINCH_MIN ? clamp(d / pinch.d, 0.82, 1.22) : 1;
+    const ratio = d > PINCH_MIN && pinch.d > PINCH_MIN && !zoomLocked() ? clamp(d / pinch.d, 0.82, 1.22) : 1;
     const zoom = clamp(view.zoom * ratio, ZOOM_MIN, ZOOM_MAX), k = zoom / view.zoom;
     view.x = cx - (pinch.cx - view.x) * k; view.y = cy - (pinch.cy - view.y) * k; view.zoom = zoom;
     Object.assign(pinch, { d, cx, cy, t: now });
@@ -3140,16 +3184,23 @@
      distinct, steady fingers: set down together (within TAP_TOGETHER ms), apart from each other
      (at least TAP_APART px), none moving, lifted quickly, and no other contact joining in. A palm
      landing first, which the screen sees as several touches close together, never undoes anything.
-     (Contact sizes are not used: screens report them so differently that a finger can look as big
-     as a palm.) */
-  const TAP_TOGETHER = 150, TAP_APART = 36;   // ms, px
+     A palm also gives itself away by when it comes and goes, so on top of that: the hand was off
+     the screen just before (no contact still resting, no pen for a second), the fingers lift
+     together (within TAP_TOGETHER ms) and lie within a hand's span of each other, and they are
+     about the same size. (Sizes are only compared with each other, never with a fixed size:
+     screens report them so differently that a finger can look as big as a palm.) */
+  const TAP_TOGETHER = 120, TAP_APART = 40, TAP_SPAN = 280;   // ms, px, px
+  const resting = new Set();   // every touch on the board now, counted or not (a palm ignored while the pen wrote included)
   function tapCounts(t, now) {
     const n = t.downs.length;
-    if (t.moved || now - t.t >= 350 || (n !== 2 && n !== 3) || t.max !== n) return 0;
-    if (t.downs[n - 1].t - t.downs[0].t > TAP_TOGETHER) return 0;
+    if (t.moved || t.dirty || now - t.t >= 320 || (n !== 2 && n !== 3) || t.max !== n || t.all !== n || t.ups.length !== n) return 0;
+    if (t.downs[n - 1].t - t.downs[0].t > TAP_TOGETHER || t.ups[n - 1] - t.ups[0] > TAP_TOGETHER) return 0;
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-      if (hyp(t.downs[i].x - t.downs[j].x, t.downs[i].y - t.downs[j].y) < TAP_APART) return 0;
+      const d = hyp(t.downs[i].x - t.downs[j].x, t.downs[i].y - t.downs[j].y);
+      if (d < TAP_APART || d > TAP_SPAN) return 0;
     }
+    const sizes = t.downs.map((d) => d.size).filter((s) => s > 1);
+    if (sizes.length === n && Math.max(...sizes) > 2.2 * Math.min(...sizes)) return 0;
     return n;
   }
 
@@ -3161,6 +3212,14 @@
   let laserId = null;
   let tap = null, penDown = false, lastPen = -1e9, spaceHeld = false, cursorPos = null;
 
+  // Every touch, whatever becomes of it (see tapCounts).
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    if (e.isPrimary) resting.clear();          // the first contact of a fresh touch: nothing else is down (and none can be left over)
+    resting.add(e.pointerId);
+    if (tap) tap.all = Math.max(tap.all, resting.size);
+  }, true);
+  for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, (e) => { if (e.pointerType === 'touch') resting.delete(e.pointerId); }, true);
   canvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button === 2) return;
     e.preventDefault();
@@ -3215,9 +3274,10 @@
       if (penDown || now - lastPen < 400) return;
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
       const n = touches.size;
-      const down = { x: e.clientX, y: e.clientY, t: now };
+      const down = { x: e.clientX, y: e.clientY, t: now, size: Math.max(e.width || 0, e.height || 0) };
       if (n === 1) {
-        tap = { t: now, max: 1, moved: false, downs: [down] };
+        // dirty: something else was already on the screen (a resting palm), or the pen was just in use.
+        tap = { t: now, max: 1, all: resting.size, moved: false, dirty: resting.size > 1 || now - lastPen < 1000, downs: [down], ups: [] };
         if (tripleEnter(e, now)) return;
         if (doubleOnText(e, now)) return;
         if (tools.tool === 'laser' || (settings.fingerDraw && tools.tool !== 'hand')) beginTool(e, tools.tool);
@@ -3255,10 +3315,12 @@
      holding, see "Press and hold to select"): the select tool comes up, and the pen comes back
      once nothing is selected. The second press can go straight on to drag what it picked.
      Returns true when this press is the second of such a pair (editing starts on release). */
-  let lastDown = null, textClosed = false;
+  let lastDown = null, textClosed = false, inkEndAt = -1e9;
   function doubleOnText(e, now) {
     const p = lastDown;
-    lastDown = { t: now, x: e.clientX, y: e.clientY, type: e.pointerType };
+    // quiet: no stroke ended just before this press. Writing (a letter of short strokes all
+    // starting from one point) never has that pause, a deliberate double tap does.
+    lastDown = { t: now, x: e.clientX, y: e.clientY, type: e.pointerType, quiet: now - inkEndAt > 600 };
     if (!p || now - p.t > 420 || p.type !== e.pointerType || hyp(e.clientX - p.x, e.clientY - p.y) > 26) return false;
     // The first click of the pair may have left a dot (pen) or a dab (eraser): that is not part of the board.
     const a = undoStack[undoStack.length - 1], s0 = a && a.type === 'add' && a.stroke;
@@ -3269,7 +3331,9 @@
     }
     const txt = textUnder(e.clientX, e.clientY), graph = !txt && plotUnder(e.clientX, e.clientY);   // a graph opens for exploring instead
     const flipped = e.pointerType === 'pen' && (e.button === 5 || (e.buttons & 32));
-    const pick = !txt && !graph && settings.doubleSelect && !flipped && (e.pointerType !== 'touch' || settings.fingerDraw) && (tools.tool === 'pen' || tools.tool === 'highlighter') && pickAt(e.clientX, e.clientY, dot);
+    // Picking is stricter than opening a text: a quiet first tap, and a quick second one on almost the same spot.
+    const tight = p.quiet && now - p.t < 380 && hyp(e.clientX - p.x, e.clientY - p.y) < (e.pointerType === 'touch' ? 22 : 12);
+    const pick = !txt && !graph && tight && settings.doubleSelect && !flipped && (e.pointerType !== 'touch' || settings.fingerDraw) && (tools.tool === 'pen' || tools.tool === 'highlighter') && pickAt(e.clientX, e.clientY, dot);
     if (!txt && !graph && !pick) {
       if (pasteable(e, p, dot)) pasteTap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: now, dot, n: undoStack.length };
       return false;
@@ -3367,7 +3431,7 @@
       if (!t) return;
       t.x = e.clientX; t.y = e.clientY;
       if (tools.tool === 'laser' && touches.size === 1) laserAt(e.clientX, e.clientY);
-      if (tap && hyp(t.x - t.sx, t.y - t.sy) > 10) tap.moved = true;
+      if (tap && hyp(t.x - t.sx, t.y - t.sy) > 8) tap.moved = true;
     } else {
       if (e.pointerType === 'pen') lastPen = performance.now();
       cursorPos = { x: e.clientX, y: e.clientY };
@@ -3420,6 +3484,7 @@
     }
     const isTouch = e.pointerType === 'touch';
     if (isTouch && !touches.delete(e.pointerId)) return;
+    if (isTouch && tap) tap.ups.push(now);
     if (isTouch && touches.size === 0) laserOff();
 
     if (mode === 'draw' && live && e.pointerId === live.id) endStroke(cancel);
@@ -3478,7 +3543,8 @@
       plotViewChanged();
       return;
     }
-    if (e.ctrlKey || e.metaKey || notched) zoomAt(e.clientX, e.clientY, view.zoom * Math.exp(-dy * (notched ? 0.0016 : 0.01)));
+    if ((e.ctrlKey || e.metaKey || notched) && !zoomLocked()) zoomAt(e.clientX, e.clientY, view.zoom * Math.exp(-dy * (notched ? 0.0016 : 0.01)));
+    else if (e.ctrlKey || e.metaKey) return;                  // a locked zoom: a pinch on the trackpad does nothing
     else { view.x -= dx; view.y -= dy; invalidateView(); }
   }, { passive: false });
   window.addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
@@ -4937,14 +5003,15 @@
     paste: pasteButton,
     'zoom-in': () => zoomStep(1.5),
     'zoom-out': () => zoomStep(1 / 1.5),
-    'zoom-100': () => animateView((W / 2 - view.x) / view.zoom, (H / 2 - view.y) / view.zoom, 1),
-    'zoom-fit': () => fitView(),
+    'zoom-100': () => { if (!zoomLocked()) animateView((W / 2 - view.x) / view.zoom, (H / 2 - view.y) / view.zoom, 1); },
+    'zoom-fit': () => { if (!zoomLocked()) fitView(); },
+    'zoom-lock': () => setZoomLock(!zoomLocked()),
   };
   $$('.menu').forEach((m) => m.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
     if (edit) commitText();
-    if (!b.dataset.act.startsWith('zoom-') || b.dataset.act === 'zoom-fit' || b.dataset.act === 'zoom-100') closePopovers();
+    if (!b.dataset.act.startsWith('zoom-') || b.dataset.act === 'zoom-fit' || b.dataset.act === 'zoom-100' || b.dataset.act === 'zoom-lock') closePopovers();
     ACTIONS[b.dataset.act]();
   }));
   $('#btn-undo').addEventListener('click', undo);
@@ -5385,6 +5452,7 @@
     return sync;
   }
   const saveSettings = () => store.set('wb.settings', settings);
+  syncZoomLock();
 
   /* ---- Docked panels ------------------------------------------------------
      The dock (tools and colours) and the pen's sliders can be dragged by their body (anywhere that

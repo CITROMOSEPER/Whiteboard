@@ -83,9 +83,12 @@ The pipeline is in `promo/` (see `promo/README.md`), with video 1 as the working
 ## Planned videos (the user's list)
 
 1. Your first drawing: the basics (done, published 2026-12-07).
-2. Stickers (their own video).
-3. The laser pointer together with live sharing.
-4. Later: gestures, double taps and the like (snapping shapes, drag-a-colour fill, scratch-out, hold to select, pinch...).
+2. Saving and opening: the gallery in detail, Save as… / Open from… (`promo/video2/`, made 2026-12-08). It starts from video 1's house. Exports and cloud sync are left for later videos.
+3. Exports (their own video).
+4. Cloud sync (their own video).
+5. Stickers (their own video).
+6. The laser pointer together with live sharing.
+7. Later: gestures, double taps and the like (snapping shapes, drag-a-colour fill, scratch-out, hold to select, pinch...).
 
 ## Lessons from video 1 (already handled in the code; keep them)
 

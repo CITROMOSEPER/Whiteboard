@@ -19,6 +19,17 @@ python make.py            # out/first-drawing.mp4 and out/thumbnail.png
 python endcard_check.py   # checks that the end card's QR code reads (ZXing)
 ```
 
+## Making video 2 ("But how do I save this?")
+
+Saving and opening: the gallery in detail (save, folders, colours, dragging boards in, the ⋯ menu, backups, choosing where a new board goes, switching boards), then Save as… and Open from…. It starts from video 1's house, drawn before the recording starts. The recording behaves like a phone: no folder or file dialogs, so the gallery lives in the browser and Save as… goes to Downloads.
+
+```powershell
+cd promo/video2
+python record.py          # about 50 s
+python make.py            # out/saving-gallery.mp4 and out/thumbnail.png
+python endcard_check.py
+```
+
 ## How it works
 
 - `lib/stage.py`: the app in headless Chrome at 432 × 768 CSS px × 2.5. Its top bar and dock are pulled inside the area the platforms leave uncovered. Input is real touch events, so no cursor is ever drawn. Frames come from Chrome's screencast with their timestamps.

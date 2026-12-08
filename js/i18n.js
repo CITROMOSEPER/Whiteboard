@@ -1182,6 +1182,10 @@
     hi: ['दो बार टैप करके चुनें', 'पेन या हाइलाइटर से किसी चीज़ पर दो बार टैप करके उसे चुनें। पहले टैप से बना बिंदु हट जाता है।'],
   };
   for (const l in DBLSEL) { const [a, b] = DBLSEL[l]; Object.assign(D[l], { doubleSelect: a, doubleSelectNote: b }); }
+  const ZLOCK = { en: 'Lock zoom', hu: 'Nagyítás rögzítése', de: 'Zoom sperren', fr: 'Verrouiller le zoom', it: 'Blocca lo zoom', es: 'Bloquear el zoom',
+    pt: 'Bloquear o zoom', ru: 'Зафиксировать масштаб', uk: 'Зафіксувати масштаб', tr: 'Yakınlaştırmayı kilitle', zh: '锁定缩放', ja: 'ズームを固定',
+    ar: 'قفل التكبير', hi: 'ज़ूम लॉक करें' };
+  for (const l in ZLOCK) if (D[l]) D[l].zLock = ZLOCK[l];
   Object.assign(D.en, { plotEditNote: 'One per line, e.g. f(x) = sin(x) or y = x^2 − 1. While exploring, drag to move around and scroll or pinch to zoom. Tap a dot on a curve to see its coordinates.' });
   Object.assign(D.hu, { plotEditNote: 'Soronként egy, pl. f(x) = sin(x) vagy y = x^2 − 1. Felfedezés közben húzással mozoghatsz, görgetéssel vagy csippentéssel nagyíthatsz. Egy görbe pontjára koppintva látod a koordinátáit.' });
 
