@@ -226,8 +226,9 @@ Stickers are drawings you reuse: a logo, a symbol, a labelled diagram.
 
 ## Moving around
 
-- **Pan:** drag with two fingers, scroll with a trackpad or mouse wheel, hold **Space** and drag, use the hand tool, or drag with the middle mouse button.
-- **Zoom:** pinch, or **Ctrl** + scroll. The zoom button at the top right has zoom in, zoom out, actual size and **fit to content**.
+- **Pan:** drag with two fingers, scroll with a trackpad, hold **Space** and drag, use the hand tool, or drag with the middle mouse button. With a mouse wheel, **Shift** + scroll moves up and down and **Ctrl** + scroll side to side; on a sheet with sideways scrolling locked, the wheel on its own scrolls up and down.
+- **One direction only:** while one finger moves the board (finger drawing off, or the hand tool), rest a second finger on the screen and the board moves only across or only up and down, whichever you had dragged further. Lift it to move freely again.
+- **Zoom:** pinch, the mouse wheel, or **Ctrl** + scroll on a trackpad. The zoom button at the top right has zoom in, zoom out, actual size and **fit to content**.
 - **Lock zoom** (in the same menu) keeps the zoom where it is, so a long writing session doesn't creep ever closer: pinching only moves the board and the wheel scrolls. A padlock shows beside the percentage; choose it again to unlock.
 - **Pointer:** with a stylus or a finger there is no pointer on screen (the tip itself shows where you are); move the mouse and it comes back.
 - **Background:** **Settings → Canvas** picks plain, dots, lined (like ruled paper) or grid. It shows on sheets too.
@@ -419,3 +420,5 @@ Then share a board and ask Claude what's on it. The skill needs Python with Play
 Made by Nemes Dániel. The app is open source under the [MIT License](LICENSE). The one piece of third-party code it contains, pdf.js (for reading PDFs), is credited in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 Issues and suggestions are welcome on GitHub.
+
+To pass the app on, press **Invite others** at the bottom of **Settings**: a big QR code to the app, to scan with another phone's camera, and the link to copy.

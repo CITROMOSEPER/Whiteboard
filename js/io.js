@@ -449,6 +449,28 @@
     WB.paint(g, flat);
     return { tool: 'image', x: F.x, y: F.y, w: F.w, h: F.h, rot: F.rot || 0, opacity: boxed ? s.opacity : 1, src: cv.toDataURL('image/png'), width: 0 };
   };
+  /* A contrast edge for an object: the object grown by `r` units all round, in `color`, as a picture
+     with the same place on the board. Laid just beneath it, black ink gets a thin white edge (and
+     white ink a black one), so it shows on any background. Works the same in every format. */
+  WB.haloOf = function (s, color, r) {
+    const fb = WB.fullBounds(s), m = r + 3;
+    const x = fb.x0 - m, y = fb.y0 - m, w = fb.x1 - fb.x0 + 2 * m, h = fb.y1 - fb.y0 + 2 * m;
+    const q = Math.min(4, 4000 / Math.max(w, h, 1e-6));
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.ceil(w * q)); cv.height = Math.max(1, Math.ceil(h * q));
+    const g = cv.getContext('2d');
+    const o = { ...s, color, opacity: 1 };
+    delete o.hier; delete o.on; delete o._t; delete o._b; delete o._fb; delete o._path; delete o._opath;
+    for (let i = 0; i < 16; i++) {
+      const a = (i * Math.PI) / 8;
+      g.setTransform(q, 0, 0, q, (r * Math.cos(a) - x) * q, (r * Math.sin(a) - y) * q);
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      WB.paint(g, o);
+    }
+    const out = { tool: 'image', x, y, w, h, rot: 0, opacity: s.opacity == null ? 1 : s.opacity, src: cv.toDataURL('image/png'), width: 0 };
+    if (s.on) out.on = s.on;
+    return out;
+  };
   const flatten = (strokes, erased) => { const groups = WB.hierGroups(strokes); return strokes.flatMap((s) => {
     // On a hierarchical item, a highlighter or a fill poured beneath goes beneath the item's ink, not beneath the item.
     if (groups && s.on && groups.has(s.on) && (s.hl || (s.tool === 'fill' && s.under))) s = { ...s, _over: true };

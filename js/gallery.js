@@ -214,6 +214,7 @@
         if (p !== 'granted' && ask) p = await saved.handle.requestPermission({ mode: 'readwrite' });
         if (p !== 'granted') return 'allow';
         root = saved.handle; kind = 'folder'; parentName = saved.parent || (await findParent(root));
+        if (mode === 'boards') adoptPending().catch(() => {});         // permission given again: the open board finds its file
         return 'ready';
       }
       if ((saved && saved.kind === 'browser') || !canPickFolder()) return canUseBrowser() && (await useBrowser()) ? 'ready' : 'none';
@@ -309,6 +310,43 @@
   }
   const here = () => (path.length ? path[path.length - 1].handle : root);
 
+  /* ---- Which gallery file the open board is ---------------------------
+     WB.gallery.ref = { dir, name }. A folder handle can't be kept in the autosave (the browser's
+     own tree isn't one at all), so it is also kept as a path from the gallery folder,
+     { dirs: [names], name }, which the autosave stores. After a reload that path is found again,
+     so the board saves over its own file and stays synced. A chosen folder that needs permission
+     again is found once it is given (opening the gallery, or the next save). */
+  let openRef = null, refPath = null, pendingPath = null;
+  function setRef(v) {
+    openRef = v || null; refPath = null; pendingPath = null;
+    if (openRef) {
+      const r0 = openRef;
+      rootFor('boards').then((r) => (r ? r.resolve(r0.dir) : null)).then((dirs) => {
+        if (openRef === r0 && Array.isArray(dirs)) refPath = { dirs, name: r0.name };
+      }, () => {});
+    }
+    if (WB.sync && WB.sync.renderCloud) WB.sync.renderCloud();
+  }
+  async function adoptPending() {
+    const p = pendingPath;
+    if (!p || openRef) return;
+    const r = await rootFor('boards');
+    if (!r || pendingPath !== p) return;
+    try {
+      let dir = r;
+      for (const n of p.dirs) dir = await dir.getDirectoryHandle(n);
+      await dir.getFileHandle(p.name);
+      if (pendingPath !== p) return;
+      setRef({ dir, name: p.name });
+      refPath = p;
+    } catch (e) { if (e && e.name === 'NotFoundError' && pendingPath === p) pendingPath = null; }   // gone from the gallery since: a new board now
+  }
+  function restoreRef(p) {
+    if (!p || typeof p.name !== 'string' || !Array.isArray(p.dirs) || !p.dirs.every((n) => typeof n === 'string')) return;
+    setRef(null); pendingPath = p;
+    return adoptPending().catch(() => {});
+  }
+
   /* ---- Operations ------------------------------------------------------ */
   async function isOpenBoard(dir, name) {
     const r = WB.gallery.ref;
@@ -376,6 +414,7 @@
     const state = await connect(true);
     if (state !== 'ready') { pendingSave = true; return open(); }       // choose the folder first, then the save goes ahead
     pendingSave = false;
+    await adoptPending();                                                // a board reopened after a reload: its own file
     const base = clean(host.title());
     let ref = WB.gallery.ref;
     try { if (ref) await ref.dir.getFileHandle(ref.name); } catch (e) { ref = null; }
@@ -396,6 +435,7 @@
   /* Before a cloud sync: the open board, if it came from the gallery, saved over its file without
      a word (as a renamed board becomes a new file next to it, like a save). False when it isn't there. */
   async function quietSave() {
+    await adoptPending();
     const ref = WB.gallery.ref, ext = MODES.boards.ext;
     if (!ref) return false;
     try { await ref.dir.getFileHandle(ref.name); } catch (e) { return false; }
@@ -1053,7 +1093,10 @@
   // A folder dragged in goes to the collection on screen, or to the boards when none is.
   const dropFolder = (h) => { if (!$('#gallery').classList.contains('open')) setMode('boards'); return useFolder(h); };
   WB.stickers = { open: inMode('stickers', open), save: saveSticker };
-  WB.gallery = { init, open: inMode('boards', open), save: inMode('boards', save), quietSave, findBoard: inMode('boards', findBoard), useFolder: dropFolder, canDrop, ref: null,
+  WB.gallery = { init, open: inMode('boards', open), save: inMode('boards', save), quietSave, findBoard: inMode('boards', findBoard), useFolder: dropFolder, canDrop,
+    get ref() { return openRef; }, set ref(v) { setRef(v); },
+    /* for the autosave: the open board's file as a path from the gallery folder, and back */
+    refPath: () => refPath || pendingPath, restoreRef,
     /* for cloud sync (js/sync.js) */ kv: { get: kvGet, set: kvSet }, rootFor, synced,
     collections: () => Object.keys(MODES).map((m) => ({ mode: m, dir: MODES[m].dir, ext: MODES[m].ext })), /* the open board's file in the gallery: { dir, name } */ _clean: clean, _state: () => ({ kind, root: root && root.name, path: path.map((p) => p.label) }) };
 })();

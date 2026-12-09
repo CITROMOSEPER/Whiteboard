@@ -30,12 +30,23 @@ python make.py            # out/saving-gallery.mp4 and out/thumbnail.png
 python endcard_check.py
 ```
 
+## Making video 3 ("Ready in one tap": stickers)
+
+The built-in stickers (a graph and a Venn diagram, placed, resized and moved), then a sticker of your own (a sun: drawn, lassoed, grouped, saved, named, placed twice on a new board), then the sticker gallery's folders. The first video in the calmer format: it opens on a title card in the end card's style (no time-lapse), and each step has time to be read.
+
+```powershell
+cd promo/video3
+python record.py          # about 80 s
+python make.py            # out/stickers.mp4 and out/thumbnail.png
+python endcard_check.py
+```
+
 ## How it works
 
 - `lib/stage.py`: the app in headless Chrome at 432 × 768 CSS px × 2.5. Its top bar and dock are pulled inside the area the platforms leave uncovered. Input is real touch events, so no cursor is ever drawn. Frames come from Chrome's screencast with their timestamps.
-- `lib/overlay.js`: what's added to the page while recording: the step captions, a soft ripple where a finger taps, and the end card (doodles drawing themselves, the logo, a rounded QR code to the app).
+- `lib/overlay.js`: what's added to the page while recording: the step captions, a soft ripple where a finger taps, the opening card and the end card (doodles drawing themselves, the logo; the end card's rounded QR code to the app).
 - `lib/encode.py`: turns the timestamped frames into a steady 30 fps video.
-- `lib/title.html`: the title over the opening time-lapse, and the cover.
-- `lib/music.py`: the backing track, synthesized from scratch, so it's ours to use: a 120 BPM pop beat in F major, plus a pop for each caption, a whoosh at the cut and a chime on the end card.
+- `lib/title.html`: the cover (and, for videos 1 and 2, the title over their opening time-lapse).
+- `lib/music.py`: the backing track, synthesized from scratch, so it's ours to use: a 120 BPM pop beat in F major, plus a pop for each caption, a chime on the opening and end cards, and a calm start without drums that swells into the beat (videos 1 and 2: a whoosh at the cut instead).
 
-For a new video, copy `video1/`, change the scenes in `record.py` and the words in `make.py`.
+For a new video, copy `video3/` and change the scenes and the title words in `record.py`.

@@ -2,6 +2,10 @@
    window.PROMO.caption(n, text)  a step caption at the top (n: its number, or '' for none)
    window.PROMO.tap(x, y)         a soft ripple where a finger taps (no cursor is ever shown)
    window.PROMO.endCard(url)      the closing card: doodles drawing themselves, the logo and name, a rounded QR code
+   window.PROMO.intro(k, t, m)    the opening card, in the end card's style: on screen at once (call before recording starts)
+   window.PROMO.introPlay()       ...then its doodles draw themselves and the logo, kicker and title come in, calmly
+   window.PROMO.introHide()       ...and it fades away to the board
+   window.PROMO.captionLow(on)    the caption sits lower, under the app's selection bar (which takes its usual place)
    Design shared with the channel banner (promo/youtube-banner.html): the dark board, dot grid, the
    app's blue logo and palette, Segoe UI for type and Segoe Print for handwriting. */
 (function () {
@@ -13,6 +17,7 @@
     font: 700 19px/1.1 "Segoe UI Variable Display", "Segoe UI", sans-serif; color: #fff; letter-spacing: -0.2px;
     transition: transform 320ms cubic-bezier(.2,.9,.25,1.25), opacity 200ms ease; pointer-events: none; }
   #promo-cap.on { transform: translate(-50%, 0) scale(1); opacity: 1; }
+  #promo-cap.low { top: calc(var(--top) + 122px); }
   #promo-cap b { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #1a6bff; font-size: 16px; }
   #promo-cap b:empty { display: none; }
   #promo-cap small { font-weight: 500; color: #a1a1a6; font-size: 15px; margin-left: 2px; }
@@ -46,6 +51,35 @@
   #promo-end .url { margin-top: 4px; font: 600 15px/1.2 "Segoe UI Variable Text", "Segoe UI", sans-serif; color: #0a84ff; }
   #promo-end .scan, #promo-end .url { opacity: 0; transition: opacity 300ms ease 700ms; }
   #promo-end.on .scan, #promo-end.on .url { opacity: 1; }
+
+  /* The opening card: the end card's board, glow and doodles; the logo, the kicker, the title and its highlighted line. */
+  #promo-intro { position: fixed; inset: 0; z-index: 100; pointer-events: none; transition: opacity 650ms ease;
+    background-color: #1c1c1e; background-image: radial-gradient(circle, rgba(255,255,255,0.13) 1.1px, transparent 1.6px); background-size: 20px 20px; }
+  #promo-intro.gone { opacity: 0; }
+  #promo-intro .glow { position: absolute; left: 50%; top: 42%; width: 560px; height: 560px; margin: -280px 0 0 -280px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(26,107,255,0.26), rgba(26,107,255,0) 65%); opacity: 0; transition: opacity 1200ms ease; }
+  #promo-intro.on .glow { opacity: 1; }
+  #promo-intro svg.doodles { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #promo-intro .ink { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  #promo-intro .draw { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); }
+  #promo-intro.on .draw { animation: promo-draw 1300ms cubic-bezier(.45,.1,.25,1) forwards; animation-delay: var(--d, 0ms); }
+  #promo-intro .center { position: absolute; left: 0; right: 0; top: calc(var(--top) + 118px); display: flex; flex-direction: column; align-items: center; text-align: center; }
+  #promo-intro .logo { width: 76px; height: 76px; filter: drop-shadow(0 10px 18px rgba(0,0,0,0.5)); transform: scale(0.7); opacity: 0;
+    transition: transform 800ms cubic-bezier(.2,.9,.25,1.15) 250ms, opacity 500ms ease 250ms; }
+  #promo-intro .kicker { margin-top: 22px; display: inline-flex; align-items: center; gap: 8px; padding: 7px 15px 7px 8px; border-radius: 999px; background: #1a6bff;
+    font: 700 16px/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; color: #fff; letter-spacing: 0.8px; text-transform: uppercase; box-shadow: 0 8px 20px rgba(26,107,255,0.35);
+    opacity: 0; transform: translateY(10px); transition: transform 700ms cubic-bezier(.2,.8,.25,1) 650ms, opacity 500ms ease 650ms; }
+  #promo-intro .kicker i { width: 22px; height: 22px; border-radius: 50%; background: #fff; display: grid; place-items: center; }
+  #promo-intro .kicker i svg { width: 14px; height: 14px; fill: none; stroke: #1a6bff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  #promo-intro h1 { margin: 18px 0 0; font: 800 52px/1.02 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -1.8px; color: #fff;
+    opacity: 0; transform: translateY(12px); transition: transform 800ms cubic-bezier(.2,.8,.25,1) 950ms, opacity 600ms ease 950ms; }
+  #promo-intro .mark { position: relative; display: inline-block; margin-top: 8px; font: 800 50px/1.06 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -1.6px; color: #fff;
+    opacity: 0; transition: opacity 600ms ease 1250ms; }
+  #promo-intro .mark svg { position: absolute; left: -16px; top: 24%; width: calc(100% + 32px); height: 74%; z-index: -1; overflow: visible; }
+  #promo-intro .mark path { stroke-dasharray: 1000; stroke-dashoffset: 1000; }
+  #promo-intro.on .mark path { animation: promo-draw 800ms cubic-bezier(.45,.1,.25,1) 1500ms forwards; }
+  #promo-intro.on .logo, #promo-intro.on .kicker, #promo-intro.on h1 { transform: none; opacity: 1; }
+  #promo-intro.on .mark { opacity: 1; }
   `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
@@ -105,5 +139,32 @@
     el.querySelectorAll('path[stroke-dasharray="1 14"]').forEach((p) => { p.classList.remove('draw'); p.style.opacity = '0'; p.style.transition = 'opacity 400ms ease 950ms'; });
     requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.add('on'); el.querySelectorAll('path[stroke-dasharray="1 14"]').forEach((p) => (p.style.opacity = '1')); }));
   }
-  window.PROMO = { caption, hideCaption, tap, endCard, qrSvg };
+  /* The opening card: put up before recording starts, so the video opens on it; introPlay() then brings
+     everything in, slowly, and introHide() fades it away to the board. */
+  function intro(kicker, title, mark) {
+    const W = innerWidth, H = innerHeight, el = document.createElement('div'); el.id = 'promo-intro';
+    const d = (path, color, w, delay, extra) => `<path class="ink draw" pathLength="1000" style="--len:1000;--d:${delay}ms" d="${path}" stroke="${color}" stroke-width="${w}" ${extra || ''}/>`;
+    // the end card's doodles, mirrored round the other way, so the two cards rhyme without repeating
+    const doodles = `<svg class="doodles" viewBox="0 0 ${W} ${H}">
+      ${d(`M${W - 86} ${H * 0.52} a30 30 0 1 0 60 0 a30 30 0 1 0 -60 0`, '#ff9500', 5, 300)}
+      ${d(`M70 116 l9 19 21 3 -15 15 4 21 -19 -10 -19 10 4 -21 -15 -15 21 -3 z`, '#ffcc00', 4, 500)}
+      ${d(`M${W - 34} 178 C ${W - 52} 138, ${W - 70} 138, ${W - 80} 158 C ${W - 90} 178, ${W - 96} 208, ${W - 108} 218 C ${W - 120} 228, ${W - 134} 214, ${W - 140} 194`, '#0a84ff', 4.5, 700)}
+      ${d(`M44 ${H * 0.70} l34 -56 34 56 z`, '#34c759', 4.5, 900)}
+      ${d(`M${W - 196} ${H * 0.86} C ${W - 156} ${H * 0.83}, ${W - 116} ${H * 0.89}, ${W - 66} ${H * 0.85}`, '#ff3b30', 4.5, 1100)}
+    </svg>`;
+    const PEN = '<svg viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>';
+    el.innerHTML = `<div class="glow"></div>${doodles}<div class="center">${LOGO}<div class="kicker"><i>${PEN}</i><span></span></div><h1></h1>
+      <div class="mark"><svg viewBox="0 0 100 20" preserveAspectRatio="none"><path d="M2 14 C 30 11, 70 15, 98 11" fill="none" stroke="#ffee00" stroke-opacity="0.55" stroke-width="9" pathLength="1000"/></svg><span></span></div></div>`;
+    el.querySelector('.kicker span').textContent = kicker;
+    el.querySelector('h1').textContent = title;
+    el.querySelector('.mark span').textContent = mark;
+    document.body.appendChild(el);
+  }
+  const introPlay = () => document.querySelector('#promo-intro').classList.add('on');
+  function introHide() {
+    const el = document.querySelector('#promo-intro');
+    el.classList.add('gone'); setTimeout(() => el.remove(), 900);
+  }
+  const captionLow = (on) => cap.classList.toggle('low', !!on);
+  window.PROMO = { caption, hideCaption, tap, endCard, qrSvg, intro, introPlay, introHide, captionLow };
 })();

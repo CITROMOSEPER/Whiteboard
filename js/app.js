@@ -3157,7 +3157,12 @@
   /* tap: the pan started with this press (not the finger left over from a pinch), so if it never
      moves it counts as a tap on the board (see endPan). */
   let panTap = null;
+  /* A second finger set down while one finger is already moving the board (and resting there)
+     keeps the scrolling to one direction, like a second finger snapping a line to 45°: across or
+     up and down, whichever the drag had gone further in so far. Lifting it frees the board again. */
+  let panStart = null, panAxis = null;
   function beginPan(id, x, y, tap) {
+    panStart = { x, y }; panAxis = null;
     mode = 'pan'; panId = id; panSamples = [{ x, y, t: performance.now() }];
     panTap = tap ? { x, y, t: performance.now(), far: 0 } : null;
     canvas.classList.add('panning');
@@ -3173,7 +3178,8 @@
   function movePan(x, y) {
     const l = panSamples[panSamples.length - 1], now = performance.now();
     if (isJump(x - l.x, y - l.y, now - l.t)) { panSamples = [{ x, y, t: now }]; return; }   // a glitch: re-anchor, don't move
-    view.x += x - l.x; view.y += y - l.y;
+    if (panAxis !== 'y') view.x += x - l.x;
+    if (panAxis !== 'x') view.y += y - l.y;
     if (panTap) panTap.far = Math.max(panTap.far, hyp(x - panTap.x, y - panTap.y));
     panSamples.push({ x, y, t: now });
     if (panSamples.length > 10) panSamples.shift();
@@ -3195,6 +3201,7 @@
     if (f && f !== l && now - l.t < 60 && !reduceMotion.matches) {
       const dt = l.t - f.t;
       let vx = (l.x - f.x) / dt, vy = (l.y - f.y) / dt;                  // hand the release velocity to the glide
+      if (panAxis === 'x') vy = 0; else if (panAxis === 'y') vx = 0;
       const v = hyp(vx, vy);
       if (v > GLIDE_MAX) { vx *= GLIDE_MAX / v; vy *= GLIDE_MAX / v; }   // never faster than a real, hard flick
       if (dt > 0 && v > 0.15) { motion = { type: 'glide', vx, vy }; lastFrame = now; }
@@ -3333,6 +3340,14 @@
       if (mode === 'draw') {
         if (live && live.ptype === 'touch' && now - live.t0 < 450) endStroke(true);  // it was the start of a pinch
         else { touches.delete(e.pointerId); return; }                                // a resting finger mid-stroke
+      }
+      if (mode === 'pan' && touches.has(panId) && panStart) {                        // one finger already moving the board
+        const l = panSamples[panSamples.length - 1], dx = l.x - panStart.x, dy = l.y - panStart.y;
+        if (panAxis || hyp(dx, dy) >= 12) {
+          if (!panAxis) panAxis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+          if (tap) tap.moved = true;                                                 // (not a two-finger tap)
+          return;
+        }
       }
       cancelSelDrag(); textDown = null;                                              // a second finger turns a tap, lasso or move into a pinch
       beginPinch();
@@ -3534,6 +3549,7 @@
 
     if (mode === 'draw' && live && e.pointerId === live.id) endStroke(cancel);
     else if (mode === 'pan' && e.pointerId === panId) endPan();
+    else if (mode === 'pan' && isTouch && panAxis) { if (touches.size <= 1) panAxis = null; }   // the extra finger lifted: free again
     else if (mode === 'laser' && e.pointerId === laserId) { mode = null; laserId = null; }
     else if (mode === 'select' && selDrag && e.pointerId === selDrag.id) {
       const d = selDrag;
@@ -3580,13 +3596,21 @@
     closePopovers(); stopMotion();
     let dx = e.deltaX, dy = e.deltaY;
     if (e.deltaMode === 1) { dx *= 32; dy *= 32; }
-    const notched = e.deltaMode === 1 || (dx === 0 && Math.abs(dy) >= 40);   // a mouse wheel, not a trackpad
+    // A mouse wheel, not a trackpad. (With Shift held, the browser turns the wheel sideways: deltaX.)
+    const notched = e.deltaMode === 1 || (dx === 0 && Math.abs(dy) >= 40) || (e.shiftKey && dy === 0 && Math.abs(dx) >= 40);
     if (plotActive && doc.strokes.includes(plotActive) && inPlot(plotActive, e.clientX, e.clientY)) {   // over a graph being explored: its own view moves
       const L = plotLocal(plotActive, e.clientX, e.clientY);
       if (e.ctrlKey || e.metaKey || notched) WB.plotZoom(plotActive, Math.exp(dy * (notched ? 0.0016 : 0.01)), L.x, L.y);
       else { const d = plotVec(plotActive, -dx, -dy); WB.plotPan(plotActive, d.x, d.y); }
       plotViewChanged();
       return;
+    }
+    /* A mouse wheel: on its own it zooms; with Shift it scrolls up and down, with Ctrl side to side.
+       On a sheet with sideways scrolling locked, the wheel on its own scrolls up and down (Ctrl zooms). */
+    if (notched) {
+      const amt = dy || dx, mod = e.ctrlKey || e.metaKey;
+      if (e.shiftKey || (hLocked() && !mod)) { view.y -= amt; invalidateView(); return; }
+      if (mod && !hLocked()) { view.x -= amt; invalidateView(); return; }
     }
     if ((e.ctrlKey || e.metaKey || notched) && !zoomLocked()) zoomAt(e.clientX, e.clientY, view.zoom * Math.exp(-dy * (notched ? 0.0016 : 0.01)));
     else if (e.ctrlKey || e.metaKey) return;                  // a locked zoom: a pinch on the trackpad does nothing
@@ -3784,7 +3808,8 @@
     //    a board whose pictures this one doesn't use, so a picture is only removed once no tab has
     //    used it for a week (an open tab rewrites anything missing on its next save).
     const record = { title: R.title, created: R.created, view: { ...rootView() }, strokes, pages, unsaved, room: WB.live.room() || undefined, roomColor: WB.live.on() ? WB.live.colorIndex() : undefined,
-      path: nav.length ? nav.map((f) => f.item.hier.id) : undefined };   // the board inside an item that is open
+      path: nav.length ? nav.map((f) => f.item.hier.id) : undefined,     // the board inside an item that is open
+      gref: (!fileHandle || saveTarget !== 'file') && WB.gallery.refPath() || undefined };   // which gallery file it is, so a reload saves over it
     try {
       const tx = d.transaction('kv', 'readwrite'), st = tx.objectStore('kv'), now = Date.now();
       tx.onabort = () => storageFailed(tx.error);
@@ -4070,8 +4095,45 @@
     pdf: { mime: 'application/pdf', name: 'PDF document', note: 'nPdf', vector: true },
     latex: { mime: 'application/pdf', name: 'LaTeX', note: 'nLatex', vector: true, latex: true },
   };
-  const exp = { format: 'png', scale: '2', bg: 'theme', pattern: false, hier: true, order: [], custom: false, latexOut: 'pdf' };
+  const exp = { format: 'png', scale: '2', bg: 'board', halo: false, pattern: false, hier: true, order: [], custom: false, latexOut: 'pdf' };
   const canvasColor = () => getComputedStyle(root).getPropertyValue('--canvas').trim() || '#ffffff';
+  const EXP_BG = { light: '#ffffff', dark: '#1c1c1e' };     // the light and dark boards' own colours
+  /* Each time the window opens: a sheet as a PDF, a board as a PNG, on the board's own colour
+     (light or dark when it is one of those, else "Board"). */
+  function exportDefaults() {
+    exp.format = rootDoc().pages.length ? 'pdf' : 'png';
+    const c = canvasColor().toLowerCase();
+    exp.bg = Object.keys(EXP_BG).find((k) => EXP_BG[k] === c) || 'board';
+    if (syncFormat) syncFormat();
+    if (syncBg) syncBg();
+  }
+  /* The strokes as they'd look on a background of the other brightness: black ink turns white on
+     a dark one, and white ink black on a light one, as when the board's colour changes (only in
+     the file: the board itself stays as it is). */
+  /* A transparent export with the contrast edge on: black and white ink each get a thin edge of the
+     opposite colour beneath them (see WB.haloOf), so they show whatever the viewer's background. */
+  function haloed(strokes) {
+    const out = [];
+    for (const s of strokes) {
+      const line = s.hier ? { ...s } : s;
+      if (inkObject(s) && typeof s.color === 'string' && (swapped(s.color, true) || swapped(s.color, false))) {
+        try { out.push(WB.haloOf(line, lum(s.color) < 0.5 ? '#ffffff' : '#000000', 1)); } catch (e) {}
+      }
+      out.push(s);
+    }
+    return out;
+  }
+  function inkFor(strokes, bg) {
+    if (!bg || isDark(bg) === isDark(canvasColor())) return strokes;
+    const dark = isDark(bg);
+    return strokes.map((s) => {
+      const to = inkObject(s) && swapped(s.color, dark);
+      if (!to) return s;
+      const o = { ...s, color: to };
+      delete o._t; delete o._b; delete o._fb; delete o._path; delete o._opath;
+      return o;
+    });
+  }
 
   async function doExport() {
     commitPending();
@@ -4089,8 +4151,11 @@
     btn.disabled = true; btn.textContent = tr('exporting');
     try {
       const b = b0 && padded(b0, !sheetPages);
-      let bg = exp.bg === 'none' ? null : exp.bg === 'white' ? '#ffffff' : canvasColor();
+      let bg = exp.bg === 'none' ? null : EXP_BG[exp.bg] || canvasColor();
       if (!bg && F.opaque) bg = canvasColor();
+      const edge = !bg && exp.halo ? haloed : (list) => list;
+      const strokes = edge(inkFor(R.strokes, bg));
+      if (sections) for (const sec of sections) sec.strokes = edge(inkFor(sec.strokes, bg));
       // The board's dots, lines or grid, when asked for, in a colour that shows on the background.
       const pattern = exp.pattern ? WB.patternStyle(settings.grid, bg || canvasColor()) : null;
       let blob, shrunk = false;
@@ -4099,11 +4164,11 @@
       // The board rides along inside the file, so Import can give it back editable; a PDF export
       // doesn't repeat its page pictures in it (see WB.pdfPayloadDoc).
       const payload = await WB.boardPayload(WB.serialize(exp.format === 'pdf' ? WB.pdfPayloadDoc(R) : R, RV, { noChats: true }));
-      if (exp.format === 'svg') blob = new Blob([WB.toSVG(R.strokes, b, bg, payload, sheetPages, pattern)], { type: F.mime });
+      if (exp.format === 'svg') blob = new Blob([WB.toSVG(strokes, b, bg, payload, sheetPages, pattern)], { type: F.mime });
       else if (sections) blob = await WB.toPDFSections(sections, bg, payload, pattern);
-      else if (exp.format === 'pdf') blob = await WB.toPDF(R.strokes, b, bg, payload, sheetPages, pattern);
+      else if (exp.format === 'pdf') blob = await WB.toPDF(strokes, b, bg, payload, sheetPages, pattern);
       else {
-        const r = await WB.renderToCanvasAsync(R.strokes, b, +exp.scale, bg, sheetPages, pattern);
+        const r = await WB.renderToCanvasAsync(strokes, b, +exp.scale, bg, sheetPages, pattern);
         shrunk = r.scale < +exp.scale;
         blob = exp.format === 'bmp' ? WB.canvasToBMP(r.canvas) : await WB.canvasToBlob(r.canvas, F.mime, 0.92);
         blob = await WB.embedPayload(blob, payload, r.canvas.width, r.canvas.height);
@@ -5021,6 +5086,19 @@
     }
   }, true);
 
+  /* Invite others (Settings, beside GitHub): the app's address as a big QR code, and as a link to copy. */
+  const APP_URL = 'https://citromoseper.github.io/Whiteboard/';
+  function openInvite() {
+    try { $('#invite-qr').innerHTML = WB.qrSvg(APP_URL, 8); } catch (e) { $('#invite-qr').textContent = ''; }
+    const a = $('#invite-url'); a.href = APP_URL; a.textContent = APP_URL.replace(/^https:\/\//, '').replace(/\/$/, '');
+    openSheet('#invite');
+  }
+  $('#invite-link').addEventListener('click', (e) => { e.preventDefault(); openInvite(); });
+  $('#invite-copy').addEventListener('click', () => {
+    const done = () => toast(tr('tInviteCopied'));
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(APP_URL).then(done, () => toast(tr('tCopyFail')));
+    else toast(tr('tCopyFail'));
+  });
   function openSheet(id) { closePopovers(); closeSheets(); $(id).classList.add('open'); const f = $('[data-close]', $(id)); if (f) f.focus({ preventScroll: true }); }
   function closeSheets() {
     $$('.scrim.open').forEach((s) => s.classList.remove('open'));
@@ -5040,9 +5118,10 @@
     'save-gallery': () => WB.gallery.save(),
     'save-file': saveBoardFile,
     'save-to': saveBoardTo,
-    export: () => { syncExport(); openSheet('#export'); },
+    export: () => { exportDefaults(); syncExport(); openSheet('#export'); },
     import: importFile,
     settings: () => openSheet('#settings'),
+    invite: openInvite,
     buddy: () => WB.buddy.summon(),
     copy: () => (selection.size ? copySelection(false) : copyBoard()),
     paste: pasteButton,
@@ -5752,7 +5831,9 @@
     $('#scale-block').hidden = !!F.vector;
     const none = $('[data-seg="bg"] [data-value="none"]');
     none.disabled = !!F.opaque;
-    if (F.opaque && exp.bg === 'none') { exp.bg = 'theme'; syncBg(); }
+    if (F.opaque && exp.bg === 'none') { exp.bg = 'board'; syncBg(); }
+    $('#exp-halo-block').hidden = tex || exp.bg !== 'none';
+    $('#exp-halo').setAttribute('aria-checked', String(exp.halo));
     // The pattern switch only means something when the canvas has one.
     $('#exp-pattern-block').hidden = settings.grid === 'none';
     $('#exp-pattern').setAttribute('aria-checked', String(exp.pattern));
@@ -5836,7 +5917,8 @@
     syncFormat = seg('format', () => exp.format, (v) => { exp.format = v; syncExport(); });
     seg('latexOut', () => exp.latexOut, (v) => { exp.latexOut = v; syncExport(); });
     seg('scale', () => exp.scale, (v) => { exp.scale = v; });
-    syncBg = seg('bg', () => exp.bg, (v) => { exp.bg = v; });
+    syncBg = seg('bg', () => exp.bg, (v) => { exp.bg = v; syncExport(); });
+    $('#exp-halo').addEventListener('click', () => { exp.halo = !exp.halo; syncExport(); });
     $('#exp-pattern').addEventListener('click', () => { exp.pattern = !exp.pattern; syncExport(); });
     $('#exp-hier').addEventListener('click', () => { exp.hier = !exp.hier; syncExport(); });
     initOrderList();
@@ -6419,6 +6501,8 @@
     titleEl.value = shownTitle();
     invalidate();
     if (Array.isArray(saved.path) && !savedRoom) reopenPath = saved.path;
+    // A board from the gallery is still that file: Save goes over it, and cloud sync keeps it in step.
+    if (saved.gref && !savedRoom) await WB.gallery.restoreRef(saved.gref);
   }
   let reopenPath = null;      // the hierarchical item that was open, as ids from the top board
   restoreBoard().catch((e) => console.error('restoring the board', e)).finally(() => {

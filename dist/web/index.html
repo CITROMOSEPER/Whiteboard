@@ -296,6 +296,12 @@ html.no-cursor #brush-cursor { display: none; }
 .credit-links + .credit-links { margin-top: 2px !important; }      /* the socials, under Website · Privacy · GitHub */
 .credit-links a { color: var(--accent); text-decoration: none; }
 .credit-links a:hover { text-decoration: underline; }
+/* Invite others: the QR code large enough to scan from across a desk, and the address under it. */
+.invite-note { text-align: center; margin: 0 0 14px; }
+.invite-qr { width: min(300px, 72vw, 48vh); aspect-ratio: 1; margin: 0 auto; border-radius: calc(14px * var(--sq)); corner-shape: squircle; overflow: hidden; background: #fff; }
+.invite-qr svg { display: block; width: 100%; height: 100%; }
+.invite-url { text-align: center; margin: 12px 0 16px; font-size: 17px; font-weight: 600; word-break: break-all; }
+.invite-url a { color: var(--accent); text-decoration: none; }
 #app-version { font-variant-numeric: tabular-nums; opacity: 0.8; }
 .menu hr { border: 0; height: 1px; background: var(--hairline); margin: 5px 10px; }
 
@@ -560,7 +566,9 @@ body.pipetting #canvas { cursor: crosshair; }
 }
 .g-icon:hover { box-shadow: inset 0 0 0 0.5px var(--hairline), 0 6px 18px rgba(0, 0, 0, 0.14); }
 .g-icon:active { transform: scale(0.97); }
-.g-icon canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
+/* The preview fills the tile and fits inside it (a tall one, like a square sticker or a portrait page, isn't cut off). */
+.g-icon { position: relative; }
+.g-icon canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
 .g-icon svg { width: 58%; }
 .g-icon.broken::after { content: "?"; font-size: 2rem; color: var(--ink-2); }
 .g-more {
@@ -1480,10 +1488,24 @@ button.bp-acts:hover { color: var(--ink); }
     <!-- Credits and version. VERSION RULE (see CLAUDE.md): YYYY.MM.DD.NN, NN = that day's release count. -->
     <footer class="credits">
       <p>Nemes Dániel © 2026-now</p>
-      <p id="app-version">version: 2026.12.09.01.</p>
-      <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a id="privacy-link" href="https://citromoseper.github.io/Whiteboard-site/privacy/" target="_blank" rel="noopener" data-i18n="privacy">Privacy</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a></p>
+      <p id="app-version">version: 2026.12.09.02.</p>
+      <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a id="privacy-link" href="https://citromoseper.github.io/Whiteboard-site/privacy/" target="_blank" rel="noopener" data-i18n="privacy">Privacy</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a> · <a href="#" id="invite-link" data-i18n="invite">Invite others</a></p>
       <p class="credit-links"><a href="https://www.youtube.com/@Whiteboard.citromoseper" target="_blank" rel="noopener">YouTube</a> · <a href="https://www.instagram.com/whiteboard.citromoseper/" target="_blank" rel="noopener">Instagram</a> · <a href="https://www.tiktok.com/@whiteboard.citromoseper" target="_blank" rel="noopener">TikTok</a></p>
     </footer>
+  </div>
+</div>
+
+<!-- Invite others: a big QR code of the app's address, to scan from another phone -->
+<div class="scrim" id="invite" role="dialog" aria-modal="true" aria-labelledby="invite-title">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="invite-title" data-i18n="invite"></h2>
+      <button class="pill-btn" data-close data-i18n="done"></button>
+    </div>
+    <p class="note invite-note" data-i18n="inviteNote"></p>
+    <div class="invite-qr" id="invite-qr" role="img" aria-label="QR"></div>
+    <p class="invite-url"><a id="invite-url" target="_blank" rel="noopener"></a></p>
+    <button class="primary" id="invite-copy" data-i18n="inviteCopy"></button>
   </div>
 </div>
 
@@ -1559,9 +1581,20 @@ button.bp-acts:hover { color: var(--ink); }
     <h3 data-i18n="background" class="bg-part"></h3>
     <div class="group bg-part">
       <div class="seg" data-seg="bg" role="radiogroup">
-        <button role="radio" data-value="theme" data-i18n="board"></button>
-        <button role="radio" data-value="white" data-i18n="white"></button>
+        <button role="radio" data-value="light" data-i18n="light"></button>
+        <button role="radio" data-value="dark" data-i18n="dark"></button>
+        <button role="radio" data-value="board" data-i18n="board"></button>
         <button role="radio" data-value="none" data-i18n="transparent"></button>
+      </div>
+    </div>
+
+    <div id="exp-halo-block" hidden>
+      <h3 data-i18n="expHalo"></h3>
+      <div class="group">
+        <div class="row">
+          <p class="note" id="lbl-exp-halo" data-i18n="expHaloNote"></p>
+          <button class="switch" role="switch" id="exp-halo" aria-labelledby="lbl-exp-halo" aria-checked="false"></button>
+        </div>
       </div>
     </div>
 
@@ -2774,6 +2807,44 @@ button.bp-acts:hover { color: var(--ink); }
     hi: ['कैनवास पैटर्न', 'कैनवास के बिंदु, रेखाएँ या ग्रिड शामिल करें', 'यह ख़ाली पृष्ठ हटाएँ', 'पृष्ठ हटाया गया'],
   };
   for (const l in PATTERN) if (D[l]) [D[l].exportPattern, D[l].exportPatternNote, D[l].deletePage, D[l].tPageDeleted] = PATTERN[l];
+
+  /* Contrast edge on black and white ink in a transparent export: [title, note]. */
+  const HALO = {
+    en: ['Contrast edge', 'A thin edge of the opposite colour round black and white ink, so it shows on light and dark backgrounds alike'],
+    hu: ['Kontrasztos szegély', 'Vékony, ellentétes színű szegély a fekete és fehér tinta körül, hogy világos és sötét háttéren is látszódjon'],
+    de: ['Kontrastrand', 'Ein feiner Rand in der Gegenfarbe um schwarze und weiße Tinte, damit sie auf hellem und dunklem Hintergrund sichtbar ist'],
+    fr: ['Bord contrasté', 'Un fin contour de la couleur opposée autour de l’encre noire et blanche, visible sur fond clair comme sombre'],
+    it: ['Bordo a contrasto', 'Un sottile bordo del colore opposto attorno all’inchiostro nero e bianco, visibile su sfondi chiari e scuri'],
+    es: ['Borde de contraste', 'Un borde fino del color opuesto alrededor de la tinta negra y blanca, para que se vea en fondos claros y oscuros'],
+    pt: ['Contorno de contraste', 'Um contorno fino da cor oposta à volta da tinta preta e branca, para se ver em fundos claros e escuros'],
+    ru: ['Контрастная кайма', 'Тонкая кайма противоположного цвета вокруг чёрных и белых линий, чтобы их было видно на светлом и тёмном фоне'],
+    uk: ['Контрастна облямівка', 'Тонка облямівка протилежного кольору навколо чорних і білих ліній, щоб їх було видно на світлому й темному тлі'],
+    tr: ['Kontrast kenarı', 'Siyah ve beyaz mürekkebin çevresinde karşıt renkte ince bir kenar; açık ve koyu arka planda görünür'],
+    zh: ['对比描边', '在黑色和白色笔迹周围加一圈相反颜色的细边，使其在浅色和深色背景上都清晰可见'],
+    ja: ['コントラストの縁', '黒と白のインクの周りに反対色の細い縁を付け、明るい背景でも暗い背景でも見えるようにします'],
+    ar: ['حافة تباين', 'حافة رفيعة باللون المعاكس حول الحبر الأسود والأبيض، ليظهر على الخلفيات الفاتحة والداكنة'],
+    hi: ['कंट्रास्ट किनारा', 'काली और सफ़ेद स्याही के चारों ओर उलटे रंग का पतला किनारा, ताकि वह हल्की और गहरी दोनों पृष्ठभूमि पर दिखे'],
+  };
+  for (const l in HALO) if (D[l]) [D[l].expHalo, D[l].expHaloNote] = HALO[l];
+
+  /* Invite others (Settings): [link and title, note, copy button, copied]. */
+  const INVITE = {
+    en: ['Invite others', 'Scan it with a phone camera to open Whiteboard. It’s free, and works in any browser.', 'Copy link', 'Link copied'],
+    hu: ['Hívj meg másokat', 'Olvasd be telefonos kamerával a Whiteboard megnyitásához. Ingyenes, és bármilyen böngészőben működik.', 'Link másolása', 'Link kimásolva'],
+    de: ['Andere einladen', 'Mit der Handykamera scannen, um Whiteboard zu öffnen. Kostenlos und in jedem Browser.', 'Link kopieren', 'Link kopiert'],
+    fr: ['Inviter d’autres personnes', 'Scannez-le avec l’appareil photo d’un téléphone pour ouvrir Whiteboard. C’est gratuit et fonctionne dans tout navigateur.', 'Copier le lien', 'Lien copié'],
+    it: ['Invita altri', 'Inquadralo con la fotocamera del telefono per aprire Whiteboard. È gratis e funziona in ogni browser.', 'Copia link', 'Link copiato'],
+    es: ['Invitar a otros', 'Escanéalo con la cámara del móvil para abrir Whiteboard. Es gratis y funciona en cualquier navegador.', 'Copiar enlace', 'Enlace copiado'],
+    pt: ['Convidar outras pessoas', 'Leia-o com a câmara do telemóvel para abrir o Whiteboard. É grátis e funciona em qualquer navegador.', 'Copiar ligação', 'Ligação copiada'],
+    ru: ['Пригласить других', 'Отсканируйте камерой телефона, чтобы открыть Whiteboard. Бесплатно, работает в любом браузере.', 'Копировать ссылку', 'Ссылка скопирована'],
+    uk: ['Запросити інших', 'Відскануйте камерою телефона, щоб відкрити Whiteboard. Безкоштовно, працює в будь-якому браузері.', 'Копіювати посилання', 'Посилання скопійовано'],
+    tr: ['Başkalarını davet et', 'Whiteboard’u açmak için telefon kamerasıyla tarayın. Ücretsizdir ve her tarayıcıda çalışır.', 'Bağlantıyı kopyala', 'Bağlantı kopyalandı'],
+    zh: ['邀请他人', '用手机相机扫描即可打开 Whiteboard。免费，任何浏览器都能用。', '复制链接', '已复制链接'],
+    ja: ['ほかの人を招待', 'スマートフォンのカメラで読み取ると Whiteboard が開きます。無料で、どのブラウザでも使えます。', 'リンクをコピー', 'リンクをコピーしました'],
+    ar: ['ادعُ الآخرين', 'امسحه بكاميرا الهاتف لفتح Whiteboard. مجاني ويعمل في أي متصفح.', 'نسخ الرابط', 'تم نسخ الرابط'],
+    hi: ['दूसरों को आमंत्रित करें', 'Whiteboard खोलने के लिए फ़ोन के कैमरे से स्कैन करें। यह मुफ़्त है और किसी भी ब्राउज़र में चलता है।', 'लिंक कॉपी करें', 'लिंक कॉपी हुआ'],
+  };
+  for (const l in INVITE) if (D[l]) [D[l].invite, D[l].inviteNote, D[l].inviteCopy, D[l].tInviteCopied] = INVITE[l];
 
   /* Opening a pasted share link; asking before a link replaces unsaved work. */
   const LINK_KEYS = ['mOpenLink', 'openLinkTitle', 'openLinkNote', 'openLinkGo', 'confirmShared', 'openSharedBtn', 'tLinkBad'];
@@ -7064,6 +7135,28 @@ button.bp-acts:hover { color: var(--ink); }
     WB.paint(g, flat);
     return { tool: 'image', x: F.x, y: F.y, w: F.w, h: F.h, rot: F.rot || 0, opacity: boxed ? s.opacity : 1, src: cv.toDataURL('image/png'), width: 0 };
   };
+  /* A contrast edge for an object: the object grown by `r` units all round, in `color`, as a picture
+     with the same place on the board. Laid just beneath it, black ink gets a thin white edge (and
+     white ink a black one), so it shows on any background. Works the same in every format. */
+  WB.haloOf = function (s, color, r) {
+    const fb = WB.fullBounds(s), m = r + 3;
+    const x = fb.x0 - m, y = fb.y0 - m, w = fb.x1 - fb.x0 + 2 * m, h = fb.y1 - fb.y0 + 2 * m;
+    const q = Math.min(4, 4000 / Math.max(w, h, 1e-6));
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.ceil(w * q)); cv.height = Math.max(1, Math.ceil(h * q));
+    const g = cv.getContext('2d');
+    const o = { ...s, color, opacity: 1 };
+    delete o.hier; delete o.on; delete o._t; delete o._b; delete o._fb; delete o._path; delete o._opath;
+    for (let i = 0; i < 16; i++) {
+      const a = (i * Math.PI) / 8;
+      g.setTransform(q, 0, 0, q, (r * Math.cos(a) - x) * q, (r * Math.sin(a) - y) * q);
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      WB.paint(g, o);
+    }
+    const out = { tool: 'image', x, y, w, h, rot: 0, opacity: s.opacity == null ? 1 : s.opacity, src: cv.toDataURL('image/png'), width: 0 };
+    if (s.on) out.on = s.on;
+    return out;
+  };
   const flatten = (strokes, erased) => { const groups = WB.hierGroups(strokes); return strokes.flatMap((s) => {
     // On a hierarchical item, a highlighter or a fill poured beneath goes beneath the item's ink, not beneath the item.
     if (groups && s.on && groups.has(s.on) && (s.hl || (s.tool === 'fill' && s.under))) s = { ...s, _over: true };
@@ -8203,6 +8296,7 @@ button.bp-acts:hover { color: var(--ink); }
         if (p !== 'granted' && ask) p = await saved.handle.requestPermission({ mode: 'readwrite' });
         if (p !== 'granted') return 'allow';
         root = saved.handle; kind = 'folder'; parentName = saved.parent || (await findParent(root));
+        if (mode === 'boards') adoptPending().catch(() => {});         // permission given again: the open board finds its file
         return 'ready';
       }
       if ((saved && saved.kind === 'browser') || !canPickFolder()) return canUseBrowser() && (await useBrowser()) ? 'ready' : 'none';
@@ -8298,6 +8392,43 @@ button.bp-acts:hover { color: var(--ink); }
   }
   const here = () => (path.length ? path[path.length - 1].handle : root);
 
+  /* ---- Which gallery file the open board is ---------------------------
+     WB.gallery.ref = { dir, name }. A folder handle can't be kept in the autosave (the browser's
+     own tree isn't one at all), so it is also kept as a path from the gallery folder,
+     { dirs: [names], name }, which the autosave stores. After a reload that path is found again,
+     so the board saves over its own file and stays synced. A chosen folder that needs permission
+     again is found once it is given (opening the gallery, or the next save). */
+  let openRef = null, refPath = null, pendingPath = null;
+  function setRef(v) {
+    openRef = v || null; refPath = null; pendingPath = null;
+    if (openRef) {
+      const r0 = openRef;
+      rootFor('boards').then((r) => (r ? r.resolve(r0.dir) : null)).then((dirs) => {
+        if (openRef === r0 && Array.isArray(dirs)) refPath = { dirs, name: r0.name };
+      }, () => {});
+    }
+    if (WB.sync && WB.sync.renderCloud) WB.sync.renderCloud();
+  }
+  async function adoptPending() {
+    const p = pendingPath;
+    if (!p || openRef) return;
+    const r = await rootFor('boards');
+    if (!r || pendingPath !== p) return;
+    try {
+      let dir = r;
+      for (const n of p.dirs) dir = await dir.getDirectoryHandle(n);
+      await dir.getFileHandle(p.name);
+      if (pendingPath !== p) return;
+      setRef({ dir, name: p.name });
+      refPath = p;
+    } catch (e) { if (e && e.name === 'NotFoundError' && pendingPath === p) pendingPath = null; }   // gone from the gallery since: a new board now
+  }
+  function restoreRef(p) {
+    if (!p || typeof p.name !== 'string' || !Array.isArray(p.dirs) || !p.dirs.every((n) => typeof n === 'string')) return;
+    setRef(null); pendingPath = p;
+    return adoptPending().catch(() => {});
+  }
+
   /* ---- Operations ------------------------------------------------------ */
   async function isOpenBoard(dir, name) {
     const r = WB.gallery.ref;
@@ -8365,6 +8496,7 @@ button.bp-acts:hover { color: var(--ink); }
     const state = await connect(true);
     if (state !== 'ready') { pendingSave = true; return open(); }       // choose the folder first, then the save goes ahead
     pendingSave = false;
+    await adoptPending();                                                // a board reopened after a reload: its own file
     const base = clean(host.title());
     let ref = WB.gallery.ref;
     try { if (ref) await ref.dir.getFileHandle(ref.name); } catch (e) { ref = null; }
@@ -8385,6 +8517,7 @@ button.bp-acts:hover { color: var(--ink); }
   /* Before a cloud sync: the open board, if it came from the gallery, saved over its file without
      a word (as a renamed board becomes a new file next to it, like a save). False when it isn't there. */
   async function quietSave() {
+    await adoptPending();
     const ref = WB.gallery.ref, ext = MODES.boards.ext;
     if (!ref) return false;
     try { await ref.dir.getFileHandle(ref.name); } catch (e) { return false; }
@@ -9042,7 +9175,10 @@ button.bp-acts:hover { color: var(--ink); }
   // A folder dragged in goes to the collection on screen, or to the boards when none is.
   const dropFolder = (h) => { if (!$('#gallery').classList.contains('open')) setMode('boards'); return useFolder(h); };
   WB.stickers = { open: inMode('stickers', open), save: saveSticker };
-  WB.gallery = { init, open: inMode('boards', open), save: inMode('boards', save), quietSave, findBoard: inMode('boards', findBoard), useFolder: dropFolder, canDrop, ref: null,
+  WB.gallery = { init, open: inMode('boards', open), save: inMode('boards', save), quietSave, findBoard: inMode('boards', findBoard), useFolder: dropFolder, canDrop,
+    get ref() { return openRef; }, set ref(v) { setRef(v); },
+    /* for the autosave: the open board's file as a path from the gallery folder, and back */
+    refPath: () => refPath || pendingPath, restoreRef,
     /* for cloud sync (js/sync.js) */ kv: { get: kvGet, set: kvSet }, rootFor, synced,
     collections: () => Object.keys(MODES).map((m) => ({ mode: m, dir: MODES[m].dir, ext: MODES[m].ext })), /* the open board's file in the gallery: { dir, name } */ _clean: clean, _state: () => ({ kind, root: root && root.name, path: path.map((p) => p.label) }) };
 })();
@@ -12382,11 +12518,11 @@ COPY AND PASTE. Ctrl C (or Copy in the selection bar) copies a picture of the se
 UNDO. The arrows at the top right, Ctrl Z / Ctrl Shift Z (Ctrl Y), two-finger tap to undo, three-finger tap to redo.
 TEXT. Text tool, tap where it goes; a small bar sets font, size, colour. Double-tap a text to edit it. Maths: LaTeX between $ signs.
 AI (needs the user's own key, Settings → AI: Gemini (free tier), OpenAI, Claude, or any OpenAI-compatible server; the key stays in this browser). Select handwriting → AI in the selection bar → "Tidy up handwriting" (typed text with typeset maths), "Solve, showing the steps" (checked on the device: ✓ or ⚠), "Plot as a graph". Graphs: double-tap to explore (drag, zoom); "Functions" edits them.
-SHEETS. Menu → New sheet… (Alt N): A, B and North American paper sizes, slides, upright or sideways; or "Choose PDF…" to write on a PDF (each PDF page becomes a page). "+" above the top page and below the bottom page adds pages; a bin appears beside it while that end page is empty. Beside every page there is a handle: the grip (up-down arrow) drags the page with everything on it to another place in the sheet (lines running off the page are cut at its edge, the part off it is removed), then delete this page, add a page above, add a page below. The handles sit on the side with fewer panels docked. The left-right arrow button beside undo/redo locks sideways scrolling so the sheet stays centred (zoom still works); with LaTeX pages beside the sheet it opens a menu: centre the sheet, the LaTeX pages, or both, or unlock. Outside the pages is tinted scrap space, never exported.
+SHEETS. Menu → New sheet… (Alt N): A, B and North American paper sizes, slides, upright or sideways; or "Choose PDF…" to write on a PDF (each PDF page becomes a page). "+" above the top page and below the bottom page adds pages; a bin appears beside it while that end page is empty. Beside every page there is a handle: the grip (up-down arrow) drags the page with everything on it to another place in the sheet (lines running off the page are cut at its edge, the part off it is removed), then delete this page, add a page above, add a page below. The handles sit on the side with fewer panels docked. The left-right arrow button beside undo/redo locks sideways scrolling so the sheet stays centred (zoom still works; the mouse wheel then scrolls up and down, Ctrl + wheel zooms). Mouse wheel elsewhere: zoom; Shift + wheel up and down; Ctrl + wheel side to side. Moving the board with one finger, a second finger resting on the screen keeps it to one direction; with LaTeX pages beside the sheet it opens a menu: centre the sheet, the LaTeX pages, or both, or unlock. Outside the pages is tinted scrap space, never exported.
 LATEX EXPORT (sheets only). Export… → LaTeX: the AI reads each page and writes LaTeX. Choose ".tex file" (the LaTeX source) or "PDF" (compiled by the free YtoTech LaTeX service, which receives only the LaTeX text and the pictures on the sheet; pictures go in as themselves, and with pictures the .tex comes as a .zip with them). The compiled pages then show to the right of each sheet page, to compare side by side; they can be drawn on (notes), but only the sheet's own pages are read for LaTeX. It is one to one: the app measures where every piece of ink is and only asks the AI what the writing says, then typesets each piece in its place at its height; drawings become TikZ, tidied like a textbook's (circles as circles; a graph gets straight axes with arrow tips and the exact curve of the function written next to it, fitted to the drawn one; anything else traced and smoothed), labels typeset where they were; colours kept. A page changed since shows its LaTeX page faded with "Changed"; exporting again re-reads only the changed pages (the rest is reused), then compiles it all. Opening that PDF (or .tex) with "Open from…" gives back the editable sheet with its LaTeX pages beside it. The page handles move, delete and insert the LaTeX pages along with their sheet pages.
 BOARDS INSIDE BOARDS. Select one closed shape → "Add hierarchical…" → an infinite board, a sheet or a PDF. What is drawn on it stays on it. Enter it with "Enter" in its style bar or three taps; Z goes up a level.
 FILES (the menu, top left). New board (Shift N), New sheet… (Alt N), Gallery (Ctrl G: the app's own file browser, folders, backups), Save to gallery / Save to "file" (Ctrl S), Save as… (Ctrl Shift S, a .whtbd file), Open from… (Ctrl O: a .whtbd file or any export of one), Stickers… (Ctrl M), Copy, Paste, Export… (Ctrl E), Import… (Ctrl I: a picture or PDF pages as pictures), Share link… (Ctrl L), Open share link… (Shift L), Study buddy (Ctrl B), Settings… (Ctrl P).
-EXPORT. Menu → Export… (Ctrl E): PNG, JPEG, WebP, BMP, SVG, PDF or (on a sheet) LaTeX; scale 1×, 2×, 4×; background: the board's colour, white or transparent; with or without the canvas pattern. A sheet exports exactly its pages (a PDF at the real paper size). A PDF can include every board inside boards ("Include hierarchical sheets", order by dragging). Every export carries the editable board inside: "Open from…" gives it back; "Import…" only places it as a picture.
+EXPORT. Menu → Export… (Ctrl E): PNG, JPEG, WebP, BMP, SVG, PDF or (on a sheet) LaTeX; scale 1×, 2×, 4×; background: light, dark, the board's colour or transparent (the board's own is picked to start; on a background of the other brightness black ink comes out white and white ink black, in the file only; with transparent, a "Contrast edge" switch puts a thin edge of the opposite colour round black and white ink so it shows on any viewer); a sheet starts on PDF, a board on PNG; with or without the canvas pattern. A sheet exports exactly its pages (a PDF at the real paper size). A PDF can include every board inside boards ("Include hierarchical sheets", order by dragging). Every export carries the editable board inside: "Open from…" gives it back; "Import…" only places it as a picture.
 SHARING. Share link… makes a link with a copy of the board that also makes it live: others who open it draw with you (directly between browsers, encrypted). A QR code and a room code like K7QM-4XHC join from another device. Tap the Live badge to see who is there and set a nickname. Stop ends it. Blocked networks need a TURN relay (Settings → Live boards).
 SYNC. Settings → Sync: connect Dropbox or Google Drive to keep the gallery and stickers the same on every device ("Sync now", "Disconnect").
 SETTINGS (Ctrl P). Appearance: theme (light, dark, system), canvas colour (light, dark, theme, custom). When the board turns from light to dark (or back), black ink turns white (and white black) so it stays readable; one undo step. Canvas pattern: plain, dots, lined, grid. Language (14). Drawing: stroke smoothing, hold to snap shapes (and its delay), press and hold to select (delay), double-tap to select, draw with finger, pressure sensitivity, scratch out (delay). Sync. AI (provider, key, model, "Show available", "Remove keys"). Live boards (TURN server). The version is at the bottom.
@@ -16502,7 +16638,12 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
   /* tap: the pan started with this press (not the finger left over from a pinch), so if it never
      moves it counts as a tap on the board (see endPan). */
   let panTap = null;
+  /* A second finger set down while one finger is already moving the board (and resting there)
+     keeps the scrolling to one direction, like a second finger snapping a line to 45°: across or
+     up and down, whichever the drag had gone further in so far. Lifting it frees the board again. */
+  let panStart = null, panAxis = null;
   function beginPan(id, x, y, tap) {
+    panStart = { x, y }; panAxis = null;
     mode = 'pan'; panId = id; panSamples = [{ x, y, t: performance.now() }];
     panTap = tap ? { x, y, t: performance.now(), far: 0 } : null;
     canvas.classList.add('panning');
@@ -16518,7 +16659,8 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
   function movePan(x, y) {
     const l = panSamples[panSamples.length - 1], now = performance.now();
     if (isJump(x - l.x, y - l.y, now - l.t)) { panSamples = [{ x, y, t: now }]; return; }   // a glitch: re-anchor, don't move
-    view.x += x - l.x; view.y += y - l.y;
+    if (panAxis !== 'y') view.x += x - l.x;
+    if (panAxis !== 'x') view.y += y - l.y;
     if (panTap) panTap.far = Math.max(panTap.far, hyp(x - panTap.x, y - panTap.y));
     panSamples.push({ x, y, t: now });
     if (panSamples.length > 10) panSamples.shift();
@@ -16540,6 +16682,7 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     if (f && f !== l && now - l.t < 60 && !reduceMotion.matches) {
       const dt = l.t - f.t;
       let vx = (l.x - f.x) / dt, vy = (l.y - f.y) / dt;                  // hand the release velocity to the glide
+      if (panAxis === 'x') vy = 0; else if (panAxis === 'y') vx = 0;
       const v = hyp(vx, vy);
       if (v > GLIDE_MAX) { vx *= GLIDE_MAX / v; vy *= GLIDE_MAX / v; }   // never faster than a real, hard flick
       if (dt > 0 && v > 0.15) { motion = { type: 'glide', vx, vy }; lastFrame = now; }
@@ -16678,6 +16821,14 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
       if (mode === 'draw') {
         if (live && live.ptype === 'touch' && now - live.t0 < 450) endStroke(true);  // it was the start of a pinch
         else { touches.delete(e.pointerId); return; }                                // a resting finger mid-stroke
+      }
+      if (mode === 'pan' && touches.has(panId) && panStart) {                        // one finger already moving the board
+        const l = panSamples[panSamples.length - 1], dx = l.x - panStart.x, dy = l.y - panStart.y;
+        if (panAxis || hyp(dx, dy) >= 12) {
+          if (!panAxis) panAxis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+          if (tap) tap.moved = true;                                                 // (not a two-finger tap)
+          return;
+        }
       }
       cancelSelDrag(); textDown = null;                                              // a second finger turns a tap, lasso or move into a pinch
       beginPinch();
@@ -16879,6 +17030,7 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
 
     if (mode === 'draw' && live && e.pointerId === live.id) endStroke(cancel);
     else if (mode === 'pan' && e.pointerId === panId) endPan();
+    else if (mode === 'pan' && isTouch && panAxis) { if (touches.size <= 1) panAxis = null; }   // the extra finger lifted: free again
     else if (mode === 'laser' && e.pointerId === laserId) { mode = null; laserId = null; }
     else if (mode === 'select' && selDrag && e.pointerId === selDrag.id) {
       const d = selDrag;
@@ -16925,13 +17077,21 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     closePopovers(); stopMotion();
     let dx = e.deltaX, dy = e.deltaY;
     if (e.deltaMode === 1) { dx *= 32; dy *= 32; }
-    const notched = e.deltaMode === 1 || (dx === 0 && Math.abs(dy) >= 40);   // a mouse wheel, not a trackpad
+    // A mouse wheel, not a trackpad. (With Shift held, the browser turns the wheel sideways: deltaX.)
+    const notched = e.deltaMode === 1 || (dx === 0 && Math.abs(dy) >= 40) || (e.shiftKey && dy === 0 && Math.abs(dx) >= 40);
     if (plotActive && doc.strokes.includes(plotActive) && inPlot(plotActive, e.clientX, e.clientY)) {   // over a graph being explored: its own view moves
       const L = plotLocal(plotActive, e.clientX, e.clientY);
       if (e.ctrlKey || e.metaKey || notched) WB.plotZoom(plotActive, Math.exp(dy * (notched ? 0.0016 : 0.01)), L.x, L.y);
       else { const d = plotVec(plotActive, -dx, -dy); WB.plotPan(plotActive, d.x, d.y); }
       plotViewChanged();
       return;
+    }
+    /* A mouse wheel: on its own it zooms; with Shift it scrolls up and down, with Ctrl side to side.
+       On a sheet with sideways scrolling locked, the wheel on its own scrolls up and down (Ctrl zooms). */
+    if (notched) {
+      const amt = dy || dx, mod = e.ctrlKey || e.metaKey;
+      if (e.shiftKey || (hLocked() && !mod)) { view.y -= amt; invalidateView(); return; }
+      if (mod && !hLocked()) { view.x -= amt; invalidateView(); return; }
     }
     if ((e.ctrlKey || e.metaKey || notched) && !zoomLocked()) zoomAt(e.clientX, e.clientY, view.zoom * Math.exp(-dy * (notched ? 0.0016 : 0.01)));
     else if (e.ctrlKey || e.metaKey) return;                  // a locked zoom: a pinch on the trackpad does nothing
@@ -17129,7 +17289,8 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     //    a board whose pictures this one doesn't use, so a picture is only removed once no tab has
     //    used it for a week (an open tab rewrites anything missing on its next save).
     const record = { title: R.title, created: R.created, view: { ...rootView() }, strokes, pages, unsaved, room: WB.live.room() || undefined, roomColor: WB.live.on() ? WB.live.colorIndex() : undefined,
-      path: nav.length ? nav.map((f) => f.item.hier.id) : undefined };   // the board inside an item that is open
+      path: nav.length ? nav.map((f) => f.item.hier.id) : undefined,     // the board inside an item that is open
+      gref: (!fileHandle || saveTarget !== 'file') && WB.gallery.refPath() || undefined };   // which gallery file it is, so a reload saves over it
     try {
       const tx = d.transaction('kv', 'readwrite'), st = tx.objectStore('kv'), now = Date.now();
       tx.onabort = () => storageFailed(tx.error);
@@ -17415,8 +17576,45 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     pdf: { mime: 'application/pdf', name: 'PDF document', note: 'nPdf', vector: true },
     latex: { mime: 'application/pdf', name: 'LaTeX', note: 'nLatex', vector: true, latex: true },
   };
-  const exp = { format: 'png', scale: '2', bg: 'theme', pattern: false, hier: true, order: [], custom: false, latexOut: 'pdf' };
+  const exp = { format: 'png', scale: '2', bg: 'board', halo: false, pattern: false, hier: true, order: [], custom: false, latexOut: 'pdf' };
   const canvasColor = () => getComputedStyle(root).getPropertyValue('--canvas').trim() || '#ffffff';
+  const EXP_BG = { light: '#ffffff', dark: '#1c1c1e' };     // the light and dark boards' own colours
+  /* Each time the window opens: a sheet as a PDF, a board as a PNG, on the board's own colour
+     (light or dark when it is one of those, else "Board"). */
+  function exportDefaults() {
+    exp.format = rootDoc().pages.length ? 'pdf' : 'png';
+    const c = canvasColor().toLowerCase();
+    exp.bg = Object.keys(EXP_BG).find((k) => EXP_BG[k] === c) || 'board';
+    if (syncFormat) syncFormat();
+    if (syncBg) syncBg();
+  }
+  /* The strokes as they'd look on a background of the other brightness: black ink turns white on
+     a dark one, and white ink black on a light one, as when the board's colour changes (only in
+     the file: the board itself stays as it is). */
+  /* A transparent export with the contrast edge on: black and white ink each get a thin edge of the
+     opposite colour beneath them (see WB.haloOf), so they show whatever the viewer's background. */
+  function haloed(strokes) {
+    const out = [];
+    for (const s of strokes) {
+      const line = s.hier ? { ...s } : s;
+      if (inkObject(s) && typeof s.color === 'string' && (swapped(s.color, true) || swapped(s.color, false))) {
+        try { out.push(WB.haloOf(line, lum(s.color) < 0.5 ? '#ffffff' : '#000000', 1)); } catch (e) {}
+      }
+      out.push(s);
+    }
+    return out;
+  }
+  function inkFor(strokes, bg) {
+    if (!bg || isDark(bg) === isDark(canvasColor())) return strokes;
+    const dark = isDark(bg);
+    return strokes.map((s) => {
+      const to = inkObject(s) && swapped(s.color, dark);
+      if (!to) return s;
+      const o = { ...s, color: to };
+      delete o._t; delete o._b; delete o._fb; delete o._path; delete o._opath;
+      return o;
+    });
+  }
 
   async function doExport() {
     commitPending();
@@ -17434,8 +17632,11 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     btn.disabled = true; btn.textContent = tr('exporting');
     try {
       const b = b0 && padded(b0, !sheetPages);
-      let bg = exp.bg === 'none' ? null : exp.bg === 'white' ? '#ffffff' : canvasColor();
+      let bg = exp.bg === 'none' ? null : EXP_BG[exp.bg] || canvasColor();
       if (!bg && F.opaque) bg = canvasColor();
+      const edge = !bg && exp.halo ? haloed : (list) => list;
+      const strokes = edge(inkFor(R.strokes, bg));
+      if (sections) for (const sec of sections) sec.strokes = edge(inkFor(sec.strokes, bg));
       // The board's dots, lines or grid, when asked for, in a colour that shows on the background.
       const pattern = exp.pattern ? WB.patternStyle(settings.grid, bg || canvasColor()) : null;
       let blob, shrunk = false;
@@ -17444,11 +17645,11 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
       // The board rides along inside the file, so Import can give it back editable; a PDF export
       // doesn't repeat its page pictures in it (see WB.pdfPayloadDoc).
       const payload = await WB.boardPayload(WB.serialize(exp.format === 'pdf' ? WB.pdfPayloadDoc(R) : R, RV, { noChats: true }));
-      if (exp.format === 'svg') blob = new Blob([WB.toSVG(R.strokes, b, bg, payload, sheetPages, pattern)], { type: F.mime });
+      if (exp.format === 'svg') blob = new Blob([WB.toSVG(strokes, b, bg, payload, sheetPages, pattern)], { type: F.mime });
       else if (sections) blob = await WB.toPDFSections(sections, bg, payload, pattern);
-      else if (exp.format === 'pdf') blob = await WB.toPDF(R.strokes, b, bg, payload, sheetPages, pattern);
+      else if (exp.format === 'pdf') blob = await WB.toPDF(strokes, b, bg, payload, sheetPages, pattern);
       else {
-        const r = await WB.renderToCanvasAsync(R.strokes, b, +exp.scale, bg, sheetPages, pattern);
+        const r = await WB.renderToCanvasAsync(strokes, b, +exp.scale, bg, sheetPages, pattern);
         shrunk = r.scale < +exp.scale;
         blob = exp.format === 'bmp' ? WB.canvasToBMP(r.canvas) : await WB.canvasToBlob(r.canvas, F.mime, 0.92);
         blob = await WB.embedPayload(blob, payload, r.canvas.width, r.canvas.height);
@@ -18366,6 +18567,19 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     }
   }, true);
 
+  /* Invite others (Settings, beside GitHub): the app's address as a big QR code, and as a link to copy. */
+  const APP_URL = 'https://citromoseper.github.io/Whiteboard/';
+  function openInvite() {
+    try { $('#invite-qr').innerHTML = WB.qrSvg(APP_URL, 8); } catch (e) { $('#invite-qr').textContent = ''; }
+    const a = $('#invite-url'); a.href = APP_URL; a.textContent = APP_URL.replace(/^https:\/\//, '').replace(/\/$/, '');
+    openSheet('#invite');
+  }
+  $('#invite-link').addEventListener('click', (e) => { e.preventDefault(); openInvite(); });
+  $('#invite-copy').addEventListener('click', () => {
+    const done = () => toast(tr('tInviteCopied'));
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(APP_URL).then(done, () => toast(tr('tCopyFail')));
+    else toast(tr('tCopyFail'));
+  });
   function openSheet(id) { closePopovers(); closeSheets(); $(id).classList.add('open'); const f = $('[data-close]', $(id)); if (f) f.focus({ preventScroll: true }); }
   function closeSheets() {
     $$('.scrim.open').forEach((s) => s.classList.remove('open'));
@@ -18385,9 +18599,10 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     'save-gallery': () => WB.gallery.save(),
     'save-file': saveBoardFile,
     'save-to': saveBoardTo,
-    export: () => { syncExport(); openSheet('#export'); },
+    export: () => { exportDefaults(); syncExport(); openSheet('#export'); },
     import: importFile,
     settings: () => openSheet('#settings'),
+    invite: openInvite,
     buddy: () => WB.buddy.summon(),
     copy: () => (selection.size ? copySelection(false) : copyBoard()),
     paste: pasteButton,
@@ -19097,7 +19312,9 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     $('#scale-block').hidden = !!F.vector;
     const none = $('[data-seg="bg"] [data-value="none"]');
     none.disabled = !!F.opaque;
-    if (F.opaque && exp.bg === 'none') { exp.bg = 'theme'; syncBg(); }
+    if (F.opaque && exp.bg === 'none') { exp.bg = 'board'; syncBg(); }
+    $('#exp-halo-block').hidden = tex || exp.bg !== 'none';
+    $('#exp-halo').setAttribute('aria-checked', String(exp.halo));
     // The pattern switch only means something when the canvas has one.
     $('#exp-pattern-block').hidden = settings.grid === 'none';
     $('#exp-pattern').setAttribute('aria-checked', String(exp.pattern));
@@ -19181,7 +19398,8 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     syncFormat = seg('format', () => exp.format, (v) => { exp.format = v; syncExport(); });
     seg('latexOut', () => exp.latexOut, (v) => { exp.latexOut = v; syncExport(); });
     seg('scale', () => exp.scale, (v) => { exp.scale = v; });
-    syncBg = seg('bg', () => exp.bg, (v) => { exp.bg = v; });
+    syncBg = seg('bg', () => exp.bg, (v) => { exp.bg = v; syncExport(); });
+    $('#exp-halo').addEventListener('click', () => { exp.halo = !exp.halo; syncExport(); });
     $('#exp-pattern').addEventListener('click', () => { exp.pattern = !exp.pattern; syncExport(); });
     $('#exp-hier').addEventListener('click', () => { exp.hier = !exp.hier; syncExport(); });
     initOrderList();
@@ -19764,6 +19982,8 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     titleEl.value = shownTitle();
     invalidate();
     if (Array.isArray(saved.path) && !savedRoom) reopenPath = saved.path;
+    // A board from the gallery is still that file: Save goes over it, and cloud sync keeps it in step.
+    if (saved.gref && !savedRoom) await WB.gallery.restoreRef(saved.gref);
   }
   let reopenPath = null;      // the hierarchical item that was open, as ids from the top board
   restoreBoard().catch((e) => console.error('restoring the board', e)).finally(() => {

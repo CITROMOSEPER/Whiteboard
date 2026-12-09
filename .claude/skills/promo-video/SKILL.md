@@ -5,20 +5,21 @@ description: Make a short vertical promo/tutorial video of the Whiteboard app fo
 
 # Promo videos for the Whiteboard channel
 
-The channel posts short vertical videos that show the app's features. Video 1, "Your first drawing", set the format; the user approved it and published it on 2026-12-07. Make every new video in exactly this format, unless the user asks for a change. The user describes only what the video is about (which features, in what order). Everything below is already decided: don't ask about it again.
+The channel posts short vertical videos that show the app's features. Video 1, "Your first drawing", set the format; the user approved it and published it on 2026-12-07. On 2026-12-09 the user changed two things, from video 3 (stickers) on: **a calmer pace** and **a calm opening card instead of the time-lapse hook** (both below). Make every new video in exactly this format, unless the user asks for a change. The user describes only what the video is about (which features, in what order). Everything below is already decided: don't ask about it again.
 
-The pipeline is in `promo/` (see `promo/README.md`), with video 1 as the working example in `promo/video1/`. For a new video, copy that folder to `promo/videoN/`, rewrite the scenes in `record.py` and the words in `make.py`, then run it.
+The pipeline is in `promo/` (see `promo/README.md`). **Video 3 (`promo/video3/`) is the working example** of the current format: opening card, pace, captions under the selection bar. For a new video, copy that folder to `promo/videoN/`, rewrite the scenes in `record.py` (its `WORDS` hold the title), then run it. (Videos 1 and 2 still use the old time-lapse hook; don't copy their `make.py`.)
 
 ## The format (fixed)
 
-**Frame:** 1080 × 1920, 30 fps, H.264 `yuv420p`, TV range, BT.709. AAC audio at 48 kHz, normalised to −14 LUFS (true peak −1). Length about 30–40 s.
+**Frame:** 1080 × 1920, 30 fps, H.264 `yuv420p`, TV range, BT.709. AAC audio at 48 kHz, normalised to −14 LUFS (true peak −1). Length about 50–75 s: the slower pace makes them longer than video 1, and that's fine. Show fewer things rather than rush them.
 
 **Look:** always **dark mode**. The app runs at 432 × 768 CSS px × 2.5 (phone layout). Its top bars and dock are pulled into the platforms' safe area with `--top: 62px` and `--bottom: 190px`. Keep anything that matters out of the right ~56 CSS px between y 230 and 560 (the platforms' buttons) and out of the bottom ~190 CSS px.
 
 **Structure:**
-1. **Hook, 0–2.0 s** (one bar of the music): a time-lapse of the whole demo, from the first drawing step to the end card, squeezed into 2 s. Over it, the title from `lib/title.html#hook`: a blue pill kicker (e.g. "The basics"), a big white title line, and a second line under the app's yellow highlighter stroke. The title must grab attention and say what the viewer gets.
-2. **Hard cut with a whoosh** into the real-speed demo, starting from the board a moment before the first caption.
-3. **Numbered steps.** Each one shows a caption pill (blue numbered badge, bold white text, optional grey hint in `<small>`) with a soft pop, then the action. Roughly 2.5–4 s per step. Steps show only what the video is about.
+1. **Opening card, about 4 s** (no time-lapse: the user dropped it as too hectic). It mirrors the end card: the dark board with its dot grid and blue glow, doodles drawing themselves slowly, then the logo, the blue kicker pill (e.g. "Stickers"), a big white title line and a second line that the app's yellow highlighter stroke draws itself under. Everything comes in one after another, unhurried. It is `PROMO.intro(kicker, title, mark)`, put up *before* `s.start()` so the video opens on it, then `PROMO.introPlay()` (mark `intro`), about 3.5 s later `PROMO.introHide()` (mark `reveal`), a 0.65 s fade to the board. The title must grab attention and say what the viewer gets, and stay short (each line about 10 characters or fewer: "Ready in / one tap.").
+   **Its sound matches the end card's:** the music fades in with only the plucks and the marimba (no drums, no bass), the same chime as the end card plays as the title comes in (`at('intro') + 0.95`), and a soft swell (`swells=[…]`, not the whoosh) leads into the full beat, which starts on the beat nearest the middle of the fade (`music.track(…, intro=beat_in)`). See `video3/make.py`.
+2. **The demo, at real speed**, from the board as the card fades.
+3. **Numbered steps, at an easy pace.** Each one shows a caption pill (blue numbered badge, bold white text, optional grey hint in `<small>`) with a soft pop. Then let it be read: about **1.1 s** before the action starts (`READ`). Do the action at a hand's natural speed (drags about 1 s, not 0.3 s). Leave the result on screen about **1.6 s** (`LOOK`) before the next caption. That comes to roughly **5–7 s per step**, more for steps with several actions. The viewer must be able to follow every step on first viewing. Steps show only what the video is about.
 4. **End card, about 4 s:** dark board with the dot grid and a blue glow, and doodles (orange circle, yellow star, blue wave, green triangle, red arrow, purple dots) that draw themselves. Then the logo, "Whiteboard", "Free. No download, no account.", the rounded QR code to `https://citromoseper.github.io/Whiteboard/`, "Scan to start drawing" and the short URL. A chime plays, and the music fades out.
 
 **Input:**
@@ -35,7 +36,7 @@ The pipeline is in `promo/` (see `promo/README.md`), with video 1 as the working
 - type: Segoe UI Variable Display/Text in bold, Segoe Print for handwriting.
 
 **Music:**
-- Original only. `lib/music.py` synthesizes a 120 BPM pop beat in F major (I–V–vi–IV, claps, plucks, marimba hook), plus pops, whooshes and chimes at given times. Reuse it.
+- Original only. `lib/music.py` synthesizes a 120 BPM pop beat in F major (I–V–vi–IV, claps, plucks, marimba hook), plus pops, whooshes, swells and chimes at given times, and a calm drum-less opening (`intro=`). Reuse it.
 - Never use or download trending or copyrighted sounds.
 - Tell the user they can add a trending sound in the TikTok app themselves.
 - You can't hear the result: say so, and check the levels with ffmpeg's `ebur128` instead.
@@ -53,7 +54,7 @@ The pipeline is in `promo/` (see `promo/README.md`), with video 1 as the working
 
 ## Steps
 
-1. `cd promo/videoN`, then `python record.py` (about 40 s). It drives the app in headless Chrome and saves timestamped frames to `build/`. Each step calls `s.mark('sK')`, plus `end` and `stop`.
+1. `cd promo/videoN`, then `python record.py` (about as long as the video; run it in the background). It drives the app in headless Chrome and saves timestamped frames to `build/`. Each step calls `s.mark('sK')`, plus `end` and `stop`.
 2. `python make.py` builds `out/<name>.mp4` and `out/thumbnail.png`.
 3. `python endcard_check.py` must read the QR code at every size.
 4. **Review before showing the user:**
@@ -63,7 +64,7 @@ The pipeline is in `promo/` (see `promo/README.md`), with video 1 as the working
    - loudness close to −14 LUFS;
    - `ffprobe` showing `yuv420p(tv, bt709)`;
    - fix and re-record until every step reads clearly: right colours, captions not covered by app UI, nothing clipped.
-5. Send the MP4 and the cover with SendUserFile. Explain the hook, the steps and the end card. Say what you couldn't check (the sound).
+5. Send the MP4 and the cover with SendUserFile. Explain the opening card, the steps and the end card. Say what you couldn't check (the sound).
 
 ## Publishing (only on the user's go-ahead, each time)
 
@@ -86,7 +87,7 @@ The pipeline is in `promo/` (see `promo/README.md`), with video 1 as the working
 2. Saving and opening: the gallery in detail, Save as… / Open from… (`promo/video2/`, made 2026-12-08). It starts from video 1's house. Exports and cloud sync are left for later videos.
 3. Exports (their own video).
 4. Cloud sync (their own video).
-5. Stickers (their own video).
+5. Stickers (`promo/video3/`, made 2026-12-09): the built-in stickers, making your own, the sticker gallery's folders. First video in the calm format.
 6. The laser pointer together with live sharing.
 7. Later: gestures, double taps and the like (snapping shapes, drag-a-colour fill, scratch-out, hold to select, pinch...).
 
@@ -94,7 +95,11 @@ The pipeline is in `promo/` (see `promo/README.md`), with video 1 as the working
 
 - Headless Chrome needs `--force-device-scale-factor=2.5`, or screencast frames come at the CSS size (432 × 768) and the video is a blurry upscale.
 - Screencast frames arrive only when something changes. `encode.timeline` holds the last frame to make a steady 30 fps.
-- A selection brings up the app's selection bar where the caption sits, so hide the caption (`PROMO.hideCaption()`) once something is selected.
+- A selection brings up the app's selection bar where the caption sits. Don't hide the caption: move it under the bar with `PROMO.captionLow(true)` while something is selected, and back with `captionLow(false)` before a gallery or menu opens.
+- Clear a selection with Escape (`deselect()` in `video3/record.py`), not a tap on the board: a tap can land on an object and open its panel.
+- Drags must start and end on the board, above the dock (CSS y < about 510). A drag that starts on a panel moves the panel. A sticker or object bigger than the phone screen has corners out of reach: zoom the board out first (before recording, in JS), as video 3 does at 50 %.
+- The dock at phone width has room for only a few colours. Hide the tools the video doesn't use, so the colours it picks are there (`pick()` fails loudly otherwise).
+- Cover art without app UI: render the board with the app's own renderer (`art()` in `video3/record.py`: `WB.renderToCanvas` to a PNG) instead of cropping a screenshot.
 - Board names longer than about 10 characters get an ellipsis on the phone layout ("My first dra…"): keep names short.
 - QR code: the white card's padding is the quiet zone and must be about 4 modules (padding 26 px on a 220 px card). Round dots and rounded eyes read fine with ZXing. OpenCV's QR reader fails on dot-style codes, so don't judge by it.
 - MJPEG frames are full range: convert to TV range and BT.709 in the encode (done in `make.py`), or apps show the contrast slightly off.

@@ -122,7 +122,19 @@ HOOK = [  # (beat within the 4-bar loop, note): F major pentatonic, bouncy
 ]
 
 
-def track(duration, pops=(), whooshes=(), chimes=(), fade_out=1.2):
+def swell(length=1.4):
+    """A soft rising breath of filtered noise, ending where the beat comes in (gentler than a whoosh)."""
+    n = int(length * SR); t = np.arange(n) / SR
+    x = rng.standard_normal(n); out = np.zeros(n); acc = 0.0
+    for i in range(n):
+        fc = 200 + 2600 * (t[i] / length) ** 2.2
+        a = np.exp(-2 * np.pi * fc / SR); acc = (1 - a) * x[i] + a * acc; out[i] = acc
+    return out * (t / length) ** 2.4 * np.minimum(1, (length - t) / 0.05) * 1.6
+
+
+def track(duration, pops=(), whooshes=(), chimes=(), fade_out=1.2, intro=0.0, swells=()):
+    """intro: seconds of calm opening before the beat comes in: the plucks and the marimba alone,
+    fading in, no drums or bass (the opening card plays over it); the full beat from `intro` on."""
     n = int(duration * SR) + SR
     drums = np.zeros((n, 2)); music = np.zeros((n, 2)); fx = np.zeros((n, 2))
     K, C, Hc, Ho = kick(), clap(), hat(), hat(True)
@@ -140,8 +152,9 @@ def track(duration, pops=(), whooshes=(), chimes=(), fade_out=1.2):
         add(drums, Hc, t + BEAT * 0.25, 0.08, -0.3); add(drums, Hc, t + BEAT * 0.75, 0.08, -0.3)
         if b % 4 == 3: add(drums, Ho, t + BEAT / 2, 0.16, 0.2)
         root, notes = CHORDS[(b // 4) % 4]
-        add(music, bass(root, BEAT / 2 * 0.95), t + BEAT / 2, 0.55)
-        add(music, bass(root + 12, BEAT / 2 * 0.9), t + BEAT * 0.75, 0.18)
+        if t >= intro - 1e-6:                                   # the bass comes in with the drums
+            add(music, bass(root, BEAT / 2 * 0.95), t + BEAT / 2, 0.55)
+            add(music, bass(root + 12, BEAT / 2 * 0.9), t + BEAT * 0.75, 0.18)
         add(music, P[notes], t + BEAT / 2, 0.42, -0.25)
         add(music, P[notes], t + BEAT / 2 + 0.012, 0.32, 0.25)
     loop = 16 * BEAT
@@ -152,6 +165,14 @@ def track(duration, pops=(), whooshes=(), chimes=(), fade_out=1.2):
                 add(music, M[note], t, 0.30, 0.15)
                 add(music, M[note] * 0.5, t + BEAT * 0.75, 0.12, -0.4)    # a little echo
     music *= duck[:, None]
+    if intro > 0:
+        i0 = int(intro * SR); k = np.arange(min(i0, n)) / SR
+        drums[:i0] = 0
+        calm = np.clip(k / (intro * 0.45), 0, 1) ** 1.5 * 0.75             # fades in over the first half of the card
+        music[:len(k)] *= calm[:, None]
+        music[:len(k)] /= np.maximum(duck[:len(k)], 1e-3)[:, None]       # no kick there, so no pumping either
+    for t in swells:
+        w = swell(); add(fx, w, t - len(w) / SR, 0.30)
     for t in pops: add(fx, pop(), t, 0.22)
     for t in whooshes:
         w = whoosh(); add(fx, w, t - len(w) / SR, 0.35)

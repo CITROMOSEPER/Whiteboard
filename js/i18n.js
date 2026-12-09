@@ -1021,6 +1021,44 @@
   };
   for (const l in PATTERN) if (D[l]) [D[l].exportPattern, D[l].exportPatternNote, D[l].deletePage, D[l].tPageDeleted] = PATTERN[l];
 
+  /* Contrast edge on black and white ink in a transparent export: [title, note]. */
+  const HALO = {
+    en: ['Contrast edge', 'A thin edge of the opposite colour round black and white ink, so it shows on light and dark backgrounds alike'],
+    hu: ['Kontrasztos szegély', 'Vékony, ellentétes színű szegély a fekete és fehér tinta körül, hogy világos és sötét háttéren is látszódjon'],
+    de: ['Kontrastrand', 'Ein feiner Rand in der Gegenfarbe um schwarze und weiße Tinte, damit sie auf hellem und dunklem Hintergrund sichtbar ist'],
+    fr: ['Bord contrasté', 'Un fin contour de la couleur opposée autour de l’encre noire et blanche, visible sur fond clair comme sombre'],
+    it: ['Bordo a contrasto', 'Un sottile bordo del colore opposto attorno all’inchiostro nero e bianco, visibile su sfondi chiari e scuri'],
+    es: ['Borde de contraste', 'Un borde fino del color opuesto alrededor de la tinta negra y blanca, para que se vea en fondos claros y oscuros'],
+    pt: ['Contorno de contraste', 'Um contorno fino da cor oposta à volta da tinta preta e branca, para se ver em fundos claros e escuros'],
+    ru: ['Контрастная кайма', 'Тонкая кайма противоположного цвета вокруг чёрных и белых линий, чтобы их было видно на светлом и тёмном фоне'],
+    uk: ['Контрастна облямівка', 'Тонка облямівка протилежного кольору навколо чорних і білих ліній, щоб їх було видно на світлому й темному тлі'],
+    tr: ['Kontrast kenarı', 'Siyah ve beyaz mürekkebin çevresinde karşıt renkte ince bir kenar; açık ve koyu arka planda görünür'],
+    zh: ['对比描边', '在黑色和白色笔迹周围加一圈相反颜色的细边，使其在浅色和深色背景上都清晰可见'],
+    ja: ['コントラストの縁', '黒と白のインクの周りに反対色の細い縁を付け、明るい背景でも暗い背景でも見えるようにします'],
+    ar: ['حافة تباين', 'حافة رفيعة باللون المعاكس حول الحبر الأسود والأبيض، ليظهر على الخلفيات الفاتحة والداكنة'],
+    hi: ['कंट्रास्ट किनारा', 'काली और सफ़ेद स्याही के चारों ओर उलटे रंग का पतला किनारा, ताकि वह हल्की और गहरी दोनों पृष्ठभूमि पर दिखे'],
+  };
+  for (const l in HALO) if (D[l]) [D[l].expHalo, D[l].expHaloNote] = HALO[l];
+
+  /* Invite others (Settings): [link and title, note, copy button, copied]. */
+  const INVITE = {
+    en: ['Invite others', 'Scan it with a phone camera to open Whiteboard. It’s free, and works in any browser.', 'Copy link', 'Link copied'],
+    hu: ['Hívj meg másokat', 'Olvasd be telefonos kamerával a Whiteboard megnyitásához. Ingyenes, és bármilyen böngészőben működik.', 'Link másolása', 'Link kimásolva'],
+    de: ['Andere einladen', 'Mit der Handykamera scannen, um Whiteboard zu öffnen. Kostenlos und in jedem Browser.', 'Link kopieren', 'Link kopiert'],
+    fr: ['Inviter d’autres personnes', 'Scannez-le avec l’appareil photo d’un téléphone pour ouvrir Whiteboard. C’est gratuit et fonctionne dans tout navigateur.', 'Copier le lien', 'Lien copié'],
+    it: ['Invita altri', 'Inquadralo con la fotocamera del telefono per aprire Whiteboard. È gratis e funziona in ogni browser.', 'Copia link', 'Link copiato'],
+    es: ['Invitar a otros', 'Escanéalo con la cámara del móvil para abrir Whiteboard. Es gratis y funciona en cualquier navegador.', 'Copiar enlace', 'Enlace copiado'],
+    pt: ['Convidar outras pessoas', 'Leia-o com a câmara do telemóvel para abrir o Whiteboard. É grátis e funciona em qualquer navegador.', 'Copiar ligação', 'Ligação copiada'],
+    ru: ['Пригласить других', 'Отсканируйте камерой телефона, чтобы открыть Whiteboard. Бесплатно, работает в любом браузере.', 'Копировать ссылку', 'Ссылка скопирована'],
+    uk: ['Запросити інших', 'Відскануйте камерою телефона, щоб відкрити Whiteboard. Безкоштовно, працює в будь-якому браузері.', 'Копіювати посилання', 'Посилання скопійовано'],
+    tr: ['Başkalarını davet et', 'Whiteboard’u açmak için telefon kamerasıyla tarayın. Ücretsizdir ve her tarayıcıda çalışır.', 'Bağlantıyı kopyala', 'Bağlantı kopyalandı'],
+    zh: ['邀请他人', '用手机相机扫描即可打开 Whiteboard。免费，任何浏览器都能用。', '复制链接', '已复制链接'],
+    ja: ['ほかの人を招待', 'スマートフォンのカメラで読み取ると Whiteboard が開きます。無料で、どのブラウザでも使えます。', 'リンクをコピー', 'リンクをコピーしました'],
+    ar: ['ادعُ الآخرين', 'امسحه بكاميرا الهاتف لفتح Whiteboard. مجاني ويعمل في أي متصفح.', 'نسخ الرابط', 'تم نسخ الرابط'],
+    hi: ['दूसरों को आमंत्रित करें', 'Whiteboard खोलने के लिए फ़ोन के कैमरे से स्कैन करें। यह मुफ़्त है और किसी भी ब्राउज़र में चलता है।', 'लिंक कॉपी करें', 'लिंक कॉपी हुआ'],
+  };
+  for (const l in INVITE) if (D[l]) [D[l].invite, D[l].inviteNote, D[l].inviteCopy, D[l].tInviteCopied] = INVITE[l];
+
   /* Opening a pasted share link; asking before a link replaces unsaved work. */
   const LINK_KEYS = ['mOpenLink', 'openLinkTitle', 'openLinkNote', 'openLinkGo', 'confirmShared', 'openSharedBtn', 'tLinkBad'];
   const LINK = {

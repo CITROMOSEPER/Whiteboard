@@ -284,6 +284,12 @@ html.no-cursor #brush-cursor { display: none; }
 .credit-links + .credit-links { margin-top: 2px !important; }      /* the socials, under Website · Privacy · GitHub */
 .credit-links a { color: var(--accent); text-decoration: none; }
 .credit-links a:hover { text-decoration: underline; }
+/* Invite others: the QR code large enough to scan from across a desk, and the address under it. */
+.invite-note { text-align: center; margin: 0 0 14px; }
+.invite-qr { width: min(300px, 72vw, 48vh); aspect-ratio: 1; margin: 0 auto; border-radius: calc(14px * var(--sq)); corner-shape: squircle; overflow: hidden; background: #fff; }
+.invite-qr svg { display: block; width: 100%; height: 100%; }
+.invite-url { text-align: center; margin: 12px 0 16px; font-size: 17px; font-weight: 600; word-break: break-all; }
+.invite-url a { color: var(--accent); text-decoration: none; }
 #app-version { font-variant-numeric: tabular-nums; opacity: 0.8; }
 .menu hr { border: 0; height: 1px; background: var(--hairline); margin: 5px 10px; }
 
@@ -548,7 +554,9 @@ body.pipetting #canvas { cursor: crosshair; }
 }
 .g-icon:hover { box-shadow: inset 0 0 0 0.5px var(--hairline), 0 6px 18px rgba(0, 0, 0, 0.14); }
 .g-icon:active { transform: scale(0.97); }
-.g-icon canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
+/* The preview fills the tile and fits inside it (a tall one, like a square sticker or a portrait page, isn't cut off). */
+.g-icon { position: relative; }
+.g-icon canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
 .g-icon svg { width: 58%; }
 .g-icon.broken::after { content: "?"; font-size: 2rem; color: var(--ink-2); }
 .g-more {

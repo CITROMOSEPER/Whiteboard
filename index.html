@@ -445,10 +445,24 @@
     <!-- Credits and version. VERSION RULE (see CLAUDE.md): YYYY.MM.DD.NN, NN = that day's release count. -->
     <footer class="credits">
       <p>Nemes Dániel © 2026-now</p>
-      <p id="app-version">version: 2026.12.09.01.</p>
-      <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a id="privacy-link" href="https://citromoseper.github.io/Whiteboard-site/privacy/" target="_blank" rel="noopener" data-i18n="privacy">Privacy</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a></p>
+      <p id="app-version">version: 2026.12.09.02.</p>
+      <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a id="privacy-link" href="https://citromoseper.github.io/Whiteboard-site/privacy/" target="_blank" rel="noopener" data-i18n="privacy">Privacy</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a> · <a href="#" id="invite-link" data-i18n="invite">Invite others</a></p>
       <p class="credit-links"><a href="https://www.youtube.com/@Whiteboard.citromoseper" target="_blank" rel="noopener">YouTube</a> · <a href="https://www.instagram.com/whiteboard.citromoseper/" target="_blank" rel="noopener">Instagram</a> · <a href="https://www.tiktok.com/@whiteboard.citromoseper" target="_blank" rel="noopener">TikTok</a></p>
     </footer>
+  </div>
+</div>
+
+<!-- Invite others: a big QR code of the app's address, to scan from another phone -->
+<div class="scrim" id="invite" role="dialog" aria-modal="true" aria-labelledby="invite-title">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="invite-title" data-i18n="invite"></h2>
+      <button class="pill-btn" data-close data-i18n="done"></button>
+    </div>
+    <p class="note invite-note" data-i18n="inviteNote"></p>
+    <div class="invite-qr" id="invite-qr" role="img" aria-label="QR"></div>
+    <p class="invite-url"><a id="invite-url" target="_blank" rel="noopener"></a></p>
+    <button class="primary" id="invite-copy" data-i18n="inviteCopy"></button>
   </div>
 </div>
 
@@ -524,9 +538,20 @@
     <h3 data-i18n="background" class="bg-part"></h3>
     <div class="group bg-part">
       <div class="seg" data-seg="bg" role="radiogroup">
-        <button role="radio" data-value="theme" data-i18n="board"></button>
-        <button role="radio" data-value="white" data-i18n="white"></button>
+        <button role="radio" data-value="light" data-i18n="light"></button>
+        <button role="radio" data-value="dark" data-i18n="dark"></button>
+        <button role="radio" data-value="board" data-i18n="board"></button>
         <button role="radio" data-value="none" data-i18n="transparent"></button>
+      </div>
+    </div>
+
+    <div id="exp-halo-block" hidden>
+      <h3 data-i18n="expHalo"></h3>
+      <div class="group">
+        <div class="row">
+          <p class="note" id="lbl-exp-halo" data-i18n="expHaloNote"></p>
+          <button class="switch" role="switch" id="exp-halo" aria-labelledby="lbl-exp-halo" aria-checked="false"></button>
+        </div>
       </div>
     </div>
 
