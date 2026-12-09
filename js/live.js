@@ -192,8 +192,14 @@
   }
 
   /* ---- What others changed ---- */
+  const stampOf = (m) => (isFinite(m.t) && m.t >= 0 && m.t < 1e13 ? +m.t : undefined);
   function handle(from, m) {
-    if (m.k === 'ops' && Array.isArray(m.ops)) { ghosts.delete(from); applyOps(from, m.ops); }
+    if (m.k === 'ops' && Array.isArray(m.ops)) {
+      ghosts.delete(from);
+      const d = drags.get(from);
+      if (d) { d.tx = d.dx; d.ty = d.dy; }       // where they let go comes with these: no more gliding
+      applyOps(from, m.ops);
+    }
     else if (m.k === 'state' && Array.isArray(m.items)) {
       if (seeds) settleSeeds(m);
       applyOps(from, m.items);
@@ -204,7 +210,7 @@
       for (const k of m.keys.slice(0, 500)) { const src = findImage(k); if (src) send({ k: 'img', key: k, src }, from); }
     } else if (m.k === 'img' && typeof m.key === 'string' && typeof m.src === 'string') gotImage(m.key, m.src);
     else if (m.k === 'ink') gotInk(from, m);
-    else if (m.k === 'inkEnd') { const g = ghosts.get(from); if (g) g.end = Date.now(); host.requestFrame(); }
+    else if (m.k === 'inkEnd') { const g = ghosts.get(from); if (g) { g.end = Date.now(); g.base = g.all.length; } host.requestFrame(); }
     else if (m.k === 'hello') {
       names.set(from, cleanName(m.name));
       const b = cleanName(m.b);
@@ -215,7 +221,7 @@
       if (m.off || !buddies.has(from)) host.pointer(from + '~b', null);
       else if (isFinite(m.x) && isFinite(m.y) && Math.abs(m.x) < 1e9 && Math.abs(m.y) < 1e9) {
         const owner = nameOf(from);
-        host.pointer(from + '~b', { x: +m.x, y: +m.y, color: WB.buddyTint(colorOf(from)), name: owner ? buddies.get(from) + ' · ' + owner : buddies.get(from), buddy: true, pen: !!m.pen });
+        host.pointer(from + '~b', { x: +m.x, y: +m.y, color: WB.buddyTint(colorOf(from)), name: owner ? buddies.get(from) + ' · ' + owner : buddies.get(from), buddy: true, pen: !!m.pen, t: stampOf(m) });
       }
     }
     else if (m.k === 'lock' && Array.isArray(m.ids)) gotLock(from, m.ids.slice(0, 100000));
@@ -228,9 +234,9 @@
       if (m.off) host.pointer(from, null);
       else if (typeof m.g === 'string' && isFinite(m.mx) && isFinite(m.my)) {
         const s = objs.get(m.g);
-        if (s && s.tool === 'plot') host.pointer(from, { plot: s, mx: +m.mx, my: +m.my, color: colorOf(from), name: nameOf(from) });
+        if (s && s.tool === 'plot') host.pointer(from, { plot: s, mx: +m.mx, my: +m.my, color: colorOf(from), name: nameOf(from), t: stampOf(m) });
         else host.pointer(from, null);
-      } else if (isFinite(m.x) && isFinite(m.y) && Math.abs(m.x) < 1e9 && Math.abs(m.y) < 1e9) host.pointer(from, { x: +m.x, y: +m.y, color: colorOf(from), name: nameOf(from) });
+      } else if (isFinite(m.x) && isFinite(m.y) && Math.abs(m.x) < 1e9 && Math.abs(m.y) < 1e9) host.pointer(from, { x: +m.x, y: +m.y, color: colorOf(from), name: nameOf(from), t: stampOf(m) });
     }
   }
   /* The share link's own copy of the board was only there to show something at once. When the
@@ -362,25 +368,34 @@
     let g = ghosts.get(from);
     if (!m.from) {
       if (!(m.width > 0 && m.width < 5000)) return;
-      if (m.tool === 'eraser') g = { seq: m.n, s: { tool: 'eraser', width: +m.width, opacity: Math.min(1, Math.max(0.01, +m.opacity || 1)), smooth: !!m.smooth, points: [] } };
+      if (m.tool === 'eraser') g = { seq: m.n, all: [], s: { tool: 'eraser', width: +m.width, opacity: Math.min(1, Math.max(0.01, +m.opacity || 1)), smooth: !!m.smooth, points: [] } };
       else if (!HEX.test(m.color)) return;
-      else g = { seq: m.n, s: { tool: 'pen', color: m.color.toLowerCase(), width: +m.width, opacity: Math.min(1, Math.max(0.01, +m.opacity || 1)), hl: !!m.hl, dash: WB.DASHES[m.dash] ? m.dash : undefined, smooth: !!m.smooth, points: [] } };
+      else g = { seq: m.n, all: [], s: { tool: 'pen', color: m.color.toLowerCase(), width: +m.width, opacity: Math.min(1, Math.max(0.01, +m.opacity || 1)), hl: !!m.hl, dash: WB.DASHES[m.dash] ? m.dash : undefined, smooth: !!m.smooth, points: [] } };
       ghosts.set(from, g);
-    } else if (!g || g.seq !== m.n || g.s.points.length !== m.from) return;
+    } else if (!g || g.seq !== m.n || g.all.length !== m.from) return;
     for (const v of m.pts) if (!isFinite(v)) return;
-    g.s.points.push(...m.pts);
-    delete g.s._path;
-    g.t = Date.now(); g.end = 0;
+    const now = Date.now();
+    // Its new points are let out over about as long as it took them to come, so the line grows
+    // steadily instead of in jumps (whatever was still waiting from before is shown at once).
+    g.gap = m.from ? Math.min(150, Math.max(20, now - g.t)) : 40;
+    g.base = g.all.length; g.at = now;
+    g.all.push(...m.pts);
+    g.t = now; g.end = 0;
     host.requestFrame();
   }
   /* Others' lines in progress, to draw over the board. */
   function inkGhosts() {
     const now = Date.now(), out = [];
+    let growing = false;
     for (const [id, g] of ghosts) {
       if ((g.end && now - g.end > 600) || now - g.t > 8000) { ghosts.delete(id); continue; }
+      const f = Math.min(1, (now - g.at) / g.gap), n = g.base + 2 * Math.floor((g.all.length - g.base) / 2 * f);
+      if (n !== g.s.points.length) { g.s.points = g.all.slice(0, n); delete g.s._path; }
+      if (n < g.all.length) growing = true;
       if (g.s.points.length >= 2) out.push(g.s);
     }
-    if (ghosts.size) setTimeout(host.requestFrame, 200);
+    if (growing) host.requestFrame();
+    else if (ghosts.size) setTimeout(host.requestFrame, 200);
     return out;
   }
 
@@ -480,9 +495,25 @@
     for (const [id, p] of locks) if (p === from) { const s = objs.get(id); if (s && doc().strokes.includes(s)) list.push(s); }
     const d = drags.get(from) || { dx: 0, dy: 0, list };
     d.list = list;
-    host.translate(list, +m.dx - d.dx, +m.dy - d.dy);
-    d.dx = +m.dx; d.dy = +m.dy;
+    d.tx = +m.dx; d.ty = +m.dy;
     drags.set(from, d);
+    if (!dragRaf) { dragStep = performance.now(); dragRaf = requestAnimationFrame(glideDrags); }
+  }
+  /* Their moves come ~30 times a second, unevenly over the network: what they move glides after
+     where it was last said to be (dx, dy: how far it is shown moved; tx, ty: how far it has gone). */
+  let dragRaf = 0, dragStep = 0;
+  function glideDrags(now) {
+    dragRaf = 0;
+    const k = 1 - Math.exp(-Math.min(64, Math.max(0, now - dragStep)) / 45);
+    dragStep = now;
+    let more = false;
+    for (const d of drags.values()) {
+      let sx = (d.tx - d.dx) * k, sy = (d.ty - d.dy) * k;
+      if (Math.abs(d.tx - d.dx - sx) < 0.05 && Math.abs(d.ty - d.dy - sy) < 0.05) { sx = d.tx - d.dx; sy = d.ty - d.dy; }
+      else more = true;
+      if (sx || sy) { host.translate(d.list, sx, sy); d.dx += sx; d.dy += sy; }
+    }
+    if (more) dragRaf = requestAnimationFrame(glideDrags);
   }
   /* Objects I hold changed shape (resizing, turning): send them a few times a second. */
   function editHeld() {
@@ -548,7 +579,10 @@
     if (room) send(helloMsg());
     host.peopleChanged();
   }
-  const bptrMsg = () => ({ k: 'bptr', x: bptr.x, y: bptr.y, pen: bptr.pen });
+  /* t: when it was sent, by the sender's clock: the others space the pointer's moves out as they were
+     made, however bunched up the network delivers them (see remotePointer in app.js). */
+  const stamp = () => Math.round(performance.now());
+  const bptrMsg = () => ({ k: 'bptr', x: bptr.x, y: bptr.y, pen: bptr.pen, t: stamp() });
   /* My buddy's pointer, in board coordinates (null: not pointing), like mine; pen: it is writing or drawing. */
   function buddyPointer(p) {
     if (!room) return;
@@ -591,7 +625,7 @@
     if (wait <= 0) go(); else ptrTimer = setTimeout(go, wait);
   }
 
-  const ptrMsg = () => (ptr.g ? { k: 'ptr', g: ptr.g, mx: ptr.mx, my: ptr.my } : { k: 'ptr', x: ptr.x, y: ptr.y });
+  const ptrMsg = () => (ptr.g ? { k: 'ptr', g: ptr.g, mx: ptr.mx, my: ptr.my, t: stamp() } : { k: 'ptr', x: ptr.x, y: ptr.y, t: stamp() });
 
   WB.live = {
     init(h) { host = h; },

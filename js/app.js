@@ -866,8 +866,13 @@
   }
   function laserOff() { laser.el.classList.remove('on'); WB.live.pointer(null); }
   /* Others' laser pointers on a live board: a dot each, in their colour, with its streak. They are
-     kept in board coordinates, so they stay on the right spot while the board is moved or zoomed. */
-  const pointers = new Map();     // peer -> { el, trail: [{ x, y, t }], color, x, y }
+     kept in board coordinates, so they stay on the right spot while the board is moved or zoomed.
+     Their moves come ~30 times a second and the network delivers them unevenly (some late, some
+     bunched up), so they are not shown as they come: each is put on its own timeline, by when it
+     was sent, and played back a little behind, along a smooth curve through them. How far behind
+     follows how late their messages have lately been (PTR_DELAY when that can't be told). */
+  const pointers = new Map();     // peer -> { el, trail: [{ x, y, t }], buf: [{ x, y, t }], color, x, y }
+  const PTR_DELAY = 110;
   function remotePointer(id, p) {
     let q = pointers.get(id);
     if (!p) { if (q) { q.el.remove(); pointers.delete(id); requestFrame(); } return; }
@@ -876,8 +881,9 @@
       q.el.className = 'laser on'; q.el.setAttribute('aria-hidden', 'true');
       laser.el.after(q.el);
       pointers.set(id, q);
+      q.local = id === '~buddy';
     }
-    if ((p.plot || null) !== (q.plot || null)) q.trail = [];   // moved onto a graph or off it
+    if ((p.plot || null) !== (q.plot || null)) { q.trail = []; q.buf = []; }   // moved onto a graph or off it (its coordinates change)
     q.color = p.color; q.plot = p.plot || null; q.buddy = !!p.buddy;
     q.el.classList.toggle('buddy', q.buddy);
     // A study buddy writing or drawing shows a pen instead of its laser dot (and leaves no streak).
@@ -885,12 +891,48 @@
     if (!!p.pen !== !!q.pen) q.trail = [];
     q.pen = !!p.pen;
     q.el.classList.toggle('pen', q.pen);
-    if (q.plot) { q.x = p.mx; q.y = p.my; } else { q.x = p.x; q.y = p.y; }
     q.el.style.setProperty('--lc', p.color);
     if (p.name) q.el.dataset.name = p.name; else delete q.el.dataset.name;
-    const l = q.trail[q.trail.length - 1];
-    if (!l || l.x !== q.x || l.y !== q.y) q.trail.push({ x: q.x, y: q.y, t: performance.now() });
+    const x = q.plot ? p.mx : p.x, y = q.plot ? p.my : p.y, now = performance.now();
+    // When it was sent, on my clock: the sender's time plus the smallest difference seen lately
+    // (the message that came quickest). That difference creeps up again slowly, so a clock that
+    // drifts or one lucky message doesn't leave everything later looking late.
+    let t = now;
+    if (p.t != null) {
+      const off = now - p.t;
+      q.off = q.off == null || off < q.off ? off : q.off + Math.min(off - q.off, (now - q.got) * 0.02);
+      t = p.t + q.off;
+      q.late = Math.max(off - q.off, (q.late || 0) * 0.97);      // how late they come, forgotten slowly
+    }
+    q.got = now;
+    const buf = q.buf || (q.buf = []), last = buf[buf.length - 1];
+    if (!last) { q.x = x; q.y = y; }
+    else if (t - last.t > 250) buf.push({ x: last.x, y: last.y, t: Math.max(last.t, t - 33) });   // it was resting: it sets off now, not slowly since then
+    if (buf.length && t <= buf[buf.length - 1].t) t = buf[buf.length - 1].t + 1;
+    buf.push({ x, y, t });
+    if (buf.length > 60) buf.splice(0, buf.length - 60);
     requestFrame();
+  }
+  /* Where a pointer is shown at this moment: PTR_DELAY behind, between the moves around then. */
+  function playPointer(q, now) {
+    const b = q.buf, ph = q.local ? now : now - (q.late == null ? PTR_DELAY : Math.min(300, 45 + q.late));   // (my own study buddy's comes without delay)
+    if (!b || !b.length) return false;
+    while (b.length > 3 && b[2].t <= ph) b.shift();
+    let i = 0;
+    while (i < b.length - 1 && b[i + 1].t <= ph) i++;
+    let x, y;
+    if (i >= b.length - 1 || ph <= b[0].t) { const e = ph <= b[0].t ? b[0] : b[b.length - 1]; x = e.x; y = e.y; }
+    else {
+      // Catmull-Rom through the moves either side: smooth, and through every one of them.
+      const p0 = b[Math.max(0, i - 1)], p1 = b[i], p2 = b[i + 1], p3 = b[Math.min(b.length - 1, i + 2)];
+      const u = (ph - p1.t) / (p2.t - p1.t), u2 = u * u, u3 = u2 * u;
+      const cr = (a, c, d, e) => 0.5 * (2 * c + (d - a) * u + (2 * a - 5 * c + 4 * d - e) * u2 + (3 * c - a - 3 * d + e) * u3);
+      x = cr(p0.x, p1.x, p2.x, p3.x); y = cr(p0.y, p1.y, p2.y, p3.y);
+    }
+    q.x = x; q.y = y;
+    const l = q.trail[q.trail.length - 1];
+    if (!l || l.x !== x || l.y !== y) q.trail.push({ x, y, t: now });
+    return ph < b[b.length - 1].t;     // still on its way
   }
   /* A point of a pointer -> screen, or null where it can't be seen (off its graph's view). */
   function pointerScreen(q, p) {
@@ -903,7 +945,9 @@
     return { x: w.x * view.zoom + view.x, y: w.y * view.zoom + view.y, t: p.t };
   }
   function drawPointers(now) {
+    let moving = false;
     for (const q of pointers.values()) {
+      if (playPointer(q, now)) moving = true;
       const at = pointerScreen(q, q);
       q.el.classList.toggle('on', !!at);
       if (!at) continue;
@@ -911,6 +955,7 @@
       if (q.pen) q.trail.length = 0;
       else if (q.trail.length) drawTrail(q.trail, q.color, now, (p) => pointerScreen(q, p), q.buddy ? 650 : 175);
     }
+    if (moving) requestFrame();
   }
   /* My study buddy's pointer (js/buddy.js): drawn like the others', and sent to them on a live board. */
   function buddyPointer(p, name) {
