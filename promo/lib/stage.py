@@ -42,6 +42,7 @@ class Stage:
         self.frames = []          # (timestamp, filename)
         self.marks = {}           # name -> timestamp
         self.recording = False
+        self.radius = 6           # a finger's touch radius (smaller: Chrome doesn't retarget it to a button nearby)
 
     async def __aenter__(self):
         self.port = free_port()
@@ -49,6 +50,10 @@ class Stage:
                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.pw = await async_playwright().start()
         self.browser = await self.pw.chromium.launch(channel='chrome', headless=True, args=['--force-color-profile=srgb', '--hide-scrollbars', f'--force-device-scale-factor={DSF}'])   # (without it, headless screencast frames come at CSS size)
+        await self._open()
+        return self
+
+    async def _open(self, url=None):
         self.ctx = await self.browser.new_context(viewport={'width': W, 'height': H}, device_scale_factor=DSF, has_touch=True, is_mobile=True,
                                                   color_scheme='dark', locale='en-US', reduced_motion='no-preference')
         await self.ctx.add_init_script(INIT + self.extra_init)
@@ -56,7 +61,7 @@ class Stage:
         self.cdp = await self.ctx.new_cdp_session(self.page)
         for _ in range(50):
             try:
-                await self.page.goto(f'http://127.0.0.1:{self.port}/index.html', wait_until='load'); break
+                await self.page.goto(url or f'http://127.0.0.1:{self.port}/index.html', wait_until='load'); break
             except Exception:
                 await asyncio.sleep(0.1)
         await self.page.add_style_tag(content=STYLE + self.extra_css)
@@ -65,12 +70,27 @@ class Stage:
         await asyncio.sleep(1.2)
         await self.page.evaluate("dispatchEvent(new Event('resize'))")
         await asyncio.sleep(0.3)
-        return self
+
+    async def peer(self, out_dir, extra_css=None, init=None, url=None):
+        """A second phone in the same browser (its own storage), recorded into its own folder:
+        the same methods as the stage (taps, drags, start, stop), the same clock."""
+        q = Stage(out_dir, self.extra_css if extra_css is None else extra_css, self.extra_init if init is None else init)
+        q.port, q.browser, q.pw, q.server = self.port, self.browser, self.pw, None
+        await q._open(url and url.replace('{base}', f'http://127.0.0.1:{self.port}/index.html'))
+        q.marks = self.marks
+        self.peers = getattr(self, 'peers', []) + [q]
+        return q
 
     async def __aexit__(self, *a):
+        if self.frames and not (self.out / 'frames.json').exists() or (self.frames and 'stop' not in self.marks):
+            # a recording that stopped short: keep what it got, to look at (lib/peek.py)
+            (self.out / 'frames.json').write_text(json.dumps({'frames': self.frames, 'marks': self.marks, 'size': [int(W * DSF), int(H * DSF)]}))
+        for q in getattr(self, 'peers', []):
+            if q.frames: (q.out / 'frames.json').write_text(json.dumps({'frames': q.frames, 'marks': q.marks, 'size': [int(W * DSF), int(H * DSF)]}))
         try: await self.browser.close()
         finally:
-            await self.pw.stop(); self.server.terminate()
+            await self.pw.stop()
+            if self.server: self.server.terminate()
 
     # ---- recording --------------------------------------------------------------
     async def start(self):
@@ -102,7 +122,7 @@ class Stage:
     # ---- input -----------------------------------------------------------------
     async def _touch(self, kind, pts):
         await self.cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [
-            {'x': x, 'y': y, 'id': i, 'radiusX': 6, 'radiusY': 6, 'force': 0.6} for i, (x, y) in enumerate(pts)]})
+            {'x': x, 'y': y, 'id': i, 'radiusX': self.radius, 'radiusY': self.radius, 'force': 0.6} for i, (x, y) in enumerate(pts)]})
 
     async def tap(self, x, y, ripple=True, hold=0.06):
         if ripple: await self.page.evaluate('([x, y]) => PROMO.tap(x, y)', [x, y])

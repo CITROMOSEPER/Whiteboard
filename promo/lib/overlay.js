@@ -80,6 +80,20 @@
   #promo-intro.on .mark path { animation: promo-draw 800ms cubic-bezier(.45,.1,.25,1) 1500ms forwards; }
   #promo-intro.on .logo, #promo-intro.on .kicker, #promo-intro.on h1 { transform: none; opacity: 1; }
   #promo-intro.on .mark { opacity: 1; }
+  /* A file the app just saved (an export, a backup): what landed in Downloads, with a picture of it. */
+  #promo-file { position: fixed; left: 50%; bottom: calc(var(--bottom) + 84px); z-index: 96; width: 300px; transform: translate(-50%, 24px) scale(0.94); opacity: 0;
+    display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 22px; pointer-events: none;
+    background: rgba(44, 44, 46, 0.96); box-shadow: 0 18px 40px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(255,255,255,0.10);
+    transition: transform 380ms cubic-bezier(.2,.9,.25,1.2), opacity 220ms ease; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+  #promo-file.on { transform: translate(-50%, 0) scale(1); opacity: 1; }
+  #promo-file .thumb { width: 72px; height: 72px; border-radius: 12px; flex: none; display: grid; place-items: center; overflow: hidden;
+    background: repeating-conic-gradient(#3a3a3c 0 25%, #2c2c2e 0 50%) 0 0 / 12px 12px; }
+  #promo-file .thumb img { max-width: 100%; max-height: 100%; display: block; }
+  #promo-file .thumb b { font: 800 15px/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; color: #fff; background: #1a6bff; padding: 6px 8px; border-radius: 8px; }
+  #promo-file .t { min-width: 0; }
+  #promo-file .n { font: 700 16px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #promo-file .s { margin-top: 3px; font-size: 13px; color: #a1a1a6; }
+  #promo-file .s i { font-style: normal; color: #34c759; }
   `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
@@ -166,5 +180,16 @@
     el.classList.add('gone'); setTimeout(() => el.remove(), 900);
   }
   const captionLow = (on) => cap.classList.toggle('low', !!on);
-  window.PROMO = { caption, hideCaption, tap, endCard, qrSvg, intro, introPlay, introHide, captionLow };
+  let fileTimer = 0;
+  function file(name, sub, src, badge) {
+    let el = document.querySelector('#promo-file');
+    if (!el) { el = document.createElement('div'); el.id = 'promo-file'; document.body.appendChild(el); }
+    el.innerHTML = `<div class="thumb">${src ? `<img src="${src}">` : `<b></b>`}</div><div class="t"><div class="n"></div><div class="s"><i>✓</i> <span></span></div></div>`;
+    if (!src) el.querySelector('b').textContent = badge || name.split('.').pop().toUpperCase();
+    el.querySelector('.n').textContent = name; el.querySelector('.s span').textContent = sub;
+    clearTimeout(fileTimer);
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
+    fileTimer = setTimeout(() => el.classList.remove('on'), 3200);
+  }
+  window.PROMO = { caption, hideCaption, tap, endCard, qrSvg, intro, introPlay, introHide, captionLow, file };
 })();

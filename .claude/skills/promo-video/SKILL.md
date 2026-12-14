@@ -84,12 +84,40 @@ The pipeline is in `promo/` (see `promo/README.md`). **Video 3 (`promo/video3/`)
 ## Planned videos (the user's list)
 
 1. Your first drawing: the basics (done, published 2026-12-07).
-2. Saving and opening: the gallery in detail, Save as… / Open from… (`promo/video2/`, made 2026-12-08). It starts from video 1's house. Exports and cloud sync are left for later videos.
-3. Exports (their own video).
-4. Cloud sync (their own video).
-5. Stickers (`promo/video3/`, made 2026-12-09): the built-in stickers, making your own, the sticker gallery's folders. First video in the calm format.
-6. The laser pointer together with live sharing.
-7. Later: gestures, double taps and the like (snapping shapes, drag-a-colour fill, scratch-out, hold to select, pinch...).
+2. Saving and opening: the gallery in detail, Save as… / Open from… (`promo/video2/`, made 2026-12-08).
+3. Stickers (`promo/video3/`, made 2026-12-09). First video in the calm format.
+
+Made 2026-12-14, the user's series of nine (`promo/video4/` … `promo/video12/`, all in the calm format, built on the shared helpers below):
+
+4. Gestures (`gestures`): snapping and turning shapes, drag-a-colour fill and recolour, scratch-out, two/three-finger undo/redo, hold and double-tap to select, double-tap to paste, a second finger for centred resize and 45° turns, pinch and pan, reshaping a vector line, the switches in Settings.
+5. The dock (`dock-tools`): pen thickness/opacity/line types, pressure with a stylus, highlighter, eraser, text, the colour mixer, select, hand, laser, stickers, moving the dock.
+6. Sheets and boards inside boards (`sheets-boards`).
+7. Live boards (`live-boards`): two phones side by side (`lib/split.py`).
+8. AI basics (`ai-basics`): Settings → AI with Gemini, Solve, Tidy up, Plot.
+9. Nova (`study-buddy`).
+10. Import and export (`import-export`).
+11. PDFs and LaTeX (`pdf-latex`): the LaTeX is compiled for real by YtoTech's service.
+12. Cloud sync (`cloud-sync`): Google Drive, two devices side by side.
+
+## Shared helpers (from video 4 on)
+
+- `lib/kit.py`: `Kit(stage)` with checked `pick`/`tool`/`menu`, `step()` (mark, caption, READ), `opening()`/`ending()`, strokes that end in a hold (snapping, scratch-out), several fingers (`fingers_tap`, `two_fingers`, `drag_with_finger`), a stylus with pressure (`pen`, CDP mouse events with pointerType pen), handwriting from a small stroke font (`write`; add glyphs to `G` as needed), `close_settings()` (Done scrolls away with the sheet), `FULL_MENU` (the phone menu's squeezed items shown: the safe-area margins make the screen shorter than a real phone's).
+- `lib/makevid.py`: the make step for every video (`build(here, name, words, arts)`); loudnorm then a limiter, so true peak stays under −1.5 dBFS.
+- `lib/review.py <dir> <name>`: contact sheet, QR from the final video, loudness, colour. `lib/peek.py` / `lib/peekb.py`: stills from a recording in progress (also after a failed run).
+- `lib/split.py`: two phones side by side from the mark `split`; the captions are hidden in the phones (`#promo-cap { visibility: hidden }`), logged to `build/caps.json` and drawn over the picture.
+- `lib/mock.py`: Gemini's API (AI actions, Nova, LaTeX reading) and Google Drive with its sign-in script, answered in their own formats, so no real key or account is used (a dummy key is typed on camera; Google's sign-in window is never shown). Tell the user the AI answers were scripted.
+- `Stage.peer()`: a second phone in the same browser, recorded into `build/b/`. `PROMO.file(name, sub, src)`: a card for a file that landed in Downloads.
+
+## Lessons from videos 4–12
+
+- Chrome's touch emulation retargets a finger to the nearest button (touch adjustment): the dock's body can't be grabbed by touch, so video 5 drags it with the stylus.
+- Snapping shows the shape's name as a toast over the style bar: wait ~2 s before tapping the bar.
+- Dialogs keep their scroll: scroll to the button before tapping it (`k.scroll_to`).
+- Typing when a field didn't take focus fires shortcuts (`S` opens stickers, `V` select…): check `document.activeElement`.
+- The stage's INIT clears localStorage on every load: put settings and keys in the stage's `init` script, not before a reload.
+- On a phone, Nova's chat covers the board: close it after each answer to show what it did.
+- A double-tap paste needs no ink within 48 px; a hand-written stroke ending on a toast is cut short.
+- Wait for the cloud to really change (the mock's md5) before syncing the other device.
 
 ## Lessons from video 1 (already handled in the code; keep them)
 

@@ -41,6 +41,19 @@ python make.py            # out/stickers.mp4 and out/thumbnail.png
 python endcard_check.py
 ```
 
+## Videos 4–12 (the series of nine, 2026-12-14)
+
+Gestures, the dock, sheets and boards, live boards, AI basics, Nova, import and export, PDFs and LaTeX, cloud sync. Each folder works the same way:
+
+```powershell
+cd promo/video4
+python record.py              # drives the app (videos 7 and 12 drive two phones)
+python make.py                # out/<name>.mp4 and out/thumbnail.png
+python ../lib/review.py . <name>   # contact sheet, QR code, loudness, colour
+```
+
+The AI and Google Drive answers in videos 8, 9, 11 and 12 come from `lib/mock.py` (no real key or account); video 11's LaTeX is compiled for real by YtoTech's free service, so it needs the internet.
+
 ## How it works
 
 - `lib/stage.py`: the app in headless Chrome at 432 × 768 CSS px × 2.5. Its top bar and dock are pulled inside the area the platforms leave uncovered. Input is real touch events, so no cursor is ever drawn. Frames come from Chrome's screencast with their timestamps.
