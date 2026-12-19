@@ -40,7 +40,7 @@
     get(k, def) { try { return Object.assign(def, JSON.parse(localStorage.getItem(k)) || {}); } catch (e) { return def; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   };
-  const settings = store.get('wb.settings', { theme: 'system', smoothing: 0, snap: true, fingerDraw: true, scratch: true, pressure: false, filesCopy: false, grid: 'dots', canvas: 'theme', canvasCustom: '#f4f1e8', snapDelay: 1, holdSelect: true, selectDelay: 1, doubleSelect: true, scratchDelay: 0.5,
+  const settings = store.get('wb.settings', { theme: 'system', smoothing: 5, snap: true, fingerDraw: true, scratch: true, pressure: false, filesCopy: false, grid: 'dots', canvas: 'theme', canvasCustom: '#f4f1e8', snapDelay: 1, holdSelect: true, selectDelay: 1, doubleSelect: true, scratchDelay: 0.5,
     dockEdge: 'bottom', sideEdge: 'left',      // where the dock and the pen's sliders are docked (see "Docked panels")
     lang: null });                              // interface language (null = follow the system)
   const tr = WB.t;
@@ -1017,9 +1017,9 @@
     if (!motion) return;
     if (motion.type === 'glide') {            // momentum after a flick, exponential decay like native scrolling
       view.x += motion.vx * dt; view.y += motion.vy * dt;
-      const d = Math.pow(0.997, dt);
+      const d = Math.pow(0.988, dt);
       motion.vx *= d; motion.vy *= d;
-      if (hyp(motion.vx, motion.vy) < 0.012) motion = null;
+      if (hyp(motion.vx, motion.vy) < 0.02) motion = null;
     } else {                                   // critically damped spring toward a target view
       const t = Math.max(0, (now - motion.t0) / 1000), w = (2 * Math.PI) / 0.4;
       const k = t > 0.75 ? 1 : 1 - (1 + w * t) * Math.exp(-w * t);
@@ -3173,7 +3173,7 @@
      A sample that jumps further than a finger plausibly moves (over JUMP px, faster than
      JUMP_SPEED px/ms) is not followed: the gesture re-anchors there instead, so the board stays
      put and carries on smoothly from the next sample. */
-  const JUMP = 60, JUMP_SPEED = 3, GLIDE_MAX = 3;   // px, px/ms, px/ms
+  const JUMP = 60, JUMP_SPEED = 3, GLIDE_MAX = 1.6;   // px, px/ms, px/ms
   const isJump = (dx, dy, dt) => { const d = hyp(dx, dy); return d > JUMP && d / Math.max(dt, 8) > JUMP_SPEED; };
   function movePan(x, y) {
     const l = panSamples[panSamples.length - 1], now = performance.now();
@@ -3200,11 +3200,11 @@
     }
     if (f && f !== l && now - l.t < 60 && !reduceMotion.matches) {
       const dt = l.t - f.t;
-      let vx = (l.x - f.x) / dt, vy = (l.y - f.y) / dt;                  // hand the release velocity to the glide
+      let vx = (l.x - f.x) / dt * 0.6, vy = (l.y - f.y) / dt * 0.6;      // a short, light glide (as in Circuit Lab)
       if (panAxis === 'x') vy = 0; else if (panAxis === 'y') vx = 0;
       const v = hyp(vx, vy);
       if (v > GLIDE_MAX) { vx *= GLIDE_MAX / v; vy *= GLIDE_MAX / v; }   // never faster than a real, hard flick
-      if (dt > 0 && v > 0.15) { motion = { type: 'glide', vx, vy }; lastFrame = now; }
+      if (dt > 0 && v > 0.22) { motion = { type: 'glide', vx, vy }; lastFrame = now; }
     }
     requestFrame();
   }
@@ -5373,7 +5373,7 @@
     const finish = (save) => {
       if (done) return;
       done = true;
-      if (save) { store.set('wb.nick', { name: input.value.trim().slice(0, 24) }); WB.live.setName(input.value); }
+      if (save) setNickname(input.value);
       renderPeople();
     };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') { e.stopPropagation(); finish(false); } });
@@ -5382,6 +5382,20 @@
   $('#people-share').addEventListener('click', () => { closePopovers(); openShare(); });
   $('#live-pill').addEventListener('click', () => { if ($('#people-menu').classList.contains('open')) renderPeople(); });
   $('#live-stop').addEventListener('click', () => { stopLive(tr('tLiveStopped')); });
+  /* My name on live boards: set here in Settings or from the people list; both show the same one. */
+  function setNickname(v) {
+    const name = String(v).trim().slice(0, 24);
+    store.set('wb.nick', { name });
+    WB.live.setName(name);
+    const f = $('#live-name');
+    if (f && document.activeElement !== f) f.value = name;
+  }
+  {
+    const f = $('#live-name');
+    f.value = store.get('wb.nick', { name: '' }).name;
+    f.addEventListener('change', () => setNickname(f.value));
+    f.addEventListener('keydown', (e) => { if (e.key === 'Enter') f.blur(); });
+  }
   function initTurn() {
     const t = turnStore.get(), f = { url: $('#turn-url'), username: $('#turn-user'), credential: $('#turn-pass') };
     for (const k in f) {
@@ -5924,13 +5938,37 @@
     initOrderList();
     syncExport();
 
+    /* Stroke smoothing: a filled squircle bar (the same slider look as Circuit Lab's). Drag or tap
+       along it, arrows step it. The fill glides freely; the stored value lands on steps of 5. */
     const sm = $('#smoothing'), smOut = $('#smoothing-out');
-    smSync = () => { smOut.textContent = settings.smoothing > 0 ? settings.smoothing + '%' : tr('off'); };
-    sm.value = settings.smoothing; smSync();
+    let smT = null, smId = null;                       // the free position while dragging
+    smSync = () => {
+      const t = smT ?? settings.smoothing / 100;
+      sm.style.setProperty('--t', t.toFixed(4));
+      sm.setAttribute('aria-valuenow', String(settings.smoothing));
+      smOut.textContent = settings.smoothing > 0 ? settings.smoothing + '%' : tr('off');
+    };
+    const smSet = (t) => { smT = clamp(t, 0, 1); settings.smoothing = Math.round(smT * 20) * 5; smSync(); };
+    const smAt = (e) => { const r = sm.getBoundingClientRect(); return (e.clientX - r.left) / r.width; };
+    sm.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      e.preventDefault(); e.stopPropagation();
+      sm.setPointerCapture(e.pointerId); smId = e.pointerId;
+      sm.classList.add('active'); smSet(smAt(e));
+    });
+    sm.addEventListener('pointermove', (e) => { if (e.pointerId === smId) smSet(smAt(e)); });
+    const smUp = (e) => { if (e.pointerId !== smId) return; smId = null; smT = null; sm.classList.remove('active'); smSync(); saveSettings(); };
+    sm.addEventListener('pointerup', smUp);
+    sm.addEventListener('pointercancel', smUp);
+    sm.addEventListener('keydown', (e) => {
+      const d = { ArrowUp: 5, ArrowRight: 5, ArrowDown: -5, ArrowLeft: -5 }[e.key];
+      if (!d) return;
+      e.preventDefault(); e.stopPropagation();
+      settings.smoothing = clamp(settings.smoothing + d, 0, 100); smSync(); saveSettings();
+    });
+    smSync();
 
     initLang();
-    // The thumb glides freely; the stored value still lands on steps of 5.
-    sm.addEventListener('input', () => { settings.smoothing = Math.round(+sm.value / 5) * 5; smSync(); saveSettings(); });
 
     // A setting that only matters while a switch is on (data-needs) is greyed out and locked while it is off.
     const syncNeeds = () => $$('[data-needs]').forEach((r) => {
@@ -6317,6 +6355,62 @@
     initPlotBar();
   }
 
+
+  /* ---- Hover texts --------------------------------------------------- */
+  /* In the app's own look (never the browser's), as in Circuit Lab: every title="…" becomes one.
+     A trailing "(key)" shows as a key (only where a keyboard was seen); "Name — description" puts
+     the description under the name. Only for a mouse: a touch or pen has no hover to wait on. */
+  (function initTips() {
+    const tip = document.createElement('div');
+    tip.id = 'tip'; tip.className = 'glass'; tip.setAttribute('role', 'tooltip');
+    document.body.appendChild(tip);
+    const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    let target = null, timer = 0, lastHide = 0;
+    const hide = () => { clearTimeout(timer); if (tip.classList.contains('on')) lastHide = performance.now(); tip.classList.remove('on'); };
+    const show = (el) => {
+      const raw = el.dataset.tip || '';
+      if (!raw || !el.isConnected) return;
+      const [head, ...rest] = raw.split(' — ');
+      const m = head.match(/^(.*?)\s*\(([^()]{1,18})\)$/);
+      tip.innerHTML = `<b>${esc(m ? m[1] : head)}</b>${m ? `<kbd>${esc(m[2])}</kbd>` : ''}${rest.length ? `<p>${esc(rest.join(' — '))}</p>` : ''}`;
+      tip.dir = root.dir || document.dir || 'ltr';
+      const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, gap = 8;
+      const edge = el.closest('[data-edge]')?.dataset.edge;
+      let x = r.left + r.width / 2 - w / 2, y = r.bottom + gap;
+      if (edge === 'left') { x = r.right + gap; y = r.top + r.height / 2 - h / 2; }
+      else if (edge === 'right') { x = r.left - gap - w; y = r.top + r.height / 2 - h / 2; }
+      else if (edge === 'bottom' || y + h > innerHeight - 8) y = r.top - gap - h;
+      tip.style.left = clamp(x, 8, Math.max(8, innerWidth - w - 8)) + 'px';
+      tip.style.top = clamp(y, 8, Math.max(8, innerHeight - h - 8)) + 'px';
+      tip.classList.add('on');
+    };
+    const take = (el) => {
+      const t = el.getAttribute('title');
+      el.removeAttribute('title');
+      if (t) el.dataset.tip = t; else delete el.dataset.tip;
+      if (el === target && tip.classList.contains('on')) show(el);
+    };
+    const sweep = (node) => { if (node.nodeType !== 1) return; if (node.hasAttribute('title')) take(node); for (const el of node.querySelectorAll('[title]')) take(el); };
+    new MutationObserver((list) => {
+      for (const m of list) {
+        if (m.type === 'attributes') { if (m.target.hasAttribute('title')) take(m.target); }
+        else for (const n of m.addedNodes) sweep(n);
+      }
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['title'] });
+    sweep(document.body);
+    document.addEventListener('pointerover', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const el = e.target.closest?.('[data-tip]') || null;
+      if (el === target) return;
+      hide(); target = el;
+      if (!el || el.closest('.menu.open, .docked-drag')) return;
+      timer = setTimeout(() => show(el), performance.now() - lastHide < 600 ? 80 : 600);   // the next one comes quickly
+    });
+    document.addEventListener('pointerdown', () => { hide(); target = null; }, true);
+    addEventListener('keydown', hide, true);
+    addEventListener('wheel', hide, { passive: true, capture: true });
+    addEventListener('blur', hide);
+  })();
 
   /* ---- Keyboard ------------------------------------------------------ */
   /* The menu shows its shortcuts only where there is a keyboard to press them: a mouse or touchpad

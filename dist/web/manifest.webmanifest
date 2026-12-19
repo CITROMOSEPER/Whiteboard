@@ -2,7 +2,7 @@
   "name": "Whiteboard",
   "short_name": "Whiteboard",
   "description": "An infinite-canvas whiteboard for pen, touch and mouse.",
-  "id": "./",
+  "id": "/Whiteboard/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

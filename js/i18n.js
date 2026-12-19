@@ -1319,6 +1319,22 @@
   Object.assign(D.ar, {"peopleTitle": "على هذا اللوح", "peopleYou": "أنت", "peopleGuest": "ضيف {n}", "peopleSetName": "المس لتعيين اسمك", "peopleNamePh": "اسمك", "tLiveLoading": "جارٍ تحميل اللوح…", "tLiveLoadingPct": "جارٍ تحميل اللوح… ‎{p}‎%", "tLiveNobody": "لا يوجد هنا بعد أحد لديه هذا اللوح. سيُحمَّل فور أن يفتحه شخص لديه."});
   Object.assign(D.hi, {"peopleTitle": "इस बोर्ड पर", "peopleYou": "आप", "peopleGuest": "मेहमान {n}", "peopleSetName": "अपना नाम डालने के लिए टैप करें", "peopleNamePh": "आपका नाम", "tLiveLoading": "बोर्ड लोड हो रहा है…", "tLiveLoadingPct": "बोर्ड लोड हो रहा है… {p}%", "tLiveNobody": "इस बोर्ड वाला कोई अभी यहाँ नहीं है। जैसे ही कोई इसे खोलेगा, यह लोड हो जाएगा।"});
 
+  /* Settings → Live boards: your name on live boards (the same one as in the people list). */
+  Object.assign(D.en, {"liveName": "Your name, shown to the others"});
+  Object.assign(D.hu, {"liveName": "A neved, ahogy a többiek látják"});
+  Object.assign(D.de, {"liveName": "Dein Name, für die anderen sichtbar"});
+  Object.assign(D.fr, {"liveName": "Votre nom, visible par les autres"});
+  Object.assign(D.it, {"liveName": "Il tuo nome, visibile agli altri"});
+  Object.assign(D.es, {"liveName": "Tu nombre, visible para los demás"});
+  Object.assign(D.pt, {"liveName": "Seu nome, visível para os outros"});
+  Object.assign(D.ru, {"liveName": "Ваше имя, видимое другим"});
+  Object.assign(D.uk, {"liveName": "Ваше ім’я, видиме іншим"});
+  Object.assign(D.tr, {"liveName": "Adın, diğerlerine görünür"});
+  Object.assign(D.zh, {"liveName": "你的名字，其他人可见"});
+  Object.assign(D.ja, {"liveName": "他の人に表示されるあなたの名前"});
+  Object.assign(D.ar, {"liveName": "اسمك، كما يراه الآخرون"});
+  Object.assign(D.hi, {"liveName": "आपका नाम, जो दूसरों को दिखता है"});
+
   /* Open from… opens only files with a board inside; a PDF to write on starts from the New sheet window. */
   Object.assign(D.en, {"tNoBoardInFile": "This file has no Whiteboard board inside, so it can’t be opened. To put it on the board, use “{m}”.", "sheetFromPdf": "From a PDF", "sheetPdfTitle": "Write on a PDF", "sheetPdfNote": "Each page of the PDF becomes a page of the sheet, to highlight, write and draw on.", "sheetPdfBtn": "Choose PDF…"});
   Object.assign(D.hu, {"tNoBoardInFile": "Ebben a fájlban nincs Whiteboard tábla, ezért nem nyitható meg. Ha a táblára tennéd, használd ezt: „{m}”.", "sheetFromPdf": "PDF-ből", "sheetPdfTitle": "Írás egy PDF-re", "sheetPdfNote": "A PDF minden oldala a lap egy oldala lesz, amin kiemelhetsz, írhatsz és rajzolhatsz.", "sheetPdfBtn": "PDF kiválasztása…"});
@@ -1751,6 +1767,7 @@
     root = root || document;
     root.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = WB.t(el.dataset.i18n); });
     root.querySelectorAll('[data-i18n-label]').forEach((el) => { el.setAttribute('aria-label', WB.t(el.dataset.i18nLabel)); });
+    root.querySelectorAll('[data-i18n-ph]').forEach((el) => { el.placeholder = WB.t(el.dataset.i18nPh); });
     root.querySelectorAll('[data-i18n-title]').forEach((el) => {
       el.title = WB.t(el.dataset.i18nTitle) + (el.dataset.keys ? ` (${el.dataset.keys})` : '');
     });
