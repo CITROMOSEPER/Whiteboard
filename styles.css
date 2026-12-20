@@ -285,11 +285,22 @@ html.no-cursor #brush-cursor { display: none; }
 .credit-links a { color: var(--accent); text-decoration: none; }
 .credit-links a:hover { text-decoration: underline; }
 /* Invite others: the QR code large enough to scan from across a desk, and the address under it. */
-.invite-note { text-align: center; margin: 0 0 14px; }
+.note.invite-note { text-align: center; margin: 0 0 20px; }
 .invite-qr { width: min(300px, 72vw, 48vh); aspect-ratio: 1; margin: 0 auto; border-radius: calc(14px * var(--sq)); corner-shape: squircle; overflow: hidden; background: #fff; }
 .invite-qr svg { display: block; width: 100%; height: 100%; }
 .invite-url { text-align: center; margin: 12px 0 16px; font-size: 17px; font-weight: 600; word-break: break-all; }
 .invite-url a { color: var(--accent); text-decoration: none; }
+/* Other apps: one row each, its icon, name and what it is. */
+.note.apps-note { margin: 2px 4px 16px; }
+.row.app { justify-content: flex-start; gap: 14px; color: inherit; text-decoration: none; border-radius: calc(10px * var(--sq)); corner-shape: squircle; transition: background 150ms ease; }
+.row.app:hover { background: var(--fill); }
+.row.app:active { background: var(--fill-strong); }
+.app-icon { flex: none; width: 52px; height: 52px; border-radius: calc(12px * var(--sq)); corner-shape: squircle; overflow: hidden; }
+.app-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.app-text b { font-size: 1.0625rem; font-weight: 600; }
+.app-text small { font-size: 0.8125rem; line-height: 1.35; color: var(--ink-2); }
+.app-go { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--ink-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+[dir="rtl"] .app-go { transform: scaleX(-1); }
 #app-version { font-variant-numeric: tabular-nums; opacity: 0.8; }
 .menu hr { border: 0; height: 1px; background: var(--hairline); margin: 5px 10px; }
 

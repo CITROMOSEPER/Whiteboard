@@ -422,3 +422,5 @@ Made by Nemes Dániel. The app is open source under the [MIT License](LICENSE). 
 Issues and suggestions are welcome on GitHub.
 
 To pass the app on, press **Invite others** at the bottom of **Settings**: a big QR code to the app, to scan with another phone's camera, and the link to copy.
+
+**Other apps**, beside it, lists the author's other free apps (for now Circuit Lab); each opens in a new tab.

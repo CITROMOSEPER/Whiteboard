@@ -295,11 +295,22 @@ html.no-cursor #brush-cursor { display: none; }
 .credit-links a { color: var(--accent); text-decoration: none; }
 .credit-links a:hover { text-decoration: underline; }
 /* Invite others: the QR code large enough to scan from across a desk, and the address under it. */
-.invite-note { text-align: center; margin: 0 0 14px; }
+.note.invite-note { text-align: center; margin: 0 0 20px; }
 .invite-qr { width: min(300px, 72vw, 48vh); aspect-ratio: 1; margin: 0 auto; border-radius: calc(14px * var(--sq)); corner-shape: squircle; overflow: hidden; background: #fff; }
 .invite-qr svg { display: block; width: 100%; height: 100%; }
 .invite-url { text-align: center; margin: 12px 0 16px; font-size: 17px; font-weight: 600; word-break: break-all; }
 .invite-url a { color: var(--accent); text-decoration: none; }
+/* Other apps: one row each, its icon, name and what it is. */
+.note.apps-note { margin: 2px 4px 16px; }
+.row.app { justify-content: flex-start; gap: 14px; color: inherit; text-decoration: none; border-radius: calc(10px * var(--sq)); corner-shape: squircle; transition: background 150ms ease; }
+.row.app:hover { background: var(--fill); }
+.row.app:active { background: var(--fill-strong); }
+.app-icon { flex: none; width: 52px; height: 52px; border-radius: calc(12px * var(--sq)); corner-shape: squircle; overflow: hidden; }
+.app-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.app-text b { font-size: 1.0625rem; font-weight: 600; }
+.app-text small { font-size: 0.8125rem; line-height: 1.35; color: var(--ink-2); }
+.app-go { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--ink-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+[dir="rtl"] .app-go { transform: scaleX(-1); }
 #app-version { font-variant-numeric: tabular-nums; opacity: 0.8; }
 .menu hr { border: 0; height: 1px; background: var(--hairline); margin: 5px 10px; }
 
@@ -1512,8 +1523,8 @@ button.bp-acts:hover { color: var(--ink); }
     <!-- Credits and version. VERSION RULE (see CLAUDE.md): YYYY.MM.DD.NN, NN = that day's release count. -->
     <footer class="credits">
       <p>Nemes Dániel © 2026-now</p>
-      <p id="app-version">version: 2026.12.19.01.</p>
-      <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a id="privacy-link" href="https://citromoseper.github.io/Whiteboard-site/privacy/" target="_blank" rel="noopener" data-i18n="privacy">Privacy</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a> · <a href="#" id="invite-link" data-i18n="invite">Invite others</a></p>
+      <p id="app-version">version: 2026.12.20.01.</p>
+      <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a id="privacy-link" href="https://citromoseper.github.io/Whiteboard-site/privacy/" target="_blank" rel="noopener" data-i18n="privacy">Privacy</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a> · <a href="#" id="invite-link" data-i18n="invite">Invite others</a> · <a href="#" id="apps-link" data-i18n="otherApps">Other apps</a></p>
       <p class="credit-links"><a href="https://www.youtube.com/@Whiteboard.citromoseper" target="_blank" rel="noopener">YouTube</a> · <a href="https://www.instagram.com/whiteboard.citromoseper/" target="_blank" rel="noopener">Instagram</a> · <a href="https://www.tiktok.com/@whiteboard.citromoseper" target="_blank" rel="noopener">TikTok</a></p>
     </footer>
   </div>
@@ -1530,6 +1541,24 @@ button.bp-acts:hover { color: var(--ink); }
     <div class="invite-qr" id="invite-qr" role="img" aria-label="QR"></div>
     <p class="invite-url"><a id="invite-url" target="_blank" rel="noopener"></a></p>
     <button class="primary" id="invite-copy" data-i18n="inviteCopy"></button>
+  </div>
+</div>
+
+<!-- Other apps: the author's other apps, each opens in a new tab -->
+<div class="scrim" id="apps" role="dialog" aria-modal="true" aria-labelledby="apps-title">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="apps-title" data-i18n="otherApps"></h2>
+      <button class="pill-btn" data-close data-i18n="done"></button>
+    </div>
+    <p class="note apps-note" data-i18n="appsNote"></p>
+    <div class="group apps">
+      <a class="row app" href="https://citromoseper.github.io/Circuit-Lab/" target="_blank" rel="noopener">
+        <svg class="app-icon" viewBox="0 0 512 512" aria-hidden="true"><defs><pattern id="app-cl-dots" width="64" height="64" patternUnits="userSpaceOnUse"><circle cx="32" cy="32" r="4" fill="#fff" fill-opacity="0.16"/></pattern></defs><rect width="512" height="512" fill="#14a04c"/><rect width="512" height="512" fill="url(#app-cl-dots)"/><path d="M80 256 H144 L168 200 L208 312 L248 200 L288 312 L328 200 L352 256 H432" fill="none" stroke="#fff" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"/><circle cx="398" cy="256" r="31" fill="#ff9500"/></svg>
+        <span class="app-text"><b>Circuit Lab</b><small data-i18n="appCircuitLab"></small></span>
+        <svg class="app-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+      </a>
+    </div>
   </div>
 </div>
 
@@ -2869,6 +2898,25 @@ button.bp-acts:hover { color: var(--ink); }
     hi: ['दूसरों को आमंत्रित करें', 'Whiteboard खोलने के लिए फ़ोन के कैमरे से स्कैन करें। यह मुफ़्त है और किसी भी ब्राउज़र में चलता है।', 'लिंक कॉपी करें', 'लिंक कॉपी हुआ'],
   };
   for (const l in INVITE) if (D[l]) [D[l].invite, D[l].inviteNote, D[l].inviteCopy, D[l].tInviteCopied] = INVITE[l];
+
+  /* Other apps (Settings): [link and title, note, what Circuit Lab is]. */
+  const APPS = {
+    en: ['Other apps', 'Free, and they work in any browser.', 'Build and simulate electronic circuits: transistors, op-amps, logic gates, an oscilloscope and animated current flow.'],
+    hu: ['További appok', 'Ingyenesek, és bármilyen böngészőben működnek.', 'Építs és szimulálj elektronikus áramköröket: tranzisztorok, műveleti erősítők, logikai kapuk, oszcilloszkóp és animált áramfolyás.'],
+    de: ['Weitere Apps', 'Kostenlos und in jedem Browser.', 'Elektronische Schaltungen bauen und simulieren: Transistoren, Operationsverstärker, Logikgatter, ein Oszilloskop und animierter Stromfluss.'],
+    fr: ['Autres applis', 'Gratuites, et fonctionnent dans tout navigateur.', 'Construisez et simulez des circuits électroniques : transistors, amplis op, portes logiques, un oscilloscope et le courant animé.'],
+    it: ['Altre app', 'Gratis, e funzionano in ogni browser.', 'Costruisci e simula circuiti elettronici: transistor, amplificatori operazionali, porte logiche, un oscilloscopio e la corrente animata.'],
+    es: ['Otras apps', 'Gratis, y funcionan en cualquier navegador.', 'Construye y simula circuitos electrónicos: transistores, amplificadores operacionales, puertas lógicas, un osciloscopio y la corriente animada.'],
+    pt: ['Outras apps', 'Grátis, e funcionam em qualquer navegador.', 'Construa e simule circuitos eletrónicos: transístores, amplificadores operacionais, portas lógicas, um osciloscópio e a corrente animada.'],
+    ru: ['Другие приложения', 'Бесплатные, работают в любом браузере.', 'Собирайте и моделируйте электронные схемы: транзисторы, операционные усилители, логические элементы, осциллограф и анимация тока.'],
+    uk: ['Інші застосунки', 'Безкоштовні, працюють у будь-якому браузері.', 'Збирайте й моделюйте електронні схеми: транзистори, операційні підсилювачі, логічні елементи, осцилограф і анімація струму.'],
+    tr: ['Diğer uygulamalar', 'Ücretsizdir ve her tarayıcıda çalışır.', 'Elektronik devreler kurun ve simüle edin: transistörler, op-amp’ler, mantık kapıları, osiloskop ve hareketli akım.'],
+    zh: ['其他应用', '免费，任何浏览器都能用。', '搭建并仿真电子电路：晶体管、运算放大器、逻辑门、示波器，以及动态电流显示。'],
+    ja: ['ほかのアプリ', '無料で、どのブラウザでも使えます。', '電子回路を組み立ててシミュレーション：トランジスタ、オペアンプ、論理ゲート、オシロスコープ、電流のアニメーション。'],
+    ar: ['تطبيقات أخرى', 'مجانية، وتعمل في أي متصفح.', 'ابنِ الدوائر الإلكترونية وحاكِها: ترانزستورات ومضخّمات عمليات وبوابات منطقية وراسم إشارة وتيار متحرك.'],
+    hi: ['अन्य ऐप्स', 'मुफ़्त हैं, और किसी भी ब्राउज़र में चलते हैं।', 'इलेक्ट्रॉनिक सर्किट बनाएँ और सिम्युलेट करें: ट्रांज़िस्टर, ऑप-एम्प, लॉजिक गेट, ऑसिलोस्कोप और चलती धारा।'],
+  };
+  for (const l in APPS) if (D[l]) [D[l].otherApps, D[l].appsNote, D[l].appCircuitLab] = APPS[l];
 
   /* Opening a pasted share link; asking before a link replaces unsaved work. */
   const LINK_KEYS = ['mOpenLink', 'openLinkTitle', 'openLinkNote', 'openLinkGo', 'confirmShared', 'openSharedBtn', 'tLinkBad'];
@@ -18616,6 +18664,8 @@ TROUBLE. The app looks half-updated: reload it. Gallery in the browser: back it 
     openSheet('#invite');
   }
   $('#invite-link').addEventListener('click', (e) => { e.preventDefault(); openInvite(); });
+  /* Other apps (Settings, after Invite others): the author's other apps, each opens in a new tab. */
+  $('#apps-link').addEventListener('click', (e) => { e.preventDefault(); openSheet('#apps'); });
   $('#invite-copy').addEventListener('click', () => {
     const done = () => toast(tr('tInviteCopied'));
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(APP_URL).then(done, () => toast(tr('tCopyFail')));

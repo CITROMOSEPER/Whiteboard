@@ -1059,6 +1059,25 @@
   };
   for (const l in INVITE) if (D[l]) [D[l].invite, D[l].inviteNote, D[l].inviteCopy, D[l].tInviteCopied] = INVITE[l];
 
+  /* Other apps (Settings): [link and title, note, what Circuit Lab is]. */
+  const APPS = {
+    en: ['Other apps', 'Free, and they work in any browser.', 'Build and simulate electronic circuits: transistors, op-amps, logic gates, an oscilloscope and animated current flow.'],
+    hu: ['További appok', 'Ingyenesek, és bármilyen böngészőben működnek.', 'Építs és szimulálj elektronikus áramköröket: tranzisztorok, műveleti erősítők, logikai kapuk, oszcilloszkóp és animált áramfolyás.'],
+    de: ['Weitere Apps', 'Kostenlos und in jedem Browser.', 'Elektronische Schaltungen bauen und simulieren: Transistoren, Operationsverstärker, Logikgatter, ein Oszilloskop und animierter Stromfluss.'],
+    fr: ['Autres applis', 'Gratuites, et fonctionnent dans tout navigateur.', 'Construisez et simulez des circuits électroniques : transistors, amplis op, portes logiques, un oscilloscope et le courant animé.'],
+    it: ['Altre app', 'Gratis, e funzionano in ogni browser.', 'Costruisci e simula circuiti elettronici: transistor, amplificatori operazionali, porte logiche, un oscilloscopio e la corrente animata.'],
+    es: ['Otras apps', 'Gratis, y funcionan en cualquier navegador.', 'Construye y simula circuitos electrónicos: transistores, amplificadores operacionales, puertas lógicas, un osciloscopio y la corriente animada.'],
+    pt: ['Outras apps', 'Grátis, e funcionam em qualquer navegador.', 'Construa e simule circuitos eletrónicos: transístores, amplificadores operacionais, portas lógicas, um osciloscópio e a corrente animada.'],
+    ru: ['Другие приложения', 'Бесплатные, работают в любом браузере.', 'Собирайте и моделируйте электронные схемы: транзисторы, операционные усилители, логические элементы, осциллограф и анимация тока.'],
+    uk: ['Інші застосунки', 'Безкоштовні, працюють у будь-якому браузері.', 'Збирайте й моделюйте електронні схеми: транзистори, операційні підсилювачі, логічні елементи, осцилограф і анімація струму.'],
+    tr: ['Diğer uygulamalar', 'Ücretsizdir ve her tarayıcıda çalışır.', 'Elektronik devreler kurun ve simüle edin: transistörler, op-amp’ler, mantık kapıları, osiloskop ve hareketli akım.'],
+    zh: ['其他应用', '免费，任何浏览器都能用。', '搭建并仿真电子电路：晶体管、运算放大器、逻辑门、示波器，以及动态电流显示。'],
+    ja: ['ほかのアプリ', '無料で、どのブラウザでも使えます。', '電子回路を組み立ててシミュレーション：トランジスタ、オペアンプ、論理ゲート、オシロスコープ、電流のアニメーション。'],
+    ar: ['تطبيقات أخرى', 'مجانية، وتعمل في أي متصفح.', 'ابنِ الدوائر الإلكترونية وحاكِها: ترانزستورات ومضخّمات عمليات وبوابات منطقية وراسم إشارة وتيار متحرك.'],
+    hi: ['अन्य ऐप्स', 'मुफ़्त हैं, और किसी भी ब्राउज़र में चलते हैं।', 'इलेक्ट्रॉनिक सर्किट बनाएँ और सिम्युलेट करें: ट्रांज़िस्टर, ऑप-एम्प, लॉजिक गेट, ऑसिलोस्कोप और चलती धारा।'],
+  };
+  for (const l in APPS) if (D[l]) [D[l].otherApps, D[l].appsNote, D[l].appCircuitLab] = APPS[l];
+
   /* Opening a pasted share link; asking before a link replaces unsaved work. */
   const LINK_KEYS = ['mOpenLink', 'openLinkTitle', 'openLinkNote', 'openLinkGo', 'confirmShared', 'openSharedBtn', 'tLinkBad'];
   const LINK = {

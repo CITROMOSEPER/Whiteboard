@@ -5094,6 +5094,8 @@
     openSheet('#invite');
   }
   $('#invite-link').addEventListener('click', (e) => { e.preventDefault(); openInvite(); });
+  /* Other apps (Settings, after Invite others): the author's other apps, each opens in a new tab. */
+  $('#apps-link').addEventListener('click', (e) => { e.preventDefault(); openSheet('#apps'); });
   $('#invite-copy').addEventListener('click', () => {
     const done = () => toast(tr('tInviteCopied'));
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(APP_URL).then(done, () => toast(tr('tCopyFail')));

@@ -449,8 +449,8 @@
     <!-- Credits and version. VERSION RULE (see CLAUDE.md): YYYY.MM.DD.NN, NN = that day's release count. -->
     <footer class="credits">
       <p>Nemes Dániel © 2026-now</p>
-      <p id="app-version">version: 2026.12.19.01.</p>
-      <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a id="privacy-link" href="https://citromoseper.github.io/Whiteboard-site/privacy/" target="_blank" rel="noopener" data-i18n="privacy">Privacy</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a> · <a href="#" id="invite-link" data-i18n="invite">Invite others</a></p>
+      <p id="app-version">version: 2026.12.20.01.</p>
+      <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a id="privacy-link" href="https://citromoseper.github.io/Whiteboard-site/privacy/" target="_blank" rel="noopener" data-i18n="privacy">Privacy</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a> · <a href="#" id="invite-link" data-i18n="invite">Invite others</a> · <a href="#" id="apps-link" data-i18n="otherApps">Other apps</a></p>
       <p class="credit-links"><a href="https://www.youtube.com/@Whiteboard.citromoseper" target="_blank" rel="noopener">YouTube</a> · <a href="https://www.instagram.com/whiteboard.citromoseper/" target="_blank" rel="noopener">Instagram</a> · <a href="https://www.tiktok.com/@whiteboard.citromoseper" target="_blank" rel="noopener">TikTok</a></p>
     </footer>
   </div>
@@ -467,6 +467,24 @@
     <div class="invite-qr" id="invite-qr" role="img" aria-label="QR"></div>
     <p class="invite-url"><a id="invite-url" target="_blank" rel="noopener"></a></p>
     <button class="primary" id="invite-copy" data-i18n="inviteCopy"></button>
+  </div>
+</div>
+
+<!-- Other apps: the author's other apps, each opens in a new tab -->
+<div class="scrim" id="apps" role="dialog" aria-modal="true" aria-labelledby="apps-title">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="apps-title" data-i18n="otherApps"></h2>
+      <button class="pill-btn" data-close data-i18n="done"></button>
+    </div>
+    <p class="note apps-note" data-i18n="appsNote"></p>
+    <div class="group apps">
+      <a class="row app" href="https://citromoseper.github.io/Circuit-Lab/" target="_blank" rel="noopener">
+        <svg class="app-icon" viewBox="0 0 512 512" aria-hidden="true"><defs><pattern id="app-cl-dots" width="64" height="64" patternUnits="userSpaceOnUse"><circle cx="32" cy="32" r="4" fill="#fff" fill-opacity="0.16"/></pattern></defs><rect width="512" height="512" fill="#14a04c"/><rect width="512" height="512" fill="url(#app-cl-dots)"/><path d="M80 256 H144 L168 200 L208 312 L248 200 L288 312 L328 200 L352 256 H432" fill="none" stroke="#fff" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"/><circle cx="398" cy="256" r="31" fill="#ff9500"/></svg>
+        <span class="app-text"><b>Circuit Lab</b><small data-i18n="appCircuitLab"></small></span>
+        <svg class="app-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+      </a>
+    </div>
   </div>
 </div>
 
