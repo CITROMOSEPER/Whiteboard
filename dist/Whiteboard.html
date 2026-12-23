@@ -1527,7 +1527,7 @@ button.bp-acts:hover { color: var(--ink); }
     <!-- Credits and version. VERSION RULE (see CLAUDE.md): YYYY.MM.DD.NN, NN = that day's release count. -->
     <footer class="credits">
       <p>Nemes Dániel © 2026-now</p>
-      <p id="app-version">version: 2026.12.23.01.</p>
+      <p id="app-version">version: 2026.12.23.02.</p>
       <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a id="privacy-link" href="https://citromoseper.github.io/Whiteboard-site/privacy/" target="_blank" rel="noopener" data-i18n="privacy">Privacy</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a> · <a href="#" id="invite-link" data-i18n="invite">Invite others</a> · <a href="#" id="apps-link" data-i18n="otherApps">Other apps</a></p>
       <p class="credit-links"><a href="https://www.youtube.com/@Whiteboard.citromoseper" target="_blank" rel="noopener">YouTube</a> · <a href="https://www.instagram.com/whiteboard.citromoseper/" target="_blank" rel="noopener">Instagram</a> · <a href="https://www.tiktok.com/@whiteboard.citromoseper" target="_blank" rel="noopener">TikTok</a></p>
     </footer>
@@ -1560,6 +1560,11 @@ button.bp-acts:hover { color: var(--ink); }
       <a class="row app" href="https://citromoseper.github.io/Circuit-Lab/" target="_blank" rel="noopener">
         <svg class="app-icon" viewBox="0 0 512 512" aria-hidden="true"><defs><pattern id="app-cl-dots" width="64" height="64" patternUnits="userSpaceOnUse"><circle cx="32" cy="32" r="4" fill="#fff" fill-opacity="0.16"/></pattern></defs><rect width="512" height="512" fill="#14a04c"/><rect width="512" height="512" fill="url(#app-cl-dots)"/><path d="M80 256 H144 L168 200 L208 312 L248 200 L288 312 L328 200 L352 256 H432" fill="none" stroke="#fff" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"/><circle cx="398" cy="256" r="31" fill="#ff9500"/></svg>
         <span class="app-text"><b>Circuit Lab</b><small data-i18n="appCircuitLab"></small></span>
+        <svg class="app-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+      </a>
+      <a class="row app" href="https://citromoseper.github.io/Physics-Lab/" target="_blank" rel="noopener">
+        <svg class="app-icon" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" fill="#7a3ff2"/><rect width="512" height="512" fill="url(#app-cl-dots)"/><path d="M104 372 L176 196 L376 148 L408 372" fill="none" stroke="#fff" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"/><g fill="#7a3ff2" stroke="#fff" stroke-width="24"><circle cx="104" cy="372" r="30"/><circle cx="408" cy="372" r="30"/><circle cx="376" cy="148" r="30"/></g><circle cx="176" cy="196" r="40" fill="#ff9500"/></svg>
+        <span class="app-text"><b>Physics Lab</b><small data-i18n="appPhysicsLab"></small></span>
         <svg class="app-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
       </a>
     </div>
@@ -2921,6 +2926,24 @@ button.bp-acts:hover { color: var(--ink); }
     hi: ['अन्य ऐप्स', 'मुफ़्त हैं, और किसी भी ब्राउज़र में चलते हैं।', 'इलेक्ट्रॉनिक सर्किट बनाएँ और सिम्युलेट करें: ट्रांज़िस्टर, ऑप-एम्प, लॉजिक गेट, ऑसिलोस्कोप और चलती धारा।'],
   };
   for (const l in APPS) if (D[l]) [D[l].otherApps, D[l].appsNote, D[l].appCircuitLab] = APPS[l];
+  /* Physics Lab beside it. */
+  const PHYSICS = {
+    en: 'Build mechanisms and watch them move: bars, gears, springs, sand and water, with real physics.',
+    hu: 'Szerkezetek építése, amelyek meg is mozdulnak: rudak, fogaskerekek, rugók, homok és víz, valódi fizikával.',
+    de: 'Mechanismen bauen und in Bewegung sehen: Stangen, Zahnräder, Federn, Sand und Wasser, mit echter Physik.',
+    fr: 'Construisez des mécanismes et regardez-les bouger : barres, engrenages, ressorts, sable et eau, avec une vraie physique.',
+    it: 'Costruisci meccanismi e guardali muoversi: aste, ingranaggi, molle, sabbia e acqua, con una fisica reale.',
+    es: 'Construye mecanismos y míralos moverse: barras, engranajes, muelles, arena y agua, con física real.',
+    pt: 'Construa mecanismos e veja-os se mover: barras, engrenagens, molas, areia e água, com física de verdade.',
+    ru: 'Собирайте механизмы и смотрите, как они движутся: стержни, шестерни, пружины, песок и вода, с настоящей физикой.',
+    uk: 'Складайте механізми й дивіться, як вони рухаються: стрижні, шестерні, пружини, пісок і вода, зі справжньою фізикою.',
+    tr: 'Mekanizmalar kurun ve hareketlerini izleyin: çubuklar, dişliler, yaylar, kum ve su, gerçek fizikle.',
+    zh: '搭建机构并看它们动起来：杆、齿轮、弹簧、沙子和水，都遵循真实的物理规律。',
+    ja: '機構を組み立てて動きを見よう：棒、歯車、ばね、砂、水が本物の物理で動きます。',
+    ar: 'ابنِ آليات وشاهدها تتحرك: قضبان وتروس ونوابض ورمل وماء، بفيزياء حقيقية.',
+    hi: 'यंत्र बनाएँ और उन्हें चलते देखें: छड़ें, गियर, स्प्रिंग, रेत और पानी, असली भौतिकी के साथ।',
+  };
+  for (const l in PHYSICS) if (D[l]) D[l].appPhysicsLab = PHYSICS[l];
 
   /* Opening a pasted share link; asking before a link replaces unsaved work. */
   const LINK_KEYS = ['mOpenLink', 'openLinkTitle', 'openLinkNote', 'openLinkGo', 'confirmShared', 'openSharedBtn', 'tLinkBad'];

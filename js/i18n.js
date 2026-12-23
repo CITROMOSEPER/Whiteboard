@@ -1077,6 +1077,24 @@
     hi: ['अन्य ऐप्स', 'मुफ़्त हैं, और किसी भी ब्राउज़र में चलते हैं।', 'इलेक्ट्रॉनिक सर्किट बनाएँ और सिम्युलेट करें: ट्रांज़िस्टर, ऑप-एम्प, लॉजिक गेट, ऑसिलोस्कोप और चलती धारा।'],
   };
   for (const l in APPS) if (D[l]) [D[l].otherApps, D[l].appsNote, D[l].appCircuitLab] = APPS[l];
+  /* Physics Lab beside it. */
+  const PHYSICS = {
+    en: 'Build mechanisms and watch them move: bars, gears, springs, sand and water, with real physics.',
+    hu: 'Szerkezetek építése, amelyek meg is mozdulnak: rudak, fogaskerekek, rugók, homok és víz, valódi fizikával.',
+    de: 'Mechanismen bauen und in Bewegung sehen: Stangen, Zahnräder, Federn, Sand und Wasser, mit echter Physik.',
+    fr: 'Construisez des mécanismes et regardez-les bouger : barres, engrenages, ressorts, sable et eau, avec une vraie physique.',
+    it: 'Costruisci meccanismi e guardali muoversi: aste, ingranaggi, molle, sabbia e acqua, con una fisica reale.',
+    es: 'Construye mecanismos y míralos moverse: barras, engranajes, muelles, arena y agua, con física real.',
+    pt: 'Construa mecanismos e veja-os se mover: barras, engrenagens, molas, areia e água, com física de verdade.',
+    ru: 'Собирайте механизмы и смотрите, как они движутся: стержни, шестерни, пружины, песок и вода, с настоящей физикой.',
+    uk: 'Складайте механізми й дивіться, як вони рухаються: стрижні, шестерні, пружини, пісок і вода, зі справжньою фізикою.',
+    tr: 'Mekanizmalar kurun ve hareketlerini izleyin: çubuklar, dişliler, yaylar, kum ve su, gerçek fizikle.',
+    zh: '搭建机构并看它们动起来：杆、齿轮、弹簧、沙子和水，都遵循真实的物理规律。',
+    ja: '機構を組み立てて動きを見よう：棒、歯車、ばね、砂、水が本物の物理で動きます。',
+    ar: 'ابنِ آليات وشاهدها تتحرك: قضبان وتروس ونوابض ورمل وماء، بفيزياء حقيقية.',
+    hi: 'यंत्र बनाएँ और उन्हें चलते देखें: छड़ें, गियर, स्प्रिंग, रेत और पानी, असली भौतिकी के साथ।',
+  };
+  for (const l in PHYSICS) if (D[l]) D[l].appPhysicsLab = PHYSICS[l];
 
   /* Opening a pasted share link; asking before a link replaces unsaved work. */
   const LINK_KEYS = ['mOpenLink', 'openLinkTitle', 'openLinkNote', 'openLinkGo', 'confirmShared', 'openSharedBtn', 'tLinkBad'];
