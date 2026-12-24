@@ -1095,6 +1095,23 @@
     hi: 'यंत्र बनाएँ और उन्हें चलते देखें: छड़ें, गियर, स्प्रिंग, रेत और पानी, असली भौतिकी के साथ।',
   };
   for (const l in PHYSICS) if (D[l]) D[l].appPhysicsLab = PHYSICS[l];
+  const CHEMISTRY = {
+    en: 'Pour, heat, titrate and electrolyze real substances on a chemistry bench, with their colors, pH and heat worked out.',
+    hu: 'Önts, melegíts, titrálj és elektrolizálj valódi anyagokat egy kémiai asztalon, kiszámított színekkel, pH-val és hővel.',
+    de: 'Gieße, erhitze, titriere und elektrolysiere echte Stoffe auf einem Labortisch, mit berechneten Farben, pH und Wärme.',
+    fr: 'Versez, chauffez, titrez et électrolysez de vraies substances sur une paillasse, avec couleurs, pH et chaleur calculés.',
+    it: 'Versa, scalda, titola ed elettrolizza sostanze reali su un banco di chimica, con colori, pH e calore calcolati.',
+    es: 'Vierte, calienta, valora y electroliza sustancias reales en un laboratorio, con colores, pH y calor calculados.',
+    pt: 'Despeje, aqueça, titule e eletrolise substâncias reais numa bancada de química, com cores, pH e calor calculados.',
+    ru: 'Переливайте, нагревайте, титруйте и разлагайте током настоящие вещества на химическом столе: цвет, pH и тепло рассчитываются.',
+    uk: 'Переливайте, нагрівайте, титруйте й розкладайте струмом справжні речовини на хімічному столі: колір, pH і тепло розраховуються.',
+    tr: 'Bir kimya tezgâhında gerçek maddeleri dökün, ısıtın, titre edin ve elektroliz edin; renk, pH ve ısı hesaplanır.',
+    zh: '在化学实验台上倾倒、加热、滴定和电解真实物质，颜色、pH 和热量都经过计算。',
+    ja: '化学の実験台で本物の物質を注ぎ、加熱し、滴定し、電気分解。色も pH も熱も計算されます。',
+    ar: 'صُب وسخّن وعاير وحلّل بالكهرباء مواد حقيقية على طاولة كيمياء، بألوان وpH وحرارة محسوبة.',
+    hi: 'रसायन की मेज़ पर असली पदार्थ उड़ेलें, गर्म करें, अनुमापन और विद्युत अपघटन करें; रंग, pH और ऊष्मा की गणना होती है।',
+  };
+  for (const l in CHEMISTRY) if (D[l]) D[l].appChemistryLab = CHEMISTRY[l];
 
   /* Opening a pasted share link; asking before a link replaces unsaved work. */
   const LINK_KEYS = ['mOpenLink', 'openLinkTitle', 'openLinkNote', 'openLinkGo', 'confirmShared', 'openSharedBtn', 'tLinkBad'];
