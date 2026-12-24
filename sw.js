@@ -1,6 +1,6 @@
 /* Offline support. Network first, so an online visit always gets the newest version;
    when the network is missing or too slow, the last copy saved on this device is used. */
-const CACHE = 'whiteboard-v39';
+const CACHE = 'whiteboard-v40';
 const CORE = [
   './', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   // Present only in the multi-file (development) layout; missing files are skipped.
@@ -19,8 +19,8 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    caches.keys()                                          // (only this app's own: its sister apps, at the same address, keep theirs)
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('whiteboard-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

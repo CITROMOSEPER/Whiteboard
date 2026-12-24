@@ -534,8 +534,8 @@ body.pipetting #canvas { cursor: crosshair; }
 #ss-group span { display: inline; }
 #sel-style .ss-ungroup, #sel-style.ungroup .ss-grouped { display: none; }
 #sel-style.ungroup .ss-ungroup { display: inline; }
-.g-cat { grid-column: 1 / -1; margin: 6px 4px -8px !important; }
-.g-cat:first-child { margin-top: 0 !important; }
+.sheet .g-cat { grid-column: 1 / -1; margin: 18px 4px -2px !important; padding-top: 18px; border-top: 1px solid var(--hairline); font-size: 1.1875rem; font-weight: 700; letter-spacing: -0.01em; text-transform: none; color: var(--ink); }
+.sheet .g-cat:first-child { margin-top: 0 !important; padding-top: 0; border-top: 0; }
 
 /* ---------- Gallery ---------- */
 .sheet.wide { width: min(58rem, 100%); height: min(44rem, calc(100% - 16px)); display: flex; flex-direction: column; overflow: hidden; }
