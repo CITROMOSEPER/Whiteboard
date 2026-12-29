@@ -762,6 +762,7 @@ body.pipetting #canvas { cursor: crosshair; }
 @keyframes ai-spin { to { transform: rotate(360deg); } }
 .field { width: 100%; height: 38px; padding: 0 10px; border: 0; border-radius: calc(9px * var(--sq)); corner-shape: squircle; background: var(--solid); color: var(--ink); font: inherit; font-size: 0.8125rem; user-select: text; -webkit-user-select: text; }
 .field:focus { outline: 2px solid var(--accent); }
+.field.secret { -webkit-text-security: disc; }   /* dots without type="password", so the browser never offers to save it */
 #ai-group .row-top { align-items: center; margin-bottom: 4px; }
 #ai-group .row-top a { font-size: 0.8125rem; color: var(--accent); text-decoration: none; }
 #ai-group .row-top a:not([href]) { display: none; }
@@ -1492,7 +1493,7 @@ button.bp-acts:hover { color: var(--ink); }
       </div>
       <div class="row col">
         <div class="row-top"><label for="ai-key" data-i18n="aiKey"></label><a id="ai-key-link" target="_blank" rel="noopener" data-i18n="aiGetKey"></a></div>
-        <input class="field" id="ai-key" type="password" spellcheck="false" autocomplete="off" autocapitalize="off" data-lpignore="true">
+        <input class="field secret" id="ai-key" type="text" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" data-lpignore="true" data-1p-ignore data-bwignore="true">
       </div>
       <div class="row col">
         <div class="row-top"><label for="ai-model" data-i18n="aiModel"></label><button class="pill-btn quiet" id="ai-list" data-i18n="aiListModels"></button></div>
@@ -1519,7 +1520,7 @@ button.bp-acts:hover { color: var(--ink); }
       </div>
       <div class="row col">
         <label for="turn-pass" data-i18n="turnPass"></label>
-        <input class="field" id="turn-pass" type="password" spellcheck="false" autocomplete="off" autocapitalize="off" data-lpignore="true">
+        <input class="field secret" id="turn-pass" type="text" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" data-lpignore="true" data-1p-ignore data-bwignore="true">
         <p class="note" data-i18n="turnNote"></p>
       </div>
     </div>
@@ -1527,7 +1528,7 @@ button.bp-acts:hover { color: var(--ink); }
     <!-- Credits and version. VERSION RULE (see CLAUDE.md): YYYY.MM.DD.NN, NN = that day's release count. -->
     <footer class="credits">
       <p>Nemes Dániel © 2026-now</p>
-      <p id="app-version">version: 2026.12.24.01.</p>
+      <p id="app-version">version: 2026.12.29.01.</p>
       <p class="credit-links"><a href="https://citromoseper.github.io/Whiteboard-site/" target="_blank" rel="noopener" data-i18n="website">Website</a> · <a id="privacy-link" href="https://citromoseper.github.io/Whiteboard-site/privacy/" target="_blank" rel="noopener" data-i18n="privacy">Privacy</a> · <a href="https://github.com/CITROMOSEPER/Whiteboard" target="_blank" rel="noopener">GitHub</a> · <a href="#" id="invite-link" data-i18n="invite">Invite others</a> · <a href="#" id="apps-link" data-i18n="otherApps">Other apps</a></p>
       <p class="credit-links"><a href="https://www.youtube.com/@Whiteboard.citromoseper" target="_blank" rel="noopener">YouTube</a> · <a href="https://www.instagram.com/whiteboard.citromoseper/" target="_blank" rel="noopener">Instagram</a> · <a href="https://www.tiktok.com/@whiteboard.citromoseper" target="_blank" rel="noopener">TikTok</a></p>
     </footer>
